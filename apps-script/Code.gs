@@ -4,8 +4,12 @@
  * [설치] 이 파일 전체를 Apps Script 의 Code.gs 에 붙여넣고 저장
  *        → 배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포
  *
- * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 월간입력, 공지사항, 건의사항, 처리댓글, 사용자, 권한
- * (공지사항·권한 탭이 없으면 처음 실행할 때 자동으로 만듭니다)
+ * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 월간입력, 공지사항, 일정, 자료실, 칭찬, 건의사항, 처리댓글, 사용자, 권한
+ * (없는 탭은 처음 실행할 때 자동으로 만듭니다)
+ *
+ * [처음 한 번] 코드를 붙여넣은 뒤, 위쪽 함수 선택 칸에서 setup 을 고르고 ▶실행 을 누르세요.
+ *   → 구글이 '권한 검토'를 물으면 허용 (자료실 파일 저장용 드라이브, 공지 메일 발송용 Gmail)
+ *   → 그다음 배포 → 배포 관리 → 수정 → 새 버전 → 배포
  */
 const CONFIG = {
   ALLOW_SIGNUP: true,            // 로그인 화면의 '회원가입' 사용 (가입 후 관리자 승인 필요)
@@ -14,7 +18,13 @@ const CONFIG = {
   MAX_POSTS_PER_HOUR: 5,         // 한 사람이 1시간에 올릴 수 있는 건의 수
   MIN_PW: 4,                     // 비밀번호 최소 길이
   CATEGORIES: ['안전', '작업환경', '설비·장비', '업무개선', '복지', '기타'],
-  STATUSES: ['접수', '검토중', '처리중', '완료', '보류']
+  STATUSES: ['접수', '검토중', '처리중', '완료', '보류'],
+  SITE_URL: 'https://iksan-fuelcell.github.io',  // 공지 메일에 넣을 홈페이지 주소
+  LIB_CATEGORIES: ['표준작업서', '교육자료', '매뉴얼', 'KPI 자료', '안전', '양식', '기타'],
+  LIB_MAX_MB: 15,                // 자료실 파일 1개 최대 크기(MB)
+  EVENT_CATEGORIES: ['교육', '안전점검', '회의', '재고실사', '휴무', '행사', '기타'],
+  PRAISE_CATEGORIES: ['안전', '협업', '개선', '친절', '책임감', '기타'],
+  PRAISE_PER_MONTH: 3            // 한 사람이 한 달에 추천할 수 있는 수 (같은 사람은 한 달에 한 번)
 };
 
 /** 데이터를 읽는 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이) */
@@ -28,14 +38,19 @@ const SHEET = {
 
 /* 권한 항목 (권한 탭의 B열부터 이 순서) */
 const PERMS = [
-  ['home', '팀소개'], ['notice', '공지 보기'], ['kpi', 'KPI'], ['org', '조직도'], ['phone', '연락처'],
-  ['voice', '건의함 보기'], ['post', '건의 작성'], ['writeNotice', '공지 작성'], ['answer', '건의 답변'], ['users', '회원 관리']
+  ['home', '팀소개'], ['notice', '공지 보기'], ['kpi', 'KPI'], ['schedule', '일정 보기'], ['library', '자료실 보기'],
+  ['praise', '칭찬 보기'], ['org', '조직도'], ['phone', '연락처'], ['voice', '건의함 보기'],
+  ['post', '건의 작성'], ['writePraise', '칭찬 추천'], ['writeLibrary', '자료 올리기'],
+  ['writeNotice', '공지 작성'], ['writeSchedule', '일정 작성'], ['answer', '건의 답변'], ['report', 'KPI 출력'], ['users', '회원 관리']
 ];
-const DEFAULT_ROLES = [
-  ['관리자', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'O', '모든 기능'],
-  ['직원', 'O', 'O', 'O', 'O', 'O', 'O', 'O', 'X', 'X', 'X', '우리 팀 직원'],
-  ['게스트', 'O', 'O', 'O', 'O', 'X', 'O', 'X', 'X', 'X', 'X', '로그인 없이 둘러보기 (모두 X면 둘러보기 버튼이 사라짐)']
-];
+// 권한 탭에 칸이 없을 때 쓰는 기본값
+const DEFAULT_PERMS = {
+  '관리자': PERMS.map(p => p[0]),
+  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'post', 'writePraise'],
+  '게스트': ['home', 'notice', 'kpi', 'schedule', 'praise', 'org', 'voice']
+};
+const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '로그인 없이 둘러보기 (모두 끄면 둘러보기 버튼이 사라짐)' };
+const GUEST_NEVER = ['post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users'];
 const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 
 /* ===================== API 입구 ===================== */
@@ -43,7 +58,9 @@ const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 const ACTIONS = {
   getBrand: getBrand, login: login, logout: logout, signup: signup, changePassword: changePassword,
   getSiteData: getSiteData, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
-  addNotice: addNotice, deleteNotice: deleteNotice,
+  addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
+  addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile,
+  addPraise: addPraise, hidePraise: hidePraise,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
 
@@ -96,13 +113,15 @@ function checkPw_(stored, pw) {
 }
 
 /* ===================== 사용자 / 권한 탭 ===================== */
-// 사용자 탭: A 사번 | B 비밀번호 | C 이름 | D 권한 | E 상태 | F 소속 | G 가입일 | H 최근로그인
-const U = { SABUN: 0, PW: 1, NAME: 2, ROLE: 3, STATUS: 4, DEPT: 5, JOINED: 6, LAST: 7 };
+// 사용자 탭: A 사번 | B 비밀번호 | C 이름 | D 권한 | E 상태 | F 소속 | G 가입일 | H 최근로그인 | I 이메일 | J 공지메일(Y/N)
+const U = { SABUN: 0, PW: 1, NAME: 2, ROLE: 3, STATUS: 4, DEPT: 5, JOINED: 6, LAST: 7, EMAIL: 8, MAIL: 9 };
+const UCOLS = 10;
 function userSheet_() {
   const sh = sheet_(SHEET.USER);
-  if (sh.getLastColumn() < 8 || String(sh.getRange(1, 5).getValue()) !== '상태') {
-    sh.getRange(1, 1, 1, 8).setValues([['사번', '비밀번호 (최초 비밀번호 입력 → 첫 로그인 때 본인이 변경, 변경 후에는 암호화)', '이름', '권한', '상태', '소속', '가입일', '최근 로그인']]);
-    sh.getRange(1, 1, 1, 8).setFontWeight('bold');
+  if (sh.getMaxColumns() < UCOLS) sh.insertColumnsAfter(sh.getMaxColumns(), UCOLS - sh.getMaxColumns());
+  if (String(sh.getRange(1, 5).getValue()) !== '상태' || String(sh.getRange(1, 9).getValue()) !== '이메일') {
+    sh.getRange(1, 1, 1, UCOLS).setValues([['사번', '비밀번호 (최초 비밀번호 입력 → 첫 로그인 때 본인이 변경, 변경 후에는 암호화)', '이름', '권한', '상태', '소속', '가입일', '최근 로그인', '이메일', '공지메일(Y/N)']]);
+    sh.getRange(1, 1, 1, UCOLS).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
   return sh;
@@ -110,7 +129,7 @@ function userSheet_() {
 function users_() {
   const sh = userSheet_();
   if (sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues()
+  return sh.getRange(2, 1, sh.getLastRow() - 1, UCOLS).getDisplayValues()
     .map((r, i) => ({ row: i + 2, r: r, sabun: String(r[U.SABUN]).trim() }))
     .filter(u => u.sabun);
 }
@@ -121,30 +140,55 @@ function roleSheet_() {
   let sh = ss_().getSheetByName(SHEET.ROLE);
   if (!sh) {
     sh = ss_().insertSheet(SHEET.ROLE);
-    sh.getRange(1, 1, 1, PERMS.length + 2).setValues([['권한'].concat(PERMS.map(p => p[1])).concat(['설명'])]).setFontWeight('bold');
-    sh.getRange(2, 1, DEFAULT_ROLES.length, PERMS.length + 2).setValues(DEFAULT_ROLES);
-    sh.setFrozenRows(1);
+    writeRoles_(sh, ['관리자', '직원', '게스트'].map(n => ({ name: n, desc: DEFAULT_DESC[n], perms: defaultPerms_(n) })));
   }
   return sh;
 }
+function defaultPerms_(name) { const d = DEFAULT_PERMS[name] || []; const p = {}; PERMS.forEach(k => { p[k[0]] = d.indexOf(k[0]) >= 0; }); return p; }
+function writeRoles_(sh, roles) {
+  const width = PERMS.length + 2;
+  if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+  sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), width)).clearContent();
+  const rows = [['권한'].concat(PERMS.map(p => p[1])).concat(['설명'])].concat(roles.map(r =>
+    [r.name].concat(PERMS.map(p => (r.perms[p[0]] && !(r.name === '게스트' && GUEST_NEVER.indexOf(p[0]) >= 0)) ? 'O' : 'X')).concat([r.desc || ''])));
+  sh.getRange(1, 1, rows.length, width).setValues(rows);
+  sh.getRange(1, 1, 1, width).setFontWeight('bold');
+  sh.setFrozenRows(1);
+}
 let ROLE_CACHE = null;
+/** 권한 탭을 머리글 이름으로 읽음 (칸 순서가 바뀌거나 새 칸이 없어도 동작) */
 function roles_() {
   if (ROLE_CACHE) return ROLE_CACHE;
   const sh = roleSheet_(), out = {};
-  if (sh.getLastRow() >= 2) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, PERMS.length + 2).getDisplayValues().forEach(r => {
-      const name = String(r[0]).trim(); if (!name) return;
-      const p = { _desc: String(r[PERMS.length + 1] || '') };
-      PERMS.forEach((k, i) => { p[k[0]] = /^(o|y|ㅇ|v|예|true|1)$/i.test(String(r[i + 1]).trim()); });
-      out[name] = p;
+  const v = sh.getDataRange().getDisplayValues();
+  const head = v[0].map(x => String(x).trim());
+  const col = {}; PERMS.forEach(p => { col[p[0]] = head.indexOf(p[1]); });
+  const dcol = head.indexOf('설명');
+  v.slice(1).forEach(r => {
+    const name = String(r[0]).trim(); if (!name) return;
+    const def = defaultPerms_(name), p = { _desc: dcol >= 0 ? String(r[dcol] || '') : '' };
+    PERMS.forEach(k => {
+      p[k[0]] = col[k[0]] >= 0 ? /^(o|y|ㅇ|v|예|true|1)$/i.test(String(r[col[k[0]]]).trim()) : def[k[0]];
+      if (name === '게스트' && GUEST_NEVER.indexOf(k[0]) >= 0) p[k[0]] = false;
     });
-  }
+    out[name] = p;
+  });
   return (ROLE_CACHE = out);
 }
 function perms_(role) {
   const r = roles_()[role] || {}, p = {};
   PERMS.forEach(k => { p[k[0]] = !!r[k[0]]; });
   return p;
+}
+
+/** 처음 한 번 실행: 탭 만들기·머리글 정리·권한 허용(드라이브, 메일) */
+function setup() {
+  userSheet_();
+  const sh = roleSheet_(); ROLE_CACHE = null;
+  const cur = roles_();
+  writeRoles_(sh, Object.keys(cur).map(n => ({ name: n, desc: cur[n]._desc || DEFAULT_DESC[n] || '', perms: cur[n] })));
+  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_();
+  Logger.log('준비 완료. 메일 남은 발송량: ' + MailApp.getRemainingDailyQuota());
 }
 
 /* ===================== 로그인 ===================== */
@@ -216,7 +260,7 @@ function signup(sabun, name, dept, pw) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (findUser_(sabun)) return { ok: false, message: '이미 등록된 사번입니다. 관리자에게 받은 최초 비밀번호로 로그인하세요. 모르면 관리자에게 초기화를 요청하세요.' };
-    userSheet_().appendRow(["'" + sabun, makePw_(pw), name, '직원', ST.WAIT, dept, new Date(), '']);
+    userSheet_().appendRow(["'" + sabun, makePw_(pw), name, '직원', ST.WAIT, dept, new Date(), '', '', 'N']);
     return { ok: true, message: '가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.' };
   } finally { lock.releaseLock(); }
 }
@@ -250,7 +294,8 @@ function getSiteData(token) {
   const out = {
     ok: true,
     user: { name: s.name, role: s.role, guest: !!s.guest, perms: p },
-    config: { categories: CONFIG.CATEGORIES, statuses: CONFIG.STATUSES },
+    config: { categories: CONFIG.CATEGORIES, statuses: CONFIG.STATUSES, libCategories: CONFIG.LIB_CATEGORIES, libMaxMb: CONFIG.LIB_MAX_MB,
+      eventCategories: CONFIG.EVENT_CATEGORIES, praiseCategories: CONFIG.PRAISE_CATEGORIES, praisePerMonth: CONFIG.PRAISE_PER_MONTH },
     info: info,
     services: p.home ? rows_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
     teamSize: rows_(SHEET.ORG).filter(r => r[0] && r[1]).length,
@@ -258,6 +303,10 @@ function getSiteData(token) {
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
     kpi: (p.kpi || p.home) ? readKpi_(p.kpi) : null,
     notices: p.notice ? readNotices_() : null,
+    events: p.schedule ? readEvents_() : null,
+    library: p.library ? readLibrary_() : null,
+    praise: p.praise ? readPraise_(s) : null,
+    me: s.guest ? null : { email: s.user.r[U.EMAIL] || '', mail: String(s.user.r[U.MAIL]).toUpperCase() !== 'N' && !!s.user.r[U.EMAIL] },
     posts: p.voice ? readPosts_(s) : null
   };
   if (p.users) out.pendingUsers = users_().filter(u => status_(u) === ST.WAIT).length;
@@ -341,7 +390,9 @@ function addNotice(token, n) {
     const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().flat().map(Number).filter(x => x) : [];
     const id = (ids.length ? Math.max.apply(null, ids) : 0) + 1;
     sh.appendRow([id, new Date(), title, body, s.name, n.pin ? 'Y' : 'N', 'Y']);
-    return { ok: true, id: String(id) };
+    let mailed = 0, mailError = '';
+    if (n.notify) { try { mailed = mailNotice_(title, body, s.name); } catch (e) { mailError = e.message; } }
+    return { ok: true, id: String(id), mailed: mailed, mailError: mailError };
   } finally { lock.releaseLock(); }
 }
 function deleteNotice(token, id) {
@@ -354,6 +405,226 @@ function deleteNotice(token, id) {
   if (i < 0) return { ok: false, message: '공지를 찾을 수 없습니다.' };
   sh.getRange(i + 2, 7).setValue('N');   // 지우지 않고 숨김 (시트에 기록은 남음)
   return { ok: true };
+}
+
+
+/* ===================== 내 정보 (이메일·공지 메일 받기) ===================== */
+function saveMyInfo(token, d) {
+  const s = session_(token);
+  if (!s || s.guest || s.mustChange) return { ok: false, message: '로그인 후 바꿀 수 있습니다.' };
+  const email = String(d && d.email || '').trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: '이메일 주소를 확인해 주세요.' };
+  userSheet_().getRange(s.user.row, U.EMAIL + 1, 1, 2).setValues([[email, d && d.mail && email ? 'Y' : 'N']]);
+  return { ok: true };
+}
+
+/** 새 공지를 '공지메일 Y' + '공지 보기' 권한이 있는 회원에게 메일로 보냄 (숨은참조) */
+function mailNotice_(title, body, author) {
+  const list = users_().filter(u => status_(u) === ST.OK && u.r[U.EMAIL] && String(u.r[U.MAIL]).toUpperCase() === 'Y'
+    && perms_(String(u.r[U.ROLE]).trim() || '직원').notice).map(u => String(u.r[U.EMAIL]).trim());
+  const to = list.filter((v, i, a) => a.indexOf(v) === i);
+  if (!to.length) return 0;
+  if (MailApp.getRemainingDailyQuota() < to.length) throw new Error('오늘 보낼 수 있는 메일 수를 넘었습니다.');
+  const team = readInfo_()['팀명'] || '팀';
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = '<div style="font-family:sans-serif;max-width:560px">' +
+    '<div style="background:#1b2a6b;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700">' + esc(team) + ' 새 공지</div>' +
+    '<div style="border:1px solid #e3e6ef;border-top:0;padding:18px;border-radius:0 0 10px 10px">' +
+    '<h2 style="margin:0 0 10px;font-size:18px">' + esc(title) + '</h2>' +
+    '<div style="white-space:pre-wrap;line-height:1.6;color:#333">' + esc(body.length > 600 ? body.slice(0, 600) + '…' : body) + '</div>' +
+    '<p style="margin-top:18px"><a href="' + CONFIG.SITE_URL + '/#notice" style="background:#e8692a;color:#fff;padding:10px 16px;border-radius:20px;text-decoration:none;font-weight:700">홈페이지에서 보기</a></p>' +
+    '<p style="color:#999;font-size:12px">작성: ' + esc(author) + ' · 메일을 그만 받으려면 홈페이지 [내 정보]에서 끄세요.</p></div></div>';
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: to.join(','), subject: '[' + team + ' 공지] ' + title, htmlBody: html, name: team });
+  return to.length;
+}
+
+/* ===================== 일정 (달력) ===================== */
+// 일정 탭: A 번호 | B 시작일 | C 종료일 | D 시간 | E 제목 | F 분류 | G 장소 | H 메모 | I 작성자
+function eventSheet_() { return ensureSheet_('일정', ['번호', '시작일', '종료일', '시간', '제목', '분류', '장소', '메모', '작성자']); }
+function readEvents_() {
+  const sh = eventSheet_();
+  if (sh.getLastRow() < 2) return [];
+  const tz = ss_().getSpreadsheetTimeZone();
+  const d = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).trim();
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().filter(r => r[0] !== '' && r[1] !== '' && r[4])
+    .map(r => ({ id: String(r[0]), start: d(r[1]), end: d(r[2]) || d(r[1]), time: String(r[3]), title: String(r[4]),
+      category: String(r[5]), place: String(r[6]), memo: String(r[7]), author: String(r[8]) }));
+}
+function addEvent(token, ev) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.writeSchedule) return { ok: false, message: '일정을 쓸 권한이 없습니다.' };
+  const re = /^\d{4}-\d{2}-\d{2}$/;
+  const start = String(ev && ev.start || ''), end = String(ev && ev.end || '') || start;
+  if (!re.test(start) || !re.test(end) || end < start) return { ok: false, message: '날짜를 확인해 주세요.' };
+  const title = clean_(ev.title, 60); if (!title) return { ok: false, message: '제목을 입력하세요.' };
+  const cat = CONFIG.EVENT_CATEGORIES.indexOf(ev.category) >= 0 ? ev.category : '기타';
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = eventSheet_();
+    const row = ["'" + start, "'" + end, clean_(ev.time, 30), title, cat, clean_(ev.place, 40), clean_(ev.memo, 500), s.name];
+    if (ev.id) {
+      const r = findRowById_(sh, ev.id); if (!r) return { ok: false, message: '일정을 찾을 수 없습니다.' };
+      sh.getRange(r, 2, 1, 8).setValues([row]); return { ok: true, id: String(ev.id) };
+    }
+    const id = nextId_(sh);
+    sh.appendRow([id].concat(row));
+    return { ok: true, id: String(id) };
+  } finally { lock.releaseLock(); }
+}
+function deleteEvent(token, id) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.writeSchedule) return { ok: false, message: '일정을 지울 권한이 없습니다.' };
+  const sh = eventSheet_(), r = findRowById_(sh, id);
+  if (!r) return { ok: false, message: '일정을 찾을 수 없습니다.' };
+  sh.deleteRow(r); return { ok: true };
+}
+
+/* ===================== 자료실 ===================== */
+// 자료실 탭: A 번호 | B 등록일 | C 분류 | D 제목 | E 내용 | F 작성자 | G 첨부(파일ID|이름|크기 ;로 구분) | H 링크 | I 공개(Y/N)
+function librarySheet_() { return ensureSheet_('자료실', ['번호', '등록일', '분류', '제목', '내용', '작성자', '첨부파일', '링크', '공개(Y/N)']); }
+function libFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('lib_folder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder((readInfo_()['팀명'] || '팀') + ' 홈페이지 자료실 (지우지 마세요)');
+  props.setProperty('lib_folder', f.getId());
+  return f;
+}
+function readLibrary_() {
+  const sh = librarySheet_();
+  if (sh.getLastRow() < 2) return [];
+  const tz = ss_().getSpreadsheetTimeZone();
+  const d = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v).slice(0, 10);
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues()
+    .filter(r => r[0] !== '' && String(r[8]).toUpperCase() !== 'N')
+    .map(r => ({ id: String(r[0]), date: d(r[1]), category: String(r[2]), title: String(r[3]), body: String(r[4]), author: String(r[5]),
+      files: String(r[6] || '').split(';').filter(x => x).map(x => { const p = x.split('|'); return { id: p[0], name: p[1] || '파일', size: Number(p[2]) || 0 }; }),
+      link: String(r[7] || '') }))
+    .reverse();
+}
+function addLibrary(token, d) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.writeLibrary) return { ok: false, message: '자료를 올릴 권한이 없습니다.' };
+  const title = clean_(d && d.title, 100);
+  if (!title) return { ok: false, message: '제목을 입력하세요.' };
+  const cat = CONFIG.LIB_CATEGORIES.indexOf(d.category) >= 0 ? d.category : '기타';
+  const link = String(d.link || '').trim();
+  if (link && !/^https?:\/\//.test(link)) return { ok: false, message: '링크는 http:// 또는 https:// 로 시작해야 합니다.' };
+  const files = Array.isArray(d.files) ? d.files.slice(0, 5) : [];
+  if (!files.length && !link && !clean_(d.body, 5000)) return { ok: false, message: '파일, 링크, 내용 중 하나는 있어야 합니다.' };
+  const saved = [];
+  if (files.length) {
+    const folder = libFolder_();
+    for (const f of files) {
+      const bytes = Utilities.base64Decode(String(f.data || ''));
+      if (bytes.length > CONFIG.LIB_MAX_MB * 1048576) return { ok: false, message: f.name + ': ' + CONFIG.LIB_MAX_MB + 'MB 이하만 올릴 수 있습니다.' };
+      const name = String(f.name || '파일').replace(/[|;\\/]/g, '_').slice(0, 120);
+      const file = folder.createFile(Utilities.newBlob(bytes, String(f.mime || 'application/octet-stream'), name));
+      saved.push(file.getId() + '|' + name + '|' + bytes.length);
+    }
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = librarySheet_(), id = nextId_(sh);
+    sh.appendRow([id, new Date(), cat, title, clean_(d.body, 5000), s.name, saved.join(';'), link, 'Y']);
+    return { ok: true, id: String(id) };
+  } finally { lock.releaseLock(); }
+}
+function deleteLibrary(token, id) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.writeLibrary) return { ok: false, message: '권한이 없습니다.' };
+  const sh = librarySheet_(), r = findRowById_(sh, id);
+  if (!r) return { ok: false, message: '자료를 찾을 수 없습니다.' };
+  sh.getRange(r, 9).setValue('N');   // 숨김 (파일은 드라이브 폴더에 남음)
+  return { ok: true };
+}
+/** 파일 내려받기: 자료실 권한이 있는 사람에게만, 그 글에 붙은 파일만 */
+function getLibraryFile(token, id, fileId) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.library) return { ok: false, message: '자료실을 볼 권한이 없습니다.' };
+  const item = readLibrary_().find(x => x.id === String(id));
+  if (!item || !item.files.some(f => f.id === fileId)) return { ok: false, message: '파일을 찾을 수 없습니다.' };
+  const blob = DriveApp.getFileById(fileId).getBlob();
+  return { ok: true, name: blob.getName(), mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+
+/* ===================== 칭찬 릴레이 (익명 추천) ===================== */
+// 칭찬 탭: A 번호 | B 일시 | C 월(yyyy-MM) | D 대상 이름 | E 대상 번호(조직도) | F 분야 | G 내용 | H 추천자 키(암호화, 중복 방지용) | I 공개(Y/N)
+function praiseSheet_() { return ensureSheet_('칭찬', ['번호', '일시', '월', '대상', '대상번호', '분야', '내용', '추천자키(익명)', '공개(Y/N)']); }
+function voterKey_(sabun, month) {
+  const props = PropertiesService.getScriptProperties();
+  let salt = props.getProperty('praise_salt');
+  if (!salt) { salt = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('praise_salt', salt); }
+  return hash_(sabun + '@' + month, salt).slice(0, 24);
+}
+function month_() { return Utilities.formatDate(new Date(), ss_().getSpreadsheetTimeZone(), 'yyyy-MM'); }
+function praiseRows_() {
+  const sh = praiseSheet_();
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 9).getDisplayValues().map((r, i) => ({ row: i + 2, r: r })).filter(x => x.r[0] !== '');
+}
+function readPraise_(s) {
+  const month = month_(), admin = s.perms.users;
+  const myKey = (!s.guest && s.sabun) ? voterKey_(s.sabun, month) : '';
+  const rows = praiseRows_();
+  const mine = rows.filter(x => myKey && x.r[2] === month && x.r[7] === myKey);
+  return {
+    month: month,
+    items: rows.filter(x => String(x.r[8]).toUpperCase() !== 'N' || admin).map(x => ({
+      id: x.r[0], date: String(x.r[1]).slice(0, 10), month: x.r[2], name: x.r[3], target: x.r[4], category: x.r[5], text: x.r[6],
+      hidden: String(x.r[8]).toUpperCase() === 'N' })).reverse(),
+    myCount: mine.length, myTargets: mine.map(x => x.r[4]),
+    targets: s.perms.writePraise ? rows_(SHEET.ORG).filter(r => r[0] && r[1]).map(r => ({ id: String(r[0]), name: r[1], title: r[2], part: r[3] || '팀장' })) : []
+  };
+}
+function addPraise(token, d) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.writePraise) return { ok: false, message: '추천 권한이 없습니다. 직원 로그인 후 추천해 주세요.' };
+  const t = rows_(SHEET.ORG).find(r => String(r[0]) === String(d && d.target));
+  if (!t) return { ok: false, message: '추천할 사람을 골라주세요.' };
+  if (String(t[1]).trim() === String(s.name).trim()) return { ok: false, message: '본인은 추천할 수 없습니다.' };
+  const text = clean_(d.text, 500);
+  if (text.length < 5) return { ok: false, message: '추천 이유를 5자 이상 적어주세요.' };
+  const cat = CONFIG.PRAISE_CATEGORIES.indexOf(d.category) >= 0 ? d.category : '기타';
+  const month = month_(), key = voterKey_(s.sabun, month);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const mine = praiseRows_().filter(x => x.r[2] === month && x.r[7] === key);
+    if (mine.length >= CONFIG.PRAISE_PER_MONTH) return { ok: false, message: '이번 달 추천을 모두 사용했습니다. (한 달에 ' + CONFIG.PRAISE_PER_MONTH + '번)' };
+    if (mine.some(x => x.r[4] === String(t[0]))) return { ok: false, message: '이번 달에 이미 추천한 사람입니다.' };
+    const sh = praiseSheet_(), id = nextId_(sh);
+    sh.appendRow([id, "'" + Utilities.formatDate(new Date(), ss_().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm'), "'" + month, t[1], "'" + t[0], cat, text, key, 'Y']);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function hidePraise(token, id, hide) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.users) return { ok: false, message: '관리자만 숨길 수 있습니다.' };
+  const r = praiseRows_().find(x => x.r[0] === String(id));
+  if (!r) return { ok: false, message: '찾을 수 없습니다.' };
+  praiseSheet_().getRange(r.row, 9).setValue(hide === false ? 'Y' : 'N');
+  return { ok: true };
+}
+
+/* ===================== 공통 도우미 (탭) ===================== */
+function ensureSheet_(name, head) {
+  let sh = ss_().getSheetByName(name);
+  if (!sh) {
+    sh = ss_().insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function nextId_(sh) {
+  const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().flat().map(Number).filter(x => x) : [];
+  return (ids.length ? Math.max.apply(null, ids) : 0) + 1;
+}
+function findRowById_(sh, id) {
+  if (sh.getLastRow() < 2) return 0;
+  const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().flat().map(String);
+  const i = ids.indexOf(String(id));
+  return i < 0 ? 0 : i + 2;
 }
 
 /* ===================== 건의함 ===================== */
@@ -446,7 +717,7 @@ function listUsers(token) {
   return {
     ok: true,
     users: users_().map(u => ({ sabun: u.sabun, name: u.r[U.NAME], role: String(u.r[U.ROLE]).trim() || '직원', status: status_(u),
-      dept: u.r[U.DEPT], joined: u.r[U.JOINED], last: u.r[U.LAST], initial: !isHashed_(u.r[U.PW]), me: u.sabun === s.sabun })),
+      dept: u.r[U.DEPT], joined: u.r[U.JOINED], last: u.r[U.LAST], email: u.r[U.EMAIL], initial: !isHashed_(u.r[U.PW]), me: u.sabun === s.sabun })),
     perms: PERMS,
     roles: Object.keys(roles).map(k => ({ name: k, desc: roles[k]._desc, perms: perms_(k) }))
   };
@@ -476,7 +747,7 @@ function addUser(token, d) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (findUser_(sabun)) return { ok: false, message: '이미 등록된 사번입니다.' };
-    userSheet_().appendRow(["'" + sabun, "'" + pw, clean_(d.name, 20), d.role, ST.OK, clean_(d.dept, 30), new Date(), '']);
+    userSheet_().appendRow(["'" + sabun, "'" + pw, clean_(d.name, 20), d.role, ST.OK, clean_(d.dept, 30), new Date(), '', String(d.email || '').trim(), d.email ? 'Y' : 'N']);
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -504,21 +775,18 @@ function saveRoles(token, roles) {
   const s = admin_(token);
   if (!s) return { ok: false, message: '회원 관리 권한이 없습니다.' };
   if (!Array.isArray(roles) || !roles.length) return { ok: false, message: '저장할 내용이 없습니다.' };
-  const names = {}, rows = [];
+  const names = {};
   for (const r of roles) {
     const name = clean_(r.name, 20);
     if (!name || names[name]) return { ok: false, message: '권한 이름이 비었거나 겹칩니다: ' + (name || '(빈칸)') };
     names[name] = r;
-    rows.push([name].concat(PERMS.map(p => (r.perms && r.perms[p[0]]) ? 'O' : 'X')).concat([clean_(r.desc, 100)]));
   }
-  if (!names['게스트']) return { ok: false, message: "'게스트' 권한 줄은 지울 수 없습니다. (모두 X로 두면 둘러보기가 꺼집니다)" };
+  if (!names['게스트']) return { ok: false, message: "'게스트' 권한 줄은 지울 수 없습니다. (모두 끄면 둘러보기가 꺼집니다)" };
   const mine = names[s.role];
   if (!mine || !mine.perms || !mine.perms.users) return { ok: false, message: '내 권한(' + s.role + ')의 회원 관리를 끄면 다시 켤 수 없어서 저장하지 않았습니다.' };
   const used = users_().map(u => String(u.r[U.ROLE]).trim() || '직원').filter(n => !names[n]);
   if (used.length) return { ok: false, message: '아직 회원이 쓰고 있는 권한은 지울 수 없습니다: ' + used.filter((v, i, a) => a.indexOf(v) === i).join(', ') };
-  const sh = roleSheet_();
-  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, PERMS.length + 2).clearContent();
-  sh.getRange(2, 1, rows.length, PERMS.length + 2).setValues(rows);
+  writeRoles_(roleSheet_(), roles.map(r => ({ name: clean_(r.name, 20), desc: clean_(r.desc, 100), perms: r.perms || {} })));
   ROLE_CACHE = null;
   return { ok: true };
 }
