@@ -2,6 +2,8 @@
 
 팀 소개, KPI ScoreCard, 조직도, 익명 건의함을 보여주는 홈페이지입니다.
 
+주소: https://iksan-fuelcell.github.io
+
 ## 구조
 
 | 부분 | 위치 | 하는 일 |
