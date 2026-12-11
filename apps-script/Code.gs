@@ -133,7 +133,7 @@ function users_() {
     .map((r, i) => ({ row: i + 2, r: r, sabun: String(r[U.SABUN]).trim() }))
     .filter(u => u.sabun);
 }
-function findUser_(sabun) { sabun = String(sabun || '').trim(); return users_().find(u => u.sabun === sabun) || null; }
+function findUser_(sabun) { sabun = String(sabun || '').trim().toUpperCase(); return users_().find(u => String(u.sabun).toUpperCase() === sabun) || null; }
 function status_(u) { return String(u.r[U.STATUS]).trim() || ST.OK; }
 
 function roleSheet_() {

@@ -443,7 +443,7 @@ table.rtab tbody th.g{text-align:center}
   <div class="slogan" id="loginSlogan"></div>
   <form id="loginForm" autocomplete="on">
     <label class="f" for="sabun">사번</label>
-    <input class="inp" id="sabun" inputmode="numeric" placeholder="사번을 입력하세요" autocomplete="username">
+    <input class="inp" id="sabun" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="사번을 입력하세요 (숫자·영문)" autocomplete="username">
     <label class="f" for="pw">비밀번호</label>
     <input class="inp" id="pw" type="password" placeholder="비밀번호를 입력하세요" autocomplete="current-password">
     <label class="keep"><input type="checkbox" id="keep"> 로그인 상태 유지</label>
@@ -892,7 +892,7 @@ function modal(inner,opts){
    ===================================================================== */
 function openSignup(){
   var mdl=modal('<h2>회원가입</h2><p class="muted" style="margin-top:4px;line-height:1.6">가입 신청 후 <b>관리자 승인</b>이 나면 로그인할 수 있습니다.<br>우리 팀 직원은 이미 등록되어 있으니, 관리자에게 받은 최초 비밀번호로 바로 로그인하세요.</p>'+
-    '<label class="f" for="jS">사번</label><input class="inp" id="jS" inputmode="numeric" autocomplete="username">'+
+    '<label class="f" for="jS">사번</label><input class="inp" id="jS" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username">'+
     '<label class="f" for="jN">이름</label><input class="inp" id="jN" maxlength="20" autocomplete="name">'+
     '<label class="f" for="jD">소속 (선택)</label><input class="inp" id="jD" maxlength="30" placeholder="예: 익산 퓨얼셀팀 / 협력사명">'+
     '<label class="f" for="jP">비밀번호</label><input class="inp" id="jP" type="password" autocomplete="new-password" placeholder="4자 이상">'+
@@ -984,7 +984,7 @@ function reloadAdmin(){ call('getSiteData',token).then(function(x){ if(x.ok){D=c
 function adminAdd(){
   var roleOpts=adminData.roles.map(function(r){return r.name;}).filter(function(n){return n!=='게스트';});
   $('aBody').innerHTML='<div class="card"><h2>직원 등록</h2><p class="muted" style="margin-top:4px;line-height:1.6">등록한 직원은 사번 + 최초 비밀번호로 로그인하고, 첫 로그인 때 자기 비밀번호로 바꿉니다.</p>'+
-    '<div class="fgrid"><div><label class="f" for="aS">사번</label><input class="inp" id="aS" inputmode="numeric"></div>'+
+    '<div class="fgrid"><div><label class="f" for="aS">사번</label><input class="inp" id="aS" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false"></div>'+
     '<div><label class="f" for="aN">이름</label><input class="inp" id="aN" maxlength="20"></div>'+
     '<div><label class="f" for="aD">소속</label><input class="inp" id="aD" maxlength="30" value="'+esc(D.info['팀명']||'')+'"></div>'+
     '<div><label class="f" for="aR">권한</label><select class="inp" id="aR">'+roleOpts.map(function(o){return '<option'+(o==='직원'?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></div>'+
