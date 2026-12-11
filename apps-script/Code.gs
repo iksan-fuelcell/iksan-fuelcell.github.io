@@ -3,7 +3,7 @@
  * 화면(GitHub Pages)이 이 API에 요청하면 구글 시트 데이터를 주고받습니다.
  * [설치] 이 파일 전체를 Apps Script 의 Code.gs 에 붙여넣고 저장 → 배포(웹 앱, 실행: 나, 액세스: 모든 사용자)
  *
- * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 건의사항, 처리댓글, 사용자
+ * 시트 탭: 팀소개, 업무소개, 조직도(연락처 G열: 직원 로그인 시에만 전송), KPI, 건의사항, 처리댓글, 사용자
  */
 const CONFIG = {
   ALLOW_GUEST: true,             // 게스트(비로그인) 둘러보기 허용
@@ -116,7 +116,9 @@ function getSiteData(token) {
     info: readInfo_(),
     services: rows_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] }))
       .filter(r => r.title),
-    org: rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5] }))
+    // 연락처(G열)는 로그인한 직원·관리자에게만 보냅니다. 게스트에게는 서버에서 아예 빼고 보냅니다.
+    org: rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
+      phone: s.role === 'guest' ? '' : String(r[6] || '').trim() }))
       .filter(r => r.id && r.name),
     kpi: readKpi_(),
     posts: canSeePosts_(s) ? readPosts_(s) : null
