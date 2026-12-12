@@ -662,6 +662,20 @@ table.kt tbody tr.pct td{color:var(--navy)}
 .pcta{border-color:#C5E59A;background:#F7FBEF}
 .pmsg{border-left-color:var(--lime)}
 .chip.pc{background:var(--lime-bg);color:var(--lime-ink)}
+
+/* 앱 설치 */
+.instbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px auto 0;background:none;border:0;color:var(--navy);font-weight:700;font-size:14px}
+.instbtn svg{width:20px;height:20px}
+.insthead{border-color:var(--lime)!important;background:var(--lime-bg)!important;color:var(--lime-ink)!important}
+.instcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;background:#fff;border:1.5px dashed #B9DC86;border-radius:14px;padding:12px 16px;margin-top:12px;color:inherit}
+.instcard .ic{font-size:24px}
+.instcard b{display:block;font-size:14.5px;color:#0B1640}
+.instcard small{font-size:12.5px;color:var(--ink-3)}
+.instcard em{margin-left:auto;font-style:normal;font-weight:800;color:var(--lime-ink);white-space:nowrap}
+.istbody{margin-top:12px;font-size:14.5px;line-height:1.7;color:var(--ink-2)}
+.isteps{padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.ikey{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:#F5F7FB}
+@media(max-width:819px){ .insthead{display:none!important} }
 </style>
 </head>
 <body>
@@ -690,6 +704,7 @@ table.kt tbody tr.pct td{color:var(--navy)}
     <div class="err" id="err"></div>
   </form>
   <button class="btn ghost" id="guestBtn" type="button">게스트로 둘러보기 (로그인 없이)</button>
+  <button class="instbtn hidden" id="instLogin" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></svg>앱으로 설치하기 (바탕화면·홈 화면)</button>
   <div class="login-links"><button type="button" id="signupBtn" class="hidden">회원가입</button><span>처음 로그인은 관리자에게 받은 <b>최초 비밀번호</b>로 하고, 바로 새 비밀번호로 바꿉니다.</span></div>
   <div class="foot3">
     <div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>안전한<br>현장</div>
@@ -714,6 +729,41 @@ table.kt tbody tr.pct td{color:var(--navy)}
 <div id="loading" class="loading hidden">불러오는 중…</div>
 
 <script>
+/* =====================================================================
+   앱으로 설치 (PWA): 안드로이드·PC 크롬/엣지는 바로 설치, 아이폰은 안내
+   ===================================================================== */
+var installEvt=null;
+function isStandalone(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
+function uaHas(re){ return re.test(navigator.userAgent||''); }
+function isIOS(){ return uaHas(/iphone|ipad|ipod/i)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
+function refreshInstall(){
+  var show=!isStandalone();
+  ['instLogin','instHead'].forEach(function(id){ if($(id)) $(id).classList.toggle('hidden',!show); });
+}
+window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); installEvt=e; refreshInstall(); });
+window.addEventListener('appinstalled',function(){ installEvt=null; refreshInstall(); toast('앱으로 설치했습니다. 바탕화면·홈 화면에서 여세요.'); });
+function doInstall(){
+  if(installEvt){ installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt=null; }); return; }
+  var url=location.origin+location.pathname, body;
+  if(uaHas(/KAKAOTALK/i)){
+    body='<p>카카오톡 안에서 연 화면에서는 설치할 수 없습니다.<br><b>휴대폰 기본 인터넷(크롬·사파리)</b>으로 연 뒤 다시 눌러 주세요.</p>'+
+      '<button class="btn full" id="openExt" style="margin-top:14px">다른 브라우저로 열기</button>';
+  } else if(isIOS()){
+    body='<ol class="isteps"><li><b>사파리</b>로 이 홈페이지를 엽니다.</li><li>아래쪽(또는 위쪽) <b>공유 버튼</b> <span class="ikey">⬆︎</span> 을 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고 <b>추가</b>를 누릅니다.</li></ol><p class="muted">홈 화면에 퓨얼셀팀 아이콘이 생깁니다.</p>';
+  } else if(uaHas(/SamsungBrowser/i)){
+    body='<ol class="isteps"><li>아래쪽 <b>메뉴 ☰</b> 를 누릅니다.</li><li><b>“현재 페이지 추가” → “홈 화면”</b>을 누릅니다.</li></ol>';
+  } else if(uaHas(/Android/i)){
+    body='<ol class="isteps"><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 누릅니다.</li><li><b>“앱 설치”</b> 또는 <b>“홈 화면에 추가”</b>를 누릅니다.</li></ol>';
+  } else {
+    body='<ol class="isteps"><li><b>크롬</b> 또는 <b>엣지</b>로 이 홈페이지를 엽니다.</li><li>주소창 오른쪽의 <b>설치 아이콘</b> <span class="ikey">⊕</span> 을 누르거나,<br>오른쪽 위 메뉴(⋮ 또는 …) → <b>“앱 설치” / “앱 → 이 사이트를 앱으로 설치”</b>를 누릅니다.</li><li>바탕화면과 작업 표시줄에 아이콘이 생깁니다.</li></ol>';
+  }
+  var mdl=modal('<h2>📲 앱으로 설치하기</h2><div class="istbody">'+body+'</div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+  if($('openExt')) $('openExt').onclick=function(){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(url); };
+}
+if($('instLogin')) $('instLogin').onclick=doInstall;
+refreshInstall();
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
+
 /* =====================================================================
    서버 호출: config.js 의 API_URL(Apps Script)로 요청
    ===================================================================== */
@@ -823,7 +873,8 @@ function buildChrome(){
     mdl.el.querySelectorAll('[data-mm]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); mdl.close(); go(a.dataset.mm); }; }); };
   var who = u.guest ? '<span>게스트</span><button id="loginLink">로그인</button>'
     : '<span class="role">'+esc(u.role)+'</span><span>'+esc(u.name)+'님</span><button id="pwLink">내 정보</button><button id="logoutLink">로그아웃</button>';
-  $('who').innerHTML=who;
+  $('who').innerHTML='<button id="instHead" class="insthead hidden" title="앱으로 설치">📲 앱 설치</button>'+who;
+  $('instHead').onclick=doInstall;
   if($('loginLink')) $('loginLink').onclick=logout;
   if($('logoutLink')) $('logoutLink').onclick=logout;
   if($('pwLink')) $('pwLink').onclick=openMyInfo;
@@ -886,6 +937,7 @@ function renderHome(){
     (i['무재해기준일']&&!isNaN(new Date(i['무재해기준일']))?'<div class="stat safe"><div class="l">무재해</div><div class="v">'+Math.max(0,Math.floor((Date.now()-new Date(i['무재해기준일']))/864e5))+'<small>일째</small></div></div>':'')+
     '<div class="stat"><div class="l">팀 인원</div><div class="v">'+D.teamSize+'<small>명</small></div></div>'+
     '<div class="stat"><div class="l">건의 처리 완료</div><div class="v">'+(D.posts?done+'<small>/ '+posts.length+'건</small>':'-')+'</div></div></div></div>';
+  if(!isStandalone()) h+='<button class="instcard" id="instHome"><span class="ic">📲</span><span><b>휴대폰·컴퓨터에 앱으로 설치하기</b><small>바탕화면·홈 화면에 아이콘이 생겨 앱처럼 바로 열 수 있습니다</small></span><em>설치 ›</em></button>';
   if(D.notices&&D.notices.length){
     var ns=sortedNotices(), f=ns[0];
     h+='<div class="sec-t">공지사항 <a href="#notice">전체 보기 ›</a></div>';
@@ -912,6 +964,7 @@ function renderHome(){
     posts.slice(0,3).forEach(function(p){ h+=postCard(p,false); });
   }
   $('main').innerHTML=h;
+  if($('instHome')) $('instHome').onclick=doInstall;
   bindPosts(); bindKpiNav();
 }
 function kpiSummaryHtml(m){
