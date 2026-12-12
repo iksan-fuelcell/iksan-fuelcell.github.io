@@ -1008,6 +1008,8 @@ var TOKEN_KEY='team_site_token', token=null, D=null, route='home', kpiMonth=null
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function store(){try{return window.localStorage;}catch(e){return null;}}
+/* '로그인 상태 유지'를 안 골라도 새로고침에는 로그인이 유지되도록 (창/탭을 닫으면 사라짐) */
+function sstore(){try{return window.sessionStorage;}catch(e){return null;}}
 function loading(on){$('loading').classList.toggle('hidden',!on);}
 function toast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove();},2200);}
 function fmtNum(v,unit){ if(v==null) return '-'; var d=(unit==='%'||Math.abs(v)<10&&v%1)?1:0; return Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:v%1?d:0}); }
@@ -1036,19 +1038,19 @@ $('loginForm').addEventListener('submit',function(e){
   call('login',s,p,keep).then(function(r){
     $('loginBtn').disabled=false;
     if(!r.ok){$('err').textContent=r.message;return;}
-    token=r.token; var st=store(); if(st){ keep?st.setItem(TOKEN_KEY,token):st.removeItem(TOKEN_KEY); }
+    token=r.token; var st=store(), ss=sstore(); if(st){ keep?st.setItem(TOKEN_KEY,token):st.removeItem(TOKEN_KEY); } if(ss) ss.setItem(TOKEN_KEY,token);
     lastPw=p; $('pw').value='';
     if(r.mustChange) openPwChange(true); else { lastPw=''; enter(); }
   }).catch(function(){$('loginBtn').disabled=false;$('err').textContent='서버에 연결하지 못했습니다.';});
 });
-$('guestBtn').addEventListener('click',function(){token='guest';enter();});
+$('guestBtn').addEventListener('click',function(){token='guest'; var ss=sstore(); if(ss) ss.setItem(TOKEN_KEY,'guest'); enter();});
 
 function enter(){
   loading(true);
   call('getSiteData',token).then(function(r){
     loading(false);
     if(!r.ok&&r.mustChange){ showLogin(); openPwChange(true); return; }
-    if(!r.ok){var st=store(); if(st) st.removeItem(TOKEN_KEY); token=null; showLogin('다시 로그인해 주세요.'); return;}
+    if(!r.ok){var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; showLogin('다시 로그인해 주세요.'); return;}
     D=compat(r); $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
     buildChrome(); go(location.hash.slice(1)||'home'); xBoot();
   }).catch(function(e){loading(false);showLogin('데이터를 불러오지 못했습니다.');console.error(e);});
@@ -1069,7 +1071,7 @@ function compat(r){
   return r;
 }
 function showLogin(msg){ $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('err').textContent=msg||''; window.scrollTo(0,0); }
-function logout(){ clearInterval(xTimer); xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token); var st=store(); if(st) st.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
+function logout(){ clearInterval(xTimer); xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
 
 /* ---------- 메뉴 ---------- */
 var ICON={
@@ -2241,7 +2243,7 @@ function openWrite(){
 }
 
 /* ---------- 시작: 로그인 유지 확인 ---------- */
-(function(){ var st=store(), t=st&&st.getItem(TOKEN_KEY); if(t){token=t;enter();} })();
+(function(){ var st=store(), ss=sstore(), t=(st&&st.getItem(TOKEN_KEY))||(ss&&ss.getItem(TOKEN_KEY)); if(t){token=t;enter();} })();
 </script>
 </body>
 </html>
