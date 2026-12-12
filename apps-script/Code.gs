@@ -309,6 +309,7 @@ function getSiteData(token) {
     org: p.org ? rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
     kpi: (p.kpi || p.home) ? readKpi_(p.kpi) : null,
+    activity: (p.kpi && !s.guest) ? readActivity_() : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
     notices: p.notice ? readNotices_() : null,
     events: p.schedule ? readEvents_() : null,
     library: p.library ? readLibrary_() : null,
@@ -325,6 +326,20 @@ function getPosts(token) {
   if (!s || s.mustChange) return { ok: false, expired: true };
   if (!s.perms.voice) return { ok: false, message: '건의함을 볼 권한이 없습니다.' };
   return { ok: true, posts: readPosts_(s) };
+}
+
+/** 활동기록 탭: A 날짜 | B 유형 | C 구분 | D 공정·장소 | E 내용(문제) | F 대책 | G 담당자 | H 상태 | I 완료일 | J 건수 | K 절감금액 | L 사진 */
+function readActivity_() {
+  const sh = ss_().getSheetByName('활동기록');
+  if (!sh || sh.getLastRow() < 2) return [];
+  const tz = ss_().getSpreadsheetTimeZone();
+  const d = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim().slice(0, 10);
+  const t = v => String(v == null ? '' : v).trim();
+  return sh.getDataRange().getValues().slice(1).map(r => {
+    const photo = t(r[11]);
+    return { date: d(r[0]), type: t(r[1]).replace(/\s/g, ''), sub: t(r[2]), place: t(r[3]), problem: t(r[4]).slice(0, 500), action: t(r[5]).slice(0, 500),
+      owner: t(r[6]), status: t(r[7]), done: d(r[8]), count: num_(r[9]), saving: num_(r[10]), photo: /^https:\/\//.test(photo) ? photo : '' };
+  }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.type).slice(-1500);
 }
 
 function readInfo_() {
