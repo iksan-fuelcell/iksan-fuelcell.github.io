@@ -897,8 +897,21 @@ function refreshInstall(){
 window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); installEvt=e; refreshInstall(); });
 window.addEventListener('appinstalled',function(){ installEvt=null; refreshInstall(); toast('앱으로 설치했습니다. 바탕화면·홈 화면에서 여세요.'); });
 function doInstall(){
-  if(installEvt){ installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt=null; }); return; }
   var url=location.origin+location.pathname, body;
+  var andr=uaHas(/Android/i)&&!uaHas(/KAKAOTALK/i);
+  if(installEvt&&!andr){ installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt=null; }); return; }
+  /* 안드로이드: 바로 설치 + '다운로드하지 못했습니다'가 뜰 때 쓰는 방법을 함께 보여 줌 */
+  var fb=uaHas(/SamsungBrowser/i)
+    ? '<ol class="isteps"><li>아래쪽 <b>메뉴 ☰</b> 를 누릅니다.</li><li><b>“현재 페이지 추가” → “홈 화면”</b>을 누르고 <b>추가</b>를 누릅니다.</li></ol>'
+    : '<ol class="isteps"><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고, 고르는 창이 나오면 <b>“바로가기 만들기”</b> → <b>추가</b>를 누릅니다.</li></ol>';
+  if(andr){
+    body=(installEvt?'<button class="btn full" id="instGo" style="height:50px;font-size:16px">지금 설치하기</button>'+
+      '<p class="muted" style="margin:14px 0 6px">“다운로드하지 못했습니다”가 뜨거나 설치가 안 되면, 아래처럼 <b>홈 화면에 추가</b>하세요. 똑같이 앱처럼 열립니다.</p>':
+      '<p class="muted" style="margin:0 0 6px">아래처럼 <b>홈 화면에 추가</b>하면 앱처럼 열립니다.</p>')+fb;
+    var md=modal('<h2>📲 앱으로 설치하기</h2><div class="istbody">'+body+'</div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+    if($('instGo')) $('instGo').onclick=function(){ installEvt.prompt(); installEvt.userChoice.then(function(c){ if(c&&c.outcome==='accepted'){ md.close(); toast('설치를 시작했습니다. 실패하면 이 버튼을 다시 눌러 “홈 화면에 추가”를 하세요.'); installEvt=null; } }); };
+    return;
+  }
   if(uaHas(/KAKAOTALK/i)){
     body='<p>카카오톡 안에서 연 화면에서는 설치할 수 없습니다.<br><b>휴대폰 기본 인터넷(크롬·사파리)</b>으로 연 뒤 다시 눌러 주세요.</p>'+
       '<button class="btn full" id="openExt" style="margin-top:14px">다른 브라우저로 열기</button>';
