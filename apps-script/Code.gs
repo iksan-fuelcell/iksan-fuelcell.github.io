@@ -24,7 +24,10 @@ const CONFIG = {
   LIB_MAX_MB: 15,                // 자료실 파일 1개 최대 크기(MB)
   EVENT_CATEGORIES: ['교육', '안전점검', '회의', '재고실사', '휴무', '행사', '기타'],
   PRAISE_CATEGORIES: ['안전', '협업', '개선', '친절', '책임감', '기타'],
-  PRAISE_PER_MONTH: 3            // 한 사람이 한 달에 추천할 수 있는 수 (같은 사람은 한 달에 한 번)
+  PRAISE_PER_MONTH: 3,           // 한 사람이 한 달에 추천할 수 있는 수 (같은 사람은 한 달에 한 번)
+  XFER_KEEP_DAYS: 7,             // 사진 전달함: 올린 사진을 며칠 뒤 자동 삭제할지
+  XFER_MAX_MB: 20,               // 사진 전달함: 파일 1개 최대 크기(MB)
+  XFER_PER_DAY: 300              // 사진 전달함: 한 사람이 하루에 올릴 수 있는 파일 수
 };
 
 /** 데이터를 읽는 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이) */
@@ -40,17 +43,17 @@ const SHEET = {
 const PERMS = [
   ['home', '팀소개'], ['notice', '공지 보기'], ['kpi', 'KPI'], ['schedule', '일정 보기'], ['library', '자료실 보기'],
   ['praise', '칭찬 보기'], ['org', '조직도'], ['phone', '연락처'], ['voice', '건의함 보기'],
-  ['post', '건의 작성'], ['writePraise', '칭찬 추천'], ['writeLibrary', '자료 올리기'],
+  ['transfer', '사진 전달'], ['post', '건의 작성'], ['writePraise', '칭찬 추천'], ['writeLibrary', '자료 올리기'],
   ['writeNotice', '공지 작성'], ['writeSchedule', '일정 작성'], ['answer', '건의 답변'], ['report', 'KPI 출력'], ['users', '회원 관리']
 ];
 // 권한 탭에 칸이 없을 때 쓰는 기본값
 const DEFAULT_PERMS = {
   '관리자': PERMS.map(p => p[0]),
-  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'post', 'writePraise'],
+  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'transfer', 'post', 'writePraise'],
   '게스트': ['home', 'notice', 'kpi', 'schedule', 'praise', 'org', 'voice']
 };
 const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '로그인 없이 둘러보기 (모두 끄면 둘러보기 버튼이 사라짐)' };
-const GUEST_NEVER = ['post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users'];
+const GUEST_NEVER = ['transfer', 'post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users'];
 const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 
 /* ===================== API 입구 ===================== */
@@ -61,6 +64,7 @@ const ACTIONS = {
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile,
   addPraise: addPraise, hidePraise: hidePraise,
+  getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
 
@@ -187,7 +191,7 @@ function setup() {
   const sh = roleSheet_(); ROLE_CACHE = null;
   const cur = roles_();
   writeRoles_(sh, Object.keys(cur).map(n => ({ name: n, desc: cur[n]._desc || DEFAULT_DESC[n] || '', perms: cur[n] })));
-  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_();
+  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_();
   Logger.log('준비 완료. 메일 남은 발송량: ' + MailApp.getRemainingDailyQuota());
 }
 
@@ -603,6 +607,107 @@ function hidePraise(token, id, hide) {
   const r = praiseRows_().find(x => x.r[0] === String(id));
   if (!r) return { ok: false, message: '찾을 수 없습니다.' };
   praiseSheet_().getRange(r.row, 9).setValue(hide === false ? 'Y' : 'N');
+  return { ok: true };
+}
+
+/* ===================== 사진 전달함 (휴대폰 ↔ PC ↔ 팀원) ===================== */
+// 사진전달 탭: A 번호 | B 올린시각(ms) | C 묶음 | D 보낸사번 | E 보낸이 | F 받는사람(ME=나에게 / ALL=팀 전체 / 사번,사번) | G 메모 | H 파일ID | I 파일명 | J 크기 | K 미리보기 | L 상태(Y/N)
+// · 보낸 사람과 받는 사람만 볼 수 있고, CONFIG.XFER_KEEP_DAYS 일이 지나면 드라이브 파일까지 자동으로 지웁니다.
+function xferSheet_() { return ensureSheet_('사진전달', ['번호', '올린시각', '묶음', '보낸사번', '보낸이', '받는사람', '메모', '파일ID', '파일명', '크기', '미리보기', '상태(Y/N)']); }
+function xferFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('xfer_folder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder((readInfo_()['팀명'] || '팀') + ' 사진 전달함 (자동 삭제 · 지우지 마세요)');
+  props.setProperty('xfer_folder', f.getId());
+  return f;
+}
+function me_(s) { return String(s.user.sabun).trim().toUpperCase(); }
+function xferRows_() {
+  const sh = xferSheet_();
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues().map((r, i) => ({
+    row: i + 2, id: String(r[0]), ts: Number(r[1]) || 0, batch: String(r[2]), from: String(r[3]).toUpperCase(), fromName: String(r[4]),
+    to: String(r[5]), memo: String(r[6]), fileId: String(r[7]), name: String(r[8]), size: Number(r[9]) || 0, thumb: String(r[10] || ''),
+    live: String(r[11]).toUpperCase() !== 'N' })).filter(x => x.id !== '');
+}
+function xferVisible_(x, me) {
+  if (x.from === me) return true;
+  if (x.to === 'ALL') return true;
+  if (x.to === 'ME') return false;
+  return x.to.toUpperCase().split(',').indexOf(me) >= 0;
+}
+/** 보관 기간이 지난 사진 지우기 (한 시간에 한 번만 검사) */
+function cleanupXfer_() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('xfer_clean')) return;
+  cache.put('xfer_clean', '1', 3600);
+  const limit = Date.now() - CONFIG.XFER_KEEP_DAYS * 864e5, sh = xferSheet_();
+  xferRows_().filter(x => x.live && x.ts < limit).forEach(x => {
+    try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
+    sh.getRange(x.row, 11, 1, 2).setValues([['', 'N']]);
+  });
+}
+function getTransfers(token) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다. 직원 로그인 후 사용하세요.' };
+  cleanupXfer_();
+  const me = me_(s), names = {};
+  const people = users_().filter(u => status_(u) === ST.OK).map(u => {
+    const sb = String(u.sabun).trim().toUpperCase(); names[sb] = String(u.r[U.NAME]);
+    return { sabun: sb, name: String(u.r[U.NAME]), dept: String(u.r[U.DEPT] || '') }; }).filter(p => p.sabun !== me);
+  const items = xferRows_().filter(x => x.live && xferVisible_(x, me)).reverse().slice(0, 300).map(x => ({
+    id: x.id, ts: x.ts, batch: x.batch, mine: x.from === me, fromName: x.fromName, to: x.to,
+    toLabel: x.to === 'ME' ? '나에게' : x.to === 'ALL' ? '팀 전체' : x.to.split(',').map(sb => names[sb.toUpperCase()] || sb).join(', '),
+    memo: x.memo, name: x.name, size: x.size, thumb: x.thumb }));
+  return { ok: true, items: items, people: people, keepDays: CONFIG.XFER_KEEP_DAYS, maxMb: CONFIG.XFER_MAX_MB };
+}
+function addTransfer(token, d) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다.' };
+  d = d || {};
+  const me = me_(s);
+  const cache = CacheService.getScriptCache(), ck = 'xfer_n_' + me + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+  const n = Number(cache.get(ck) || 0);
+  if (n >= CONFIG.XFER_PER_DAY) return { ok: false, message: '오늘 올릴 수 있는 수(' + CONFIG.XFER_PER_DAY + '개)를 넘었습니다.' };
+  let to = String(d.to || 'ME');
+  if (to !== 'ME' && to !== 'ALL') {
+    const ok = {}; users_().filter(u => status_(u) === ST.OK).forEach(u => { ok[String(u.sabun).trim().toUpperCase()] = 1; });
+    const list = String(to).toUpperCase().split(',').map(x => x.trim()).filter(x => x && ok[x] && x !== me).slice(0, 40);
+    if (!list.length) return { ok: false, message: '받는 사람을 골라주세요.' };
+    to = list.join(',');
+  }
+  const bytes = Utilities.base64Decode(String(d.data || ''));
+  if (!bytes.length) return { ok: false, message: '파일이 비어 있습니다.' };
+  if (bytes.length > CONFIG.XFER_MAX_MB * 1048576) return { ok: false, message: CONFIG.XFER_MAX_MB + 'MB 이하만 올릴 수 있습니다.' };
+  const name = String(d.name || '사진.jpg').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 120);
+  const thumb = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(d.thumb || '')) && String(d.thumb).length < 45000 ? String(d.thumb) : '';
+  const file = xferFolder_().createFile(Utilities.newBlob(bytes, String(d.mime || 'application/octet-stream'), name));
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = xferSheet_(), id = nextId_(sh);
+    sh.appendRow([id, Date.now(), clean_(d.batch, 40), "'" + me, s.name, "'" + to, clean_(d.memo, 200), file.getId(), name, bytes.length, thumb, 'Y']);
+    cache.put(ck, String(n + 1), 86400);
+    return { ok: true, id: String(id) };
+  } finally { lock.releaseLock(); }
+}
+function getTransferFile(token, id) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다.' };
+  const x = xferRows_().find(r => r.id === String(id));
+  if (!x || !x.live || !xferVisible_(x, me_(s))) return { ok: false, message: '파일을 찾을 수 없습니다. (보관 기간이 지났거나 삭제됨)' };
+  const blob = DriveApp.getFileById(x.fileId).getBlob();
+  return { ok: true, name: x.name, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+/** 지우기: 보낸 사람 또는 회원 관리 권한자 */
+function deleteTransfer(token, id) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '권한이 없습니다.' };
+  const x = xferRows_().find(r => r.id === String(id));
+  if (!x || !x.live) return { ok: true };
+  if (x.from !== me_(s) && !s.perms.users) return { ok: false, message: '보낸 사람만 지울 수 있습니다.' };
+  try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
+  xferSheet_().getRange(x.row, 11, 1, 2).setValues([['', 'N']]);
   return { ok: true };
 }
 
