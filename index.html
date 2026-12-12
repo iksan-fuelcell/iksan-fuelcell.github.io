@@ -482,7 +482,7 @@ table.rtab tbody th.g{text-align:center}
 .pzc-svg .m{font-size:17px;font-weight:600;fill:#8A93AD}.pzc-svg .m.cur{font-weight:900;fill:#0A2180}
 .pzc-svg .na{font-size:18px;fill:#C5CBDA}.pzc-svg .t{font-size:15px;font-weight:800;fill:#fff}.pzc-svg .lo{font-size:13px;fill:#8A93AD}
 .pzc-ft{display:flex;gap:6mm;font-size:8.5pt;color:#5A6585;border-top:1px dashed #EEF1F6;padding-top:1.8mm;margin-top:1mm}.pzc-ft b{color:#0B1640}
-@page detail{size:A4 landscape;margin:10mm}
+@page detail{size:A4 landscape;margin:0}
 @media print{
   @page{size:A4 portrait;margin:0}
   body.printmode .pz-wrap{margin:0;display:block}
@@ -495,6 +495,7 @@ table.rtab tbody th.g{text-align:center}
   body.printmode #appView{padding:0}
   body.printmode main{max-width:none;padding:0}
   body.printmode .rpage{box-shadow:none;border-radius:0;padding:0;margin:0;break-after:page}
+  body.printmode .rpage.rdetail{padding:10mm}
   body.printmode .rpage:last-child{break-after:auto}
   body.printmode *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.printmode .toast,body.printmode .modal{display:none!important}
@@ -1880,7 +1881,7 @@ function posterHtml(m){
     h+='</div>';
   }
   h+='</div><footer class="pz-f"><span><b class="k-G">✓ 달성</b> 목표 100% 이상 · <b class="k-Y">△ 개선 필요</b> 85~99% · <b class="k-R">✕ 미달</b> 84% 이하 · 막대 = 1~12월 추이, 점선 = 목표</span>'+
-    '<span>'+esc(location.host||'iksan-fuelcell.github.io')+' · 작성 '+ymd(new Date())+'</span></footer></section>';
+    '<span>작성 '+ymd(new Date())+'</span></footer></section>';
   return h;
 }
 /* 분야별 그래프 페이지: 지표마다 1~12월 막대그래프 (값·목표선 표시) */
@@ -1926,7 +1927,7 @@ function catPageHtml(c,m){
       (ok!=null&&done.length?'<span>달성 <b>'+ok+' / '+done.length+'개월</b></span>':'')+'<span>입력 '+done.length+'개월</span></div></div>';
   });
   h+='</div><footer class="pz-f"><span><b class="k-G">■ 달성</b> · <b class="k-Y">■ 개선 필요</b> · <b class="k-R">■ 미달</b> · <b style="color:#0A2180">■ 추이 관리</b> · 점선 = 목표 · 파란 칸 = 이번 달</span>'+
-    '<span>'+esc(location.host||'iksan-fuelcell.github.io')+' · 작성 '+ymd(new Date())+'</span></footer></section>';
+    '<span>작성 '+ymd(new Date())+'</span></footer></section>';
   return h;
 }
 /* 올해 값 요약: 비율·습숙도는 평균, 인원(명)은 최근 값, 나머지는 누계 */
