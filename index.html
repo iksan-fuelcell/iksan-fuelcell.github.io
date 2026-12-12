@@ -248,7 +248,8 @@ textarea.inp{height:auto;min-height:90px;padding:12px 14px;resize:vertical;font-
 .kd-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .kd-stats div{background:#f6f7fb;border-radius:12px;padding:8px 10px}
 .kd-stats span{display:block;font-size:11.5px;color:var(--ink-3)}
-.kd-stats b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+.kd-stats b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:619px){.kd-stats{gap:6px}.kd-stats div{padding:8px}.kd-stats b{font-size:14px}.kd-stats span{font-size:11px}}
 .kd-desc{margin-top:10px;font-size:12.5px;color:var(--ink-2);line-height:1.6;background:#F7FBEF;border-left:3px solid #B9DC86;border-radius:0 10px 10px 0;padding:8px 12px}
 .chart{margin-top:14px;min-height:200px}
 .chart svg{display:block}
@@ -267,6 +268,15 @@ table.kt thead th{background:var(--navy);color:#fff;font-weight:700;font-size:12
 table.kt thead th.sel{background:var(--orange)}
 table.kt thead th small{font-weight:500;opacity:.8}
 table.kt th.c1{left:0;position:sticky;z-index:2;min-width:120px}
+table.kt tbody th.lab{z-index:1;display:table-cell;box-shadow:1px 0 0 #E1E5EF;padding:0}
+table.kt tbody th.lab{white-space:nowrap}
+table.kt th.lab .gn{display:inline-block;vertical-align:middle;width:84px;padding:7px 8px;font-weight:800;color:var(--navy);white-space:normal;line-height:1.3}
+table.kt th.lab .in{display:inline-block;vertical-align:middle;padding:7px 8px;font-weight:600;color:var(--ink-2)}
+table.kt th.lab:not(.gfirst):not(.gcont) .in{padding-left:10px}
+table.kt tbody tr.strong th.lab .in{color:var(--navy);font-weight:800}
+table.kt tbody th.gcont{border-top-color:transparent}
+table.kt tr.gstart td,table.kt tbody th.gfirst{border-top:1px solid #DCE1EC}
+@media(max-width:619px){ table.kt th.c1{min-width:0} table.kt th.lab .gn{width:64px;font-size:12px;padding:6px 6px} table.kt th.lab .in{padding:6px 6px} table.kt{font-size:12px} }
 table.kt tbody th{background:#f4f6fb;color:var(--navy);font-weight:700;text-align:left}
 table.kt tbody th.g{white-space:normal;min-width:76px;max-width:110px;line-height:1.35;border-right:1px solid #e3e6ef}
 table.kt tbody th.i{font-weight:500;color:var(--ink-2)}
@@ -302,6 +312,8 @@ table.kt tr:last-child th,table.kt tr:last-child td{border-bottom:0}
 .btn.danger{color:var(--bad);border-color:#f0b8b2}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 table.rt{min-width:900px}
+table.rt tbody th.i{position:sticky;left:0;z-index:1;background:#FAFBFD;box-shadow:1px 0 0 #E1E5EF}
+table.rt thead th.c1{box-shadow:1px 0 0 #E1E5EF}
 table.rt td input[type=checkbox]{width:20px;height:20px;accent-color:var(--navy)}
 table.rt th.i input{width:96px;height:30px;border:1.5px solid var(--line);border-radius:8px;padding:0 6px;font-weight:700;color:var(--navy)}
 table.rt .rdesc{width:200px;height:30px;border:1.5px solid var(--line);border-radius:8px;padding:0 6px}
@@ -1369,14 +1381,15 @@ function kpiTableHtml(k,m){
   rows.forEach(function(r){
     var strong=/실적|누락|취득/.test(r.item), pct=/달성/.test(r.item);
     h+='<tr class="'+(strong?'strong':'')+(pct?' pct':'')+'">';
-    if(r.group){ if(!seen[r.group]){ seen[r.group]=1; h+='<th class="g" rowspan="'+spans[r.group]+'">'+esc(r.group)+'</th>'; } h+='<th class="i">'+esc(r.item)+'</th>'; }
-    else h+='<th class="i" colspan="2">'+esc(r.item)+'</th>';
+    /* 구분 칸은 한 칸(옆으로 밀어도 왼쪽에 고정)에 '그룹명 + 항목'을 함께 표시 */
+    var first=r.group&&!seen[r.group]; if(first) seen[r.group]=1;
+    h+='<th class="c1 lab'+(r.group?(first?' gfirst':' gcont'):'')+'" colspan="2">'+(r.group?'<span class="gn">'+(first?esc(r.group):'')+'</span>':'')+'<span class="in">'+esc(r.item)+'</span></th>';
     if(hasPrev) h+='<td class="prev">'+cellFmt(r.prev,r.item,k.unit)+'</td>';
     r.months.forEach(function(x,i){ h+='<td'+(i===m?' class="sel"':'')+'>'+cellFmt(x,r.item,k.unit)+'</td>'; });
     h+='</tr>';
   });
   if(k.target!=null){
-    h+='<tr class="judge"><th class="i" colspan="2">월 판정</th>'+(hasPrev?'<td></td>':'')+k.months.map(function(x,i){ var g=gradeOf(k,x);
+    h+='<tr class="judge"><th class="c1 lab" colspan="2"><span class="in">월 판정</span></th>'+(hasPrev?'<td></td>':'')+k.months.map(function(x,i){ var g=gradeOf(k,x);
       return '<td'+(i===m?' class="sel"':'')+'>'+(x==null?'':'<span class="chip st-'+g+'" title="'+GRADE[g][1]+'">'+GRADE[g][0]+'</span>')+'</td>'; }).join('')+'</tr>';
   }
   return h+'</tbody></table></div><div class="muted tnote">엑셀 ScoreCard 기준 · 단위 '+esc(k.unit||'-')+(k.detail&&k.detail.length?'':' · 상세표가 아직 연결되지 않아 요약만 표시')+'</div>';
@@ -1389,7 +1402,10 @@ function drawCharts(){
     var k=D.kpi.filter(function(x){return x.name===el.dataset.k;})[0]; if(!k) return;
     var W=Math.max(280,el.clientWidth), H=el.dataset.w?180:(W<500?200:240), pl=40, pr=10, pt=18, pb=26;
     var vals=k.months.filter(function(x){return x!=null;});
-    var step=niceMax(Math.max.apply(null,vals.concat([k.target||0,0]))*1.12/4), top=step*4;
+    var step=niceMax(Math.max.apply(null,vals.concat([k.target||0,0]))*1.12/4);
+    var ints=vals.concat(k.target!=null?[k.target]:[]).every(function(x){return Math.round(x)===x;});
+    if(ints&&step<1) step=1;   // 건·명처럼 정수인 지표는 0.5 같은 눈금을 쓰지 않음
+    var top=step*4;
     var iw=W-pl-pr, ih=H-pt-pb, bw=iw/12, y=function(v){return pt+ih-(v/top)*ih;};
     var svg='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">';
     for(var t=0;t<=4;t++){ var tv=top*t/4, ty=y(tv);
@@ -1397,7 +1413,7 @@ function drawCharts(){
         '<text x="'+(pl-6)+'" y="'+(ty+4)+'" text-anchor="end" class="ax">'+(Math.round(tv*100)/100).toLocaleString('ko-KR')+'</text>'; }
     k.months.forEach(function(v,i){
       var cx=pl+bw*i+bw/2, w=Math.min(34,bw*0.56), g=gradeOf(k,v);
-      svg+='<text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" class="ax'+(i===kpiMonth?' axsel':'')+'">'+(i+1)+'월</text>';
+      svg+='<text x="'+cx+'" y="'+(H-8)+'" text-anchor="middle" class="ax'+(i===kpiMonth?' axsel':'')+'">'+(i+1)+(bw<34&&i!==kpiMonth?'':'월')+'</text>';
       if(v!=null){
         var yy=y(Math.max(v,0)), hh=Math.max(pt+ih-yy,v>0?2:0);
         if(hh>0) svg+='<path d="M'+(cx-w/2)+','+(pt+ih)+'V'+(yy+Math.min(4,hh))+'q0,-4 4,-4h'+(w-8)+'q4,0 4,4V'+(pt+ih)+'Z" fill="'+GCOL[g]+'"'+(i===kpiMonth?'':' fill-opacity=".5"')+'/>';
