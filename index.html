@@ -412,8 +412,59 @@ table.rtab tbody th.g{text-align:center}
 .rk .chart{margin-top:4px;min-height:0}
 .rk svg{width:100%;height:auto;display:block}
 .rk{break-inside:avoid}
+/* ── 게시판 포스터 (A4 세로) ── */
+.pz-wrap{display:flex;justify-content:center;margin-bottom:16px;overflow:hidden}
+.pz{width:210mm;height:297mm;box-sizing:border-box;padding:9mm 9mm 7mm;background:#fff;border-radius:6px;box-shadow:0 4px 24px rgba(10,33,128,.12);display:flex;flex-direction:column;gap:4.5mm;color:#0B1640;flex:none;overflow:hidden}
+.pz-h{display:flex;align-items:center;gap:6mm;background:#0A2180;color:#fff;border-radius:4mm;padding:5mm 7mm;position:relative;overflow:hidden}
+.pz-h:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2mm;background:#98D810}
+.pz-logo{background:#fff;border-radius:3mm;padding:2.5mm 4mm;flex:none}.pz-logo img{height:12mm;display:block}
+.pz-tt span{font-size:10.5pt;font-weight:700;color:#C8EE7A;letter-spacing:.2px}
+.pz-tt h1{font-size:27pt;font-weight:900;letter-spacing:-1px;line-height:1.15;margin-top:1mm}.pz-tt h1 b{color:#98D810}
+.pz-sl{margin-left:auto;font-size:10pt;color:#DCE3FA;text-align:right;max-width:52mm;line-height:1.45}
+.pz-hero{display:flex;gap:4mm}
+.pz-box{flex:1 1 0;min-width:0;border:1px solid #E3E7F0;border-radius:4mm;padding:4mm 5mm;display:flex;flex-direction:column;justify-content:center}
+.pz-box>span,.pz-rate span{font-size:10pt;font-weight:700;color:#5A6585}
+.pz-safe{background:#F3FAE4;border-color:#D7EEA8}.pz-safe b{font-size:30pt;font-weight:900;color:#3E7A00;line-height:1.1}.pz-safe b small{font-size:13pt;margin-left:1mm}.pz-safe em{font-style:normal;font-size:9pt;color:#6B7A55}
+.pz-rate{flex-grow:1.35;flex-direction:row;align-items:center;gap:4mm}.pz-rate svg{width:24mm;height:24mm;flex:none}
+.pz-rate text{font-size:21px;font-weight:900;fill:#0A2180}
+.pz-rate b{display:block;white-space:nowrap;font-size:14pt;font-weight:900;margin-top:1mm}.pz-rate em{font-style:normal;font-size:8.5pt;color:#8A93AD}
+.pz-cnt{flex-grow:1.25;flex-direction:row;gap:2mm;padding:3mm}
+.pz-cnt div{flex:1;border-radius:3mm;text-align:center;padding:3mm 0;display:flex;flex-direction:column;justify-content:center}
+.pz-cnt b{font-size:24pt;font-weight:900;line-height:1.1}.pz-cnt span{font-size:9pt;font-weight:800;white-space:nowrap}
+.c-G{background:#EEF8DA;color:#3E7A00}.c-Y{background:#FFF4CC;color:#8A6500}.c-R{background:#FDE8E8;color:#C22F33}
+.pz-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4mm;align-content:start}
+.pz-p{border:1px solid #E3E7F0;border-radius:4mm;padding:3.5mm 4mm;border-top:2mm solid #0A2180;break-inside:avoid}
+.pz-p.p-G{border-top-color:#7DBB12}.pz-p.p-Y{border-top-color:#F0B400}.pz-p.p-R{border-top-color:#E5484D}
+.pz-ph{display:flex;align-items:center;gap:3mm;padding-bottom:2.5mm;margin-bottom:1mm;border-bottom:1px solid #EEF1F6}
+.pz-ph i{font-style:normal;width:10mm;height:10mm;border-radius:2.5mm;background:#0A2180;color:#fff;font-weight:900;font-size:15pt;display:flex;align-items:center;justify-content:center;flex:none}
+.p-G .pz-ph i{background:#7DBB12}.p-Y .pz-ph i{background:#E0A800}.p-R .pz-ph i{background:#E5484D}
+.pz-ph b{font-size:14pt;font-weight:900;display:block;line-height:1.1}.pz-ph small{font-size:8.5pt;color:#8A93AD;font-weight:600}
+.pz-ph em{margin-left:auto;font-style:normal;font-size:10pt;font-weight:800;color:#0A2180;background:#EEF1FA;border-radius:2mm;padding:1mm 2.5mm}
+.pz-k{display:grid;grid-template-columns:1fr 19mm 17mm 6mm;align-items:center;gap:2mm;padding:1.8mm 0;border-bottom:1px dashed #EEF1F6}
+.pz-k:last-child{border-bottom:0}
+.pz-kn{font-size:10pt;font-weight:700;line-height:1.25}.pz-kn small{display:block;font-size:8pt;color:#8A93AD;font-weight:600}
+.pz-sp svg{width:19mm;height:7mm;display:block}
+.pz-kv{text-align:right;white-space:nowrap}.pz-kv b{font-size:15pt;font-weight:900}.pz-kv small{font-size:8pt;margin-left:.5mm;color:#5A6585}
+.pz-ic{width:6mm;height:6mm;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9pt;font-weight:900;color:#fff;background:#C5CBDA}
+.pz-ic.k-G{background:#7DBB12}.pz-ic.k-Y{background:#E0A800}.pz-ic.k-R{background:#E5484D}.pz-ic.k-T{background:#0A2180}
+.pz-kv.k-G b{color:#3E7A00}.pz-kv.k-Y b{color:#8A6500}.pz-kv.k-R b{color:#C22F33}.pz-kv.k-N b{color:#B4BACB}
+.pz-pr{border-top-color:#98D810;background:linear-gradient(180deg,#FBFEF3,#fff)}.pz-pr .pz-ph i{background:#98D810;color:#0A2180}
+.pz-prw{display:flex;align-items:center;gap:3mm;padding:2.2mm 0}
+.pz-prw span{width:8mm;height:8mm;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11pt;background:#E6EAF3;color:#0A2180;flex:none}
+.pz-prw span.r1{background:#0A2180;color:#98D810}
+.pz-prw b{font-size:15pt;font-weight:900}.pz-prw em{margin-left:auto;font-style:normal;font-size:9pt;color:#5A6585;font-weight:700}
+.pz-prempty{font-size:10pt;color:#5A6585;line-height:1.6;padding:3mm 0}
+.pz-f{display:flex;justify-content:space-between;gap:4mm;font-size:8pt;color:#8A93AD;border-top:1px solid #E3E7F0;padding-top:2.5mm}
+.pz-f b{font-weight:800}.pz-f .k-G{color:#3E7A00}.pz-f .k-Y{color:#8A6500}.pz-f .k-R{color:#C22F33}
+.rdetail{page:detail}
+.pz{page:poster}
+@page poster{size:A4 portrait;margin:0}
+@page detail{size:A4 landscape;margin:10mm}
 @media print{
-  @page{size:A4 landscape;margin:10mm}
+  @page{size:A4 portrait;margin:0}
+  body.printmode .pz-wrap{margin:0;display:block}
+  body.printmode .pz{box-shadow:none;border-radius:0;zoom:1!important;break-after:page}
+  body.printmode .rpage.pz{padding:9mm 9mm 7mm}
   body.printmode{background:#fff}
   body.printmode .topbar,body.printmode .bottomnav,body.printmode .footer,body.printmode .noprint{display:none!important}
   body.printmode #appView{padding:0}
@@ -1757,39 +1808,80 @@ function praiseForm(){
 /* =====================================================================
    월간 KPI 리포트 (관리자 · 인쇄/PDF)
    ===================================================================== */
-var repOpt={detail:true};
+var repOpt={detail:false};
+/* 게시판 부착용 KPI 포스터 (A4 세로 1장) + 회의용 상세표(선택, A4 가로) */
+function posterHtml(m){
+  var I=D.info, yr=I['KPI연도']||'', s=monthSummary(m), ev=s.G+s.Y+s.R, pct=ev?Math.round(s.G/ev*100):0, C=2*Math.PI*40;
+  var safe=I['무재해기준일']&&!isNaN(new Date(I['무재해기준일']))?Math.max(0,Math.floor((Date.now()-new Date(I['무재해기준일']))/864e5)):null;
+  var ICO={G:'✓',Y:'△',R:'✕',N:'–',T:'·'};
+  var h='<section class="rpage pz"><header class="pz-h"><div class="pz-logo"><img src="logo.png" alt="BTX KOREA"></div>'+
+    '<div class="pz-tt"><span>'+esc(I['팀명']||'')+' · 월간 성과</span><h1>'+esc(yr)+'년 <b>'+(m+1)+'월</b> KPI</h1></div>'+
+    '<div class="pz-sl">'+esc(I['한줄소개']||'')+'</div></header>';
+  // 위쪽 3칸
+  h+='<div class="pz-hero">';
+  if(safe!=null) h+='<div class="pz-box pz-safe"><span>무재해</span><b>'+safe.toLocaleString('ko-KR')+'<small>일째</small></b><em>'+esc(String(I['무재해기준일']).slice(0,10))+' 부터</em></div>';
+  h+='<div class="pz-box pz-rate"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#E6EAF3" stroke-width="13"/>'+
+    '<circle cx="50" cy="50" r="40" fill="none" stroke="#98D810" stroke-width="13" stroke-linecap="round" stroke-dasharray="'+(C*pct/100)+' '+C+'" transform="rotate(-90 50 50)"/>'+
+    '<text x="50" y="57" text-anchor="middle">'+pct+'%</text></svg><div><span>이달 목표 달성률</span><b>'+ev+'개 중 '+s.G+'개 달성</b><em>목표가 있는 지표 기준</em></div></div>';
+  h+='<div class="pz-box pz-cnt">'+[['G','달성'],['Y','개선 필요'],['R','미달']].map(function(x){ return '<div class="c-'+x[0]+'"><b>'+s[x[0]]+'</b><span>'+ICO[x[0]]+' '+x[1]+'</span></div>'; }).join('')+'</div></div>';
+  // 분야별 카드
+  h+='<div class="pz-grid">';
+  kpiCats().forEach(function(c){
+    var lab=CAT[c]||[c[0],c], st=catStat(c,m);
+    h+='<div class="pz-p p-'+st.st+'"><div class="pz-ph"><i>'+esc(lab[0])+'</i><div><b>'+esc(lab[1])+'</b><small>'+esc(c)+'</small></div><em>'+(st.t?st.g+' / '+st.t+' 달성':'추이 관리')+'</em></div>';
+    st.ks.forEach(function(k){
+      var v=k.months[m], g=v==null?'N':(k.target==null?'T':gradeOf(k,v));
+      h+='<div class="pz-k"><div class="pz-kn">'+esc(k.name)+'<small>'+(k.target==null?'추이 관리':'목표 '+fmtNum(k.target,k.unit)+esc(k.unit)+(k.dir==='↓'?' 이하':' 이상'))+'</small></div>'+
+        '<div class="pz-sp">'+sparkSvg(k,m)+'</div><div class="pz-kv k-'+g+'"><b>'+(v==null?'–':fmtNum(v,k.unit))+'</b><small>'+(v==null?'':esc(k.unit))+'</small></div><span class="pz-ic k-'+g+'">'+ICO[g]+'</span></div>';
+    });
+    h+='</div>';
+  });
+  // 칭찬왕 (있으면)
+  var ym=yr+'-'+String(m+1).padStart(2,'0');
+  if(D.praise&&D.praise.items){
+    var c={}; D.praise.items.filter(function(x){ return x.month===ym&&!x.hidden; }).forEach(function(x){ var k=x.target+'|'+x.name; c[k]=c[k]||{name:x.name,n:0,cat:{}}; c[k].n++; c[k].cat[x.category]=(c[k].cat[x.category]||0)+1; });
+    var top=Object.keys(c).map(function(k){return c[k];}).sort(function(a,b){return b.n-a.n;}).slice(0,3);
+    h+='<div class="pz-p pz-pr"><div class="pz-ph"><i>★</i><div><b>'+(m+1)+'월 칭찬왕</b><small>동료가 뽑은 이달의 주인공</small></div></div>';
+    if(top.length) h+=top.map(function(x,i){ var cat=Object.keys(x.cat).sort(function(a,b){return x.cat[b]-x.cat[a];})[0];
+      return '<div class="pz-prw"><span class="r'+(i+1)+'">'+(i+1)+'</span><b>'+esc(x.name)+'</b><em>'+esc(cat)+' · 추천 '+x.n+'건</em></div>'; }).join('');
+    else h+='<div class="pz-prempty">이번 달 추천을 기다립니다.<br>홈페이지 <b>칭찬</b> 메뉴에서 동료를 추천해 주세요!</div>';
+    h+='</div>';
+  }
+  h+='</div><footer class="pz-f"><span><b class="k-G">✓ 달성</b> 목표 100% 이상 · <b class="k-Y">△ 개선 필요</b> 85~99% · <b class="k-R">✕ 미달</b> 84% 이하 · 막대 = 1~12월 추이, 점선 = 목표</span>'+
+    '<span>'+esc(location.host||'iksan-fuelcell.github.io')+' · 작성 '+ymd(new Date())+'</span></footer></section>';
+  return h;
+}
 function renderReport(){
   if(kpiMonth==null) kpiMonth=latestMonth();
-  var m=kpiMonth, yr=D.info['KPI연도']||'', s=monthSummary(m), cats=kpiCats();
+  var m=kpiMonth, yr=D.info['KPI연도']||'', cats=kpiCats();
   var h='<div class="noprint rep-bar"><a href="#kpi" class="back">‹ KPI로</a><select id="rM">'+[0,1,2,3,4,5,6,7,8,9,10,11].map(function(i){return '<option value="'+i+'"'+(i===m?' selected':'')+'>'+(i+1)+'월</option>';}).join('')+'</select>'+
-    '<label class="keep" style="margin:0"><input type="checkbox" id="rD"'+(repOpt.detail?' checked':'')+'> 분야별 그래프·상세표 포함</label><button class="btn" id="rPrint">🖨 인쇄 / PDF 저장</button>'+
-    '<span class="muted">인쇄 창에서 대상을 "PDF로 저장"으로 고르면 파일로 저장됩니다. (용지: A4 가로)</span></div>';
-  h+='<div class="rep"><section class="rpage"><div class="rh"><div><div class="rco">'+esc(D.info['회사명']||'')+'</div><h1>'+esc(D.info['팀명']||'')+' '+esc(yr)+'년 '+(m+1)+'월 KPI 리포트</h1></div><div class="rdate">작성일 '+ymd(new Date())+'</div></div>';
-  h+='<div class="rsum">'+['G','Y','R','N'].map(function(g){return '<div class="st-'+g+'"><b>'+s[g]+'</b><span>'+GRADE[g][0]+' '+GRADE[g][1]+'</span></div>';}).join('')+'</div>';
-  h+='<table class="kt rtab"><thead><tr><th>분야</th><th class="c1">지표</th><th>단위</th><th>월 목표</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){return '<th'+(i-1===m?' class="sel"':'')+'>'+i+'월</th>';}).join('')+'<th>누계/평균</th><th>판정</th></tr></thead><tbody>';
-  cats.forEach(function(c){ var ks=D.kpi.filter(function(k){return k.cat===c;});
-    ks.forEach(function(k,i){ var done=k.months.filter(function(x){return x!=null;}), sum=done.reduce(function(a,b){return a+b;},0), avg=(k.unit==='%'||/율|습숙/.test(k.name));
-      var g=gradeOf(k,k.months[m]);
-      h+='<tr>'+(i===0?'<th class="g" rowspan="'+ks.length+'">'+esc((CAT[c]||[c,c])[1])+'</th>':'')+'<th class="i">'+esc(k.name)+'</th><td>'+esc(k.unit)+'</td><td>'+(k.target==null?'-':fmtNum(k.target,k.unit)+(k.dir==='↓'?' ↓':' ↑'))+'</td>'+
-        k.months.map(function(x,j){ var gg=gradeOf(k,x); return '<td class="'+(j===m?'sel ':'')+(x!=null&&k.target!=null?'g'+gg:'')+'">'+(x==null?'':fmtNum(x,k.unit))+'</td>'; }).join('')+
-        '<td><b>'+(done.length?fmtNum(avg?sum/done.length:sum,k.unit):'')+'</b></td><td>'+(k.months[m]==null?'':(k.target==null?'<span class="chip st-N">추이</span>':'<span class="chip st-'+g+'">'+GRADE[g][0]+' '+GRADE[g][1]+'</span>'))+'</td></tr>'; });
-  });
-  h+='</tbody></table><div class="muted" style="margin-top:6px">판정 기준: 목표 100% 이상 달성 · 85~99% 개선 필요 · 84% 이하 미달 / 칸 색 = 그 달 판정</div></section>';
-  if(repOpt.detail) cats.forEach(function(c){
-    var lab=CAT[c]||[c,c];
-    h+='<section class="rpage"><div class="rh"><div><div class="rco">'+esc(D.info['팀명']||'')+' · '+(m+1)+'월</div><h1>'+esc(lab[1])+' · '+esc(c)+'</h1></div></div><div class="rgrid">';
-    D.kpi.filter(function(k){return k.cat===c;}).forEach(function(k){
-      h+='<div class="rk"><b>'+esc(k.name)+'</b><span class="muted"> · '+(k.target==null?'추이 관리':'목표 '+fmtNum(k.target,k.unit)+k.unit+(k.dir==='↓'?' 이하':' 이상'))+'</span><div class="chart" data-k="'+esc(k.name)+'" data-w="500"></div></div>';
+    '<label class="keep" style="margin:0"><input type="checkbox" id="rD"'+(repOpt.detail?' checked':'')+'> 회의용 상세표(1~12월 숫자) 함께 출력</label><button class="btn" id="rPrint">🖨 인쇄 / PDF 저장</button>'+
+    '<span class="muted">게시판용 A4 세로 1장입니다. 인쇄 창에서 "PDF로 저장"을 고르면 파일로 저장됩니다.</span></div>';
+  h+='<div class="rep"><div class="pz-wrap" id="pzWrap">'+posterHtml(m)+'</div>';
+  if(repOpt.detail){
+    h+='<section class="rpage rdetail"><div class="rh"><div><div class="rco">'+esc(D.info['회사명']||'')+'</div><h1>'+esc(D.info['팀명']||'')+' '+esc(yr)+'년 '+(m+1)+'월 KPI 상세표</h1></div><div class="rdate">작성일 '+ymd(new Date())+'</div></div>';
+    h+='<table class="kt rtab"><thead><tr><th>분야</th><th class="c1">지표</th><th>단위</th><th>월 목표</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){return '<th'+(i-1===m?' class="sel"':'')+'>'+i+'월</th>';}).join('')+'<th>누계/평균</th><th>판정</th></tr></thead><tbody>';
+    cats.forEach(function(c){ var ks=D.kpi.filter(function(k){return k.cat===c;});
+      ks.forEach(function(k,i){ var done=k.months.filter(function(x){return x!=null;}), sum=done.reduce(function(a,b){return a+b;},0), avg=(k.unit==='%'||/율|습숙/.test(k.name));
+        var g=gradeOf(k,k.months[m]);
+        h+='<tr>'+(i===0?'<th class="g" rowspan="'+ks.length+'">'+esc((CAT[c]||[c,c])[1])+'</th>':'')+'<th class="i">'+esc(k.name)+'</th><td>'+esc(k.unit)+'</td><td>'+(k.target==null?'-':fmtNum(k.target,k.unit)+(k.dir==='↓'?' ↓':' ↑'))+'</td>'+
+          k.months.map(function(x,j){ var gg=gradeOf(k,x); return '<td class="'+(j===m?'sel ':'')+(x!=null&&k.target!=null?'g'+gg:'')+'">'+(x==null?'':fmtNum(x,k.unit))+'</td>'; }).join('')+
+          '<td><b>'+(done.length?fmtNum(avg?sum/done.length:sum,k.unit):'')+'</b></td><td>'+(k.months[m]==null?'':(k.target==null?'<span class="chip st-N">추이</span>':'<span class="chip st-'+g+'">'+GRADE[g][0]+' '+GRADE[g][1]+'</span>'))+'</td></tr>'; });
     });
-    h+='</div></section>';
-  });
+    h+='</tbody></table><div class="muted" style="margin-top:6px">판정 기준: 목표 100% 이상 달성 · 85~99% 개선 필요 · 84% 이하 미달 / 칸 색 = 그 달 판정</div></section>';
+  }
   h+='</div>';
   $('main').innerHTML=h;
   $('rM').onchange=function(){ kpiMonth=+this.value; renderReport(); };
   $('rD').onchange=function(){ repOpt.detail=this.checked; renderReport(); };
   $('rPrint').onclick=function(){ window.print(); };
-  drawCharts();
+  fitPoster();
 }
+/* 화면에서는 포스터를 화면 폭에 맞게 줄여서 보여줌 (인쇄는 원래 크기) */
+function fitPoster(){ var w=$('pzWrap'); if(!w) return; var pz=w.firstChild; pz.style.zoom=''; var r=Math.min(1,(w.clientWidth)/pz.offsetWidth); if(r<1) pz.style.zoom=r; }
+window.addEventListener('resize',function(){ if(route==='report') fitPoster(); });
+window.addEventListener('beforeprint',function(){ var pz=document.querySelector('.pz'); if(pz) pz.style.zoom=''; });
+window.addEventListener('afterprint',function(){ if(route==='report') fitPoster(); });
 
 
 /* =====================================================================
