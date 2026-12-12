@@ -53,6 +53,8 @@ const DEFAULT_PERMS = {
   '게스트': ['home', 'notice', 'kpi', 'schedule', 'praise', 'org', 'voice']
 };
 const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '로그인 없이 둘러보기 (모두 끄면 둘러보기 버튼이 사라짐)' };
+// 관리자만: 권한 탭에서 다른 역할에 O를 줘도 서버가 막음
+const ADMIN_ONLY = ['report'];
 const GUEST_NEVER = ['transfer', 'post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users'];
 const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 
@@ -154,7 +156,7 @@ function writeRoles_(sh, roles) {
   if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
   sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), Math.max(sh.getLastColumn(), width)).clearContent();
   const rows = [['권한'].concat(PERMS.map(p => p[1])).concat(['설명'])].concat(roles.map(r =>
-    [r.name].concat(PERMS.map(p => (r.perms[p[0]] && !(r.name === '게스트' && GUEST_NEVER.indexOf(p[0]) >= 0)) ? 'O' : 'X')).concat([r.desc || ''])));
+    [r.name].concat(PERMS.map(p => (r.perms[p[0]] && !(r.name === '게스트' && GUEST_NEVER.indexOf(p[0]) >= 0) && !(r.name !== '관리자' && ADMIN_ONLY.indexOf(p[0]) >= 0)) ? 'O' : 'X')).concat([r.desc || ''])));
   sh.getRange(1, 1, rows.length, width).setValues(rows);
   sh.getRange(1, 1, 1, width).setFontWeight('bold');
   sh.setFrozenRows(1);
@@ -174,6 +176,7 @@ function roles_() {
     PERMS.forEach(k => {
       p[k[0]] = col[k[0]] >= 0 ? /^(o|y|ㅇ|v|예|true|1)$/i.test(String(r[col[k[0]]]).trim()) : def[k[0]];
       if (name === '게스트' && GUEST_NEVER.indexOf(k[0]) >= 0) p[k[0]] = false;
+      if (name !== '관리자' && ADMIN_ONLY.indexOf(k[0]) >= 0) p[k[0]] = false;
     });
     out[name] = p;
   });

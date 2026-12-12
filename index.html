@@ -412,6 +412,8 @@ table.rtab tbody th.g{text-align:center}
 .rk .chart{margin-top:4px;min-height:0}
 .rk svg{width:100%;height:auto;display:block}
 .rk{break-inside:avoid}
+/* 관리자가 아니면 인쇄(Ctrl+P) 해도 내용 대신 안내만 나옴 */
+@media print{ body.noprint-user>*{display:none!important} body.noprint-user:before{content:'인쇄·출력은 관리자만 할 수 있습니다.';display:block;padding:60mm 0;text-align:center;font-size:16pt;font-weight:700;color:#0A2180} }
 /* ── 게시판 포스터 (A4 세로) ── */
 .pz-wrap{display:flex;justify-content:center;margin-bottom:16px;overflow:hidden}
 .pz{width:210mm;height:297mm;box-sizing:border-box;padding:9mm 9mm 7mm;background:#fff;border-radius:6px;box-shadow:0 4px 24px rgba(10,33,128,.12);display:flex;flex-direction:column;gap:4.5mm;color:#0B1640;flex:none;overflow:hidden}
@@ -882,7 +884,7 @@ body.noscroll{overflow:hidden}
 }
 </style>
 </head>
-<body>
+<body class="noprint-user">
 
 <!-- ======================= 첫 화면 ======================= -->
 <section id="loginView">
@@ -1071,7 +1073,7 @@ function compat(r){
   return r;
 }
 function showLogin(msg){ $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('err').textContent=msg||''; window.scrollTo(0,0); }
-function logout(){ clearInterval(xTimer); xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
+function logout(){ document.body.classList.add('noprint-user'); clearInterval(xTimer); xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
 
 /* ---------- 메뉴 ---------- */
 var ICON={
@@ -1089,9 +1091,13 @@ ICON.install='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 ICON.transfer='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2.5"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2.5h5L16 6"/></svg>';
 var ALL_MENU=[['home','팀 소개','home'],['notice','공지','notice'],['kpi','KPI','kpi'],['schedule','일정','schedule'],['library','자료실','library'],['praise','칭찬','praise'],['org','조직도','org'],['voice','건의함','voice'],['admin','관리','users']];
 var MENU=[];
-function can(k){ return !!(D&&D.user&&D.user.perms&&D.user.perms[k]); }
+function isAdmin(){ return !!(D&&D.user&&(D.user.role==='관리자'||D.user.role==='admin')); }
+/* 출력(인쇄)은 관리자만 — 권한 탭 설정과 상관없이 */
+var ADMIN_ONLY=['report'];
+function can(k){ if(ADMIN_ONLY.indexOf(k)>=0&&!isAdmin()) return false; return !!(D&&D.user&&D.user.perms&&D.user.perms[k]); }
 function buildChrome(){
   var info=D.info, u=D.user;
+  document.body.classList.toggle('noprint-user',!isAdmin());
   MENU=ALL_MENU.filter(function(m){return can(m[2]);});
   $('miniLogo').innerHTML='<img src="logo.png" alt="'+esc(info['회사명']||'BTX KOREA')+'"><span class="tm">'+esc(info['팀명']||'')+'</span>';
   function badge(m){ return m[0]==='admin'&&D.pendingUsers?'<em class="nb">'+D.pendingUsers+'</em>':''; }
@@ -1582,8 +1588,9 @@ function adminRoles(){
     R.forEach(function(r,i){
       var fixed=r.name==='게스트';
       h+='<tr><th class="i"><input data-rn="'+i+'" value="'+esc(r.name)+'" maxlength="20"'+(fixed?' disabled':'')+'></th>'+
-        P.map(function(p){ var dis=r.name==='게스트'&&['post','writeNotice','answer','users'].indexOf(p[0])>=0;
-          return '<td><input type="checkbox" data-ri="'+i+'" data-p="'+p[0]+'"'+(r.perms[p[0]]?' checked':'')+(dis?' disabled title="게스트에게는 줄 수 없습니다"':'')+'></td>'; }).join('')+
+        P.map(function(p){ var gd=r.name==='게스트'&&['transfer','post','writePraise','writeLibrary','writeNotice','writeSchedule','answer','report','users'].indexOf(p[0])>=0,
+            ad=r.name!=='관리자'&&ADMIN_ONLY.indexOf(p[0])>=0, on=r.perms[p[0]]&&!gd&&!ad;
+          return '<td><input type="checkbox" data-ri="'+i+'" data-p="'+p[0]+'"'+(on?' checked':'')+(gd||ad?' disabled title="'+(ad?'관리자만 쓸 수 있습니다':'게스트에게는 줄 수 없습니다')+'"':'')+'></td>'; }).join('')+
         '<td><input data-rd="'+i+'" value="'+esc(r.desc||'')+'" maxlength="100" class="rdesc"></td><td>'+(fixed?'':'<button class="btn sm ghost danger" data-rx="'+i+'">삭제</button>')+'</td></tr>';
     });
     h+='</tbody></table></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm ghost" id="rAdd">+ 권한 추가</button><button class="btn sm" id="rSave">저장</button></div>'+
