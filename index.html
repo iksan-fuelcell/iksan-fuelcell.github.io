@@ -661,7 +661,7 @@ body{font-feature-settings:"tnum"}
 .kov-ring span{font-size:12.5px;color:#C7D0F0;margin-top:3px}
 .kov-main{flex:1;min-width:0}
 .kov-t{font-size:16px;color:#DCE3FA}
-.kov-t b{color:#fff;font-weight:800}
+.kov-t b{color:#fff;font-weight:800;white-space:nowrap}
 .kov-c{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px;color:#DCE3FA}
 .kov-c i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .kov-c b{color:#fff;font-size:16px;margin-left:3px}
@@ -946,6 +946,44 @@ body.noscroll{overflow:hidden}
   .svcs{grid-template-columns:1fr}
 }
 
+
+/* KPI 전체 탭 대시보드 */
+.dash{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px;margin-top:2px}
+.dp{background:#fff;border:1px solid #E6E9F2;border-radius:14px;box-shadow:0 1px 2px rgba(10,33,128,.04);overflow:hidden;border-top:4px solid #C9D0E3}
+.dp-G{border-top-color:#7DBB12}.dp-Y{border-top-color:#F0B400}.dp-R{border-top-color:#E5484D}.dp-pr{border-top-color:#F0B400}
+.dp-h{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;color:inherit;padding:12px 16px 10px;text-align:left;text-decoration:none;border-bottom:1px solid #EEF1F6}
+.dp-h i{font-style:normal;width:30px;height:30px;border-radius:9px;background:var(--navy);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;flex:none}
+.dp-pr .dp-h i{background:#F0B400}
+.dp-h b{font-size:16.5px;font-weight:800;color:#0B1640}
+.dp-h em{font-style:normal;font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.dp-h span{margin-left:auto;font-size:13.5px;font-weight:700;color:var(--navy);white-space:nowrap}
+.dp-h:hover{background:#F7F9FD}
+.dk{display:grid;grid-template-columns:1fr 96px 74px 24px;align-items:center;gap:10px;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:9px 16px;border-top:1px dashed #EEF1F6}
+.dk:first-of-type{border-top:0}
+.dk:hover{background:#F7F9FD}
+.dk-n{font-size:14.5px;font-weight:700;color:#2A3352;line-height:1.3;min-width:0}
+.dk-n small{display:block;font-size:12.5px;font-weight:500;color:var(--ink-3);margin-top:1px}
+.dk-sp svg{width:96px;height:28px;display:block}
+.dk-v{text-align:right;white-space:nowrap}
+.dk-v b{font-size:19px;font-weight:800;color:#0B1640}
+.dk-v small{font-size:12px;color:var(--ink-3);margin-left:2px;font-weight:600}
+.dk-v.k-R b{color:#C62828}.dk-v.k-Y b{color:#8A6100}
+.dk-i{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;background:#EEF0F5;color:#7A8199}
+.dk-i.k-G{background:var(--lime-bg);color:var(--lime-ink)}.dk-i.k-Y{background:#FFF4D1;color:#8A6100}.dk-i.k-R{background:#FDECEC;color:#C62828}.dk-i.k-T{background:var(--navy-bg);color:var(--navy)}
+.dpr{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px dashed #EEF1F6}
+.dpr:first-of-type{border-top:0}
+.dpr span{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:#EEF0F5;color:#4A5372}
+.dpr span.r1{background:#F0B400;color:#fff}.dpr span.r2{background:#B8C0D4;color:#fff}.dpr span.r3{background:#D9A77A;color:#fff}
+.dpr b{font-size:15px;color:#0B1640}.dpr em{margin-left:auto;font-style:normal;font-size:13px;color:var(--ink-3);font-weight:600}
+.dpr-e{padding:18px 16px;color:var(--ink-3);font-size:14px}
+@media(max-width:619px){
+  .dash{grid-template-columns:1fr;gap:10px}
+  .dk{grid-template-columns:1fr 64px 62px 22px;gap:8px;padding:9px 14px}
+  .dk-sp svg{width:64px;height:24px}
+  .dk-n{font-size:14px}.dk-v b{font-size:17px}
+  .dp-h{padding:11px 14px 9px}
+}
+@media(min-width:620px) and (max-width:899px){ .dash{grid-template-columns:1fr 1fr} .dk{grid-template-columns:1fr 64px 62px 22px;gap:8px;padding:9px 12px} .dk-sp svg{width:64px;height:24px} .dk-n{font-size:13.5px} .dk-v b{font-size:17px} .dp-h span{display:none} }
 /* ===== 패드 세로 (620~1000px): 분야 카드 5개가 한 줄에 다 보이게 ===== */
 @media(min-width:620px) and (max-width:1000px){
   .pillars{grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible;margin:0 0 8px;padding:0}
@@ -1361,6 +1399,26 @@ function kpiOverviewHtml(m,compact){
   else if(ev) h+='<div class="kov-miss ok">모든 목표 지표를 달성했습니다 👏</div>';
   return h+'</div></div>';
 }
+/* 전체 탭: 분야별 한눈에 보기 (리포트 첫 장과 같은 구성) */
+function kpiDashHtml(m){
+  var ICO={G:'✓',Y:'△',R:'✕',N:'–',T:'·'}, yr=D.info['KPI연도']||'';
+  var h='<div class="dash">';
+  kpiCats().forEach(function(c){ var lab=CAT[c]||[c.charAt(0),c], cs=catStat(c,m);
+    h+='<section class="dp dp-'+cs.st+'"><button class="dp-h" data-cat="'+esc(c)+'"><i>'+esc(lab[0])+'</i><b>'+esc(lab[1])+'</b><em>'+(cs.t?cs.g+' / '+cs.t+' 달성':'추이 관리')+'</em><span>자세히 ›</span></button>';
+    cs.ks.forEach(function(k){ var v=k.months[m], g=v==null?'N':(k.target==null?'T':gradeOf(k,v));
+      h+='<button class="dk" data-kgo="'+D.kpi.indexOf(k)+'"><span class="dk-n">'+esc(k.name)+'<small>'+esc(k.target==null?'추이 관리':'목표 '+fmtNum(k.target,k.unit)+k.unit+(k.dir==='↓'?' 이하':' 이상'))+'</small></span>'+
+        '<span class="dk-sp">'+sparkSvg(k,m)+'</span><span class="dk-v k-'+g+'"><b>'+(v==null?'–':fmtNum(v,k.unit))+'</b><small>'+(v==null?'':esc(k.unit))+'</small></span><span class="dk-i k-'+g+'">'+ICO[g]+'</span></button>'; });
+    h+='</section>'; });
+  // 여섯째 칸: 이달 칭찬왕
+  if(D.praise&&D.praise.items){
+    var ym=yr+'-'+String(m+1).padStart(2,'0'), cnt={};
+    D.praise.items.filter(function(x){ return x.month===ym&&!x.hidden; }).forEach(function(x){ var key=x.target+'|'+x.name; cnt[key]=cnt[key]||{name:x.name,n:0}; cnt[key].n++; });
+    var top=Object.keys(cnt).map(function(x){return cnt[x];}).sort(function(a,b){return b.n-a.n;}).slice(0,3);
+    h+='<section class="dp dp-pr"><a class="dp-h" href="#praise"><i>★</i><b>'+(m+1)+'월 칭찬왕</b><em></em><span>칭찬 ›</span></a>'+
+      (top.length?top.map(function(x,i){ return '<div class="dpr"><span class="r'+(i+1)+'">'+(i+1)+'</span><b>'+esc(x.name)+'</b><em>추천 '+x.n+'건</em></div>'; }).join(''):'<div class="dpr-e">이번 달 추천 없음</div>')+'</section>';
+  }
+  return h+'</div>';
+}
 function kpiPillarsHtml(m){
   return '<div class="pillars">'+kpiCats().map(function(c){ var lab=CAT[c]||[c.charAt(0),c], cs=catStat(c,m);
     return '<button class="pil pil-'+cs.st+(kpiCat===c&&route==='kpi'?' on':'')+'" data-cat="'+esc(c)+'"><div class="pil-h"><i>'+esc(lab[0])+'</i><div><b>'+esc(lab[1])+'</b><span>'+esc(c)+'</span></div></div>'+
@@ -1382,11 +1440,8 @@ function renderKpi(){
     (can('report')?'<a class="btn sm ghost rbtn" href="#report">리포트 출력</a>':'')+'</div></div>';
   h+='<div class="seg"><button data-cat="all" class="'+(kpiCat==='all'?'on':'')+'">전체</button>'+cats.map(function(c){ var lab=CAT[c]||[c,c]; return '<button data-cat="'+esc(c)+'" class="'+(kpiCat===c?'on':'')+'">'+esc(lab[1])+'</button>'; }).join('')+'</div>';
   if(kpiCat==='all'){
-    h+=kpiOverviewHtml(m)+kpiPillarsHtml(m);
-    cats.forEach(function(c){ var lab=CAT[c]||[c.charAt(0),c], cs=catStat(c,m);
-      h+='<div class="ksec"><div class="ksec-h"><i>'+esc(lab[0])+'</i><b>'+esc(lab[1])+'</b><span>'+esc(c)+' · '+esc(CAT_DESC[c]||'')+'</span><button data-cat="'+esc(c)+'">그래프·상세표 ›</button></div><div class="kgrid">'+
-        cs.ks.map(function(k){return kpiCardHtml(k,m);}).join('')+'</div></div>'; });
-    h+='<div class="kfoot">판정 기준 (ScoreCard): 목표 100% 이상 <b class="t-G">달성</b> · 85~99% <b class="t-Y">개선 필요</b> · 84% 이하 <b class="t-R">미달</b> · 막대 = 월 실적, 점선 = 목표</div>';
+    h+=kpiOverviewHtml(m)+kpiDashHtml(m);
+    h+='<div class="kfoot">100% 이상 <b class="t-G">달성</b> · 85~99% <b class="t-Y">개선 필요</b> · 84% 이하 <b class="t-R">미달</b> · 막대 = 월 실적, 점선 = 목표 · 분야나 지표를 누르면 그래프와 상세표가 나옵니다</div>';
   } else {
     var lab=CAT[kpiCat]||[kpiCat.charAt(0),kpiCat], cs=catStat(kpiCat,m);
     h+='<div class="catbanner"><i>'+esc(lab[0])+'</i><div><b>'+esc(lab[1])+' <span>'+esc(kpiCat)+'</span></b><small>'+esc(CAT_DESC[kpiCat]||'')+'</small></div>'+
