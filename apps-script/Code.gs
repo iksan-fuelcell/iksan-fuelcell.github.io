@@ -8,7 +8,7 @@
  * (없는 탭은 처음 실행할 때 자동으로 만듭니다)
  *
  * [처음 한 번] 코드를 붙여넣은 뒤, 위쪽 함수 선택 칸에서 setup 을 고르고 ▶실행 을 누르세요.
- *   → 구글이 '권한 검토'를 물으면 허용 (자료실 파일 저장용 드라이브, 공지 메일 발송용 Gmail)
+ *   → 구글이 '권한 검토'를 물으면 허용 (자료실 파일 저장·미리보기용 드라이브와 외부 서비스 연결, 공지 메일 발송용 Gmail)
  *   → 그다음 배포 → 배포 관리 → 수정 → 새 버전 → 배포
  */
 const CONFIG = {
@@ -64,7 +64,7 @@ const ACTIONS = {
   getBrand: getBrand, login: login, logout: logout, signup: signup, changePassword: changePassword,
   getSiteData: getSiteData, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
-  addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile,
+  addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
   getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
@@ -542,8 +542,18 @@ function deleteLibrary(token, id) {
   if (!s || s.mustChange || !s.perms.writeLibrary) return { ok: false, message: '권한이 없습니다.' };
   const sh = librarySheet_(), r = findRowById_(sh, id);
   if (!r) return { ok: false, message: '자료를 찾을 수 없습니다.' };
-  sh.getRange(r, 9).setValue('N');   // 숨김 (파일은 드라이브 폴더에 남음)
-  return { ok: true };
+  sh.getRange(r, 9).setValue('N');   // 목록에서 숨김
+  // 첨부파일은 지우지 않고 자료실 폴더 안 '내린 자료' 폴더로 옮김 (실수로 내려도 되살릴 수 있게)
+  const files = String(sh.getRange(r, 7).getValue() || '').split(';').filter(x => x);
+  if (files.length) {
+    const sub = subFolder_(libFolder_(), '내린 자료 (필요 없으면 지워도 됨)');
+    files.forEach(x => { try { DriveApp.getFileById(x.split('|')[0]).moveTo(sub); } catch (e) {} });
+  }
+  return { ok: true, moved: files.length };
+}
+function subFolder_(parent, name) {
+  const it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
 }
 /** 파일 내려받기: 자료실 권한이 있는 사람에게만, 그 글에 붙은 파일만 */
 function getLibraryFile(token, id, fileId) {
@@ -553,6 +563,61 @@ function getLibraryFile(token, id, fileId) {
   if (!item || !item.files.some(f => f.id === fileId)) return { ok: false, message: '파일을 찾을 수 없습니다.' };
   const blob = DriveApp.getFileById(fileId).getBlob();
   return { ok: true, name: blob.getName(), mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+
+/** 미리보기: 사진·PDF·글은 그대로, 엑셀·워드·파워포인트는 PDF로 바꿔서 (한 번 바꾼 것은 저장해 두고 다시 씀) */
+const PV_KIND = {
+  doc: 'application/vnd.google-apps.document', docx: 'application/vnd.google-apps.document', rtf: 'application/vnd.google-apps.document', odt: 'application/vnd.google-apps.document',
+  xls: 'application/vnd.google-apps.spreadsheet', xlsx: 'application/vnd.google-apps.spreadsheet', xlsm: 'application/vnd.google-apps.spreadsheet', csv: 'application/vnd.google-apps.spreadsheet', ods: 'application/vnd.google-apps.spreadsheet',
+  ppt: 'application/vnd.google-apps.presentation', pptx: 'application/vnd.google-apps.presentation', odp: 'application/vnd.google-apps.presentation'
+};
+function getLibraryPreview(token, id, fileId) {
+  const s = session_(token);
+  if (!s || s.mustChange || !s.perms.library) return { ok: false, message: '자료실을 볼 권한이 없습니다.' };
+  const item = readLibrary_().find(x => x.id === String(id));
+  const meta = item && item.files.find(f => f.id === fileId);
+  if (!meta) return { ok: false, message: '파일을 찾을 수 없습니다.' };
+  const ext = (String(meta.name).match(/\.([a-z0-9]+)$/i) || [])[1];
+  const e = ext ? ext.toLowerCase() : '';
+  const out = (kind, blob) => ({ ok: true, kind: kind, name: meta.name, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
+  if (/^(jpe?g|png|gif|webp|bmp)$/.test(e)) return out('image', DriveApp.getFileById(fileId).getBlob());
+  if (e === 'pdf') return out('pdf', DriveApp.getFileById(fileId).getBlob());
+  if (/^(txt|log|md)$/.test(e)) return out('text', DriveApp.getFileById(fileId).getBlob());
+  if (!PV_KIND[e]) return { ok: true, kind: 'none', name: meta.name };
+  const props = PropertiesService.getScriptProperties(), key = 'pv_' + fileId;
+  const cached = props.getProperty(key);
+  if (cached) { try { return out('pdf', DriveApp.getFileById(cached).getBlob()); } catch (err) { props.deleteProperty(key); } }
+  try {
+    const pdf = toPdf_(fileId, PV_KIND[e], meta.name);
+    const saved = subFolder_(libFolder_(), '미리보기 (자동 생성)').createFile(pdf);
+    props.setProperty(key, saved.getId());
+    return out('pdf', pdf);
+  } catch (err) {
+    return { ok: true, kind: 'none', name: meta.name, message: '이 파일은 미리보기로 바꾸지 못했습니다. 내려받아서 열어 주세요.' };
+  }
+}
+/** 오피스 파일 → 구글 문서로 임시 변환 → PDF → 임시 파일은 휴지통 */
+function toPdf_(fileId, gmime, name) {
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + fileId + '/copy?fields=id', {
+    method: 'post', contentType: 'application/json', headers: auth, muteHttpExceptions: true,
+    payload: JSON.stringify({ name: '_미리보기_임시_' + name, mimeType: gmime })
+  });
+  if (res.getResponseCode() !== 200) throw new Error('변환 실패 ' + res.getResponseCode());
+  const tmp = JSON.parse(res.getContentText()).id;
+  try {
+    let blob;
+    if (gmime === 'application/vnd.google-apps.spreadsheet') {
+      // 엑셀은 가로·폭 맞춤·눈금선 없이
+      blob = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + tmp + '/export?format=pdf&portrait=false&fitw=true&gridlines=false&sheetnames=true&printtitle=false&pagenum=UNDEFINED',
+        { headers: auth, muteHttpExceptions: true }).getBlob();
+    } else {
+      blob = DriveApp.getFileById(tmp).getAs('application/pdf');
+    }
+    return blob.setName(String(name).replace(/\.[^.]+$/, '') + '.pdf');
+  } finally {
+    try { DriveApp.getFileById(tmp).setTrashed(true); } catch (e) {}
+  }
 }
 
 /* ===================== 칭찬 릴레이 (익명 추천) ===================== */

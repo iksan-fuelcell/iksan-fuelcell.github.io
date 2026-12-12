@@ -370,6 +370,28 @@ a.brow:hover{background:#f7f8fc}
 .frow{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-decoration:none;color:var(--ink);text-align:left;font:inherit;font-size:14px}
 .frow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .frow small{color:var(--ink-3)}
+.frow2{display:flex;gap:6px}.frow2 .frow{flex:1;min-width:0}
+.fdl{flex:none;width:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);font-size:16px;font-weight:800}
+.fdl:hover,.fprev:hover{border-color:var(--navy)}
+.fic{font-style:normal;flex:none;width:38px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:900;color:#fff;background:#8A93AD;letter-spacing:.3px}
+.fic-pdf{background:#E5484D}.fic-xls{background:#1F8A4C}.fic-doc{background:#2B5CC8}.fic-ppt{background:#D9622B}.fic-img{background:#7B4FD1}.fic-hwp{background:#1C8FC8}.fic-txt{background:#5A6585}
+.lv{position:fixed;inset:0;z-index:55;background:#2A3044;display:flex;flex-direction:column}
+.lv-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border-bottom:1px solid #E1E5EF;padding-top:calc(10px + env(safe-area-inset-top))}
+.lv-x{width:40px;height:40px;border-radius:10px;border:1px solid #E1E5EF;background:#fff;font-size:24px;color:var(--navy);flex:none}
+.lv-n{flex:1;min-width:0}.lv-n b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lv-n small{display:block;color:var(--ink-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-z{display:flex;gap:4px}.lv-z button{width:36px;height:36px;border-radius:10px;border:1px solid #E1E5EF;background:#fff;font-size:18px;font-weight:800;color:var(--navy)}
+.lv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px}
+.lv-pages{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:min-content}
+.lv-pg{position:relative;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3)}.lv-pg canvas{display:block}
+.lv-pg span{position:absolute;right:6px;bottom:6px;background:rgba(11,22,64,.6);color:#fff;font-size:11px;border-radius:6px;padding:1px 6px}
+.lv-more{color:#DCE3FA;font-size:13px;padding:10px}
+.lv-img{display:block;max-width:100%;max-height:100%;margin:auto;object-fit:contain;cursor:zoom-in;background:#fff}
+.lv-img.full{max-width:none;max-height:none;cursor:zoom-out}
+.lv-txt{background:#fff;border-radius:8px;padding:16px;white-space:pre-wrap;word-break:break-all;font-size:14px;line-height:1.6;max-width:1000px;margin:0 auto}
+.lv-msg{color:#fff;text-align:center;padding:60px 20px;display:flex;flex-direction:column;align-items:center;gap:14px;font-size:15px;line-height:1.6}
+.lv-big{width:84px;height:60px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#fff;background:#8A93AD}
+.spin{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#98D810;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:619px){ .lv-h{gap:6px;padding-left:8px;padding-right:8px} .lv-h .btn.sm{padding:0;width:40px;height:36px;font-size:16px} .lv-dlt{display:none} .lv-z button{width:34px} .lv-x{width:36px;height:36px} }
 .frow em{font-style:normal;color:var(--navy);font-weight:700;font-size:13px}
 .frow:hover{border-color:var(--navy)}
 
@@ -1754,7 +1776,9 @@ function libDetail(x){
     '<div class="muted"><span class="chip st-N">'+esc(x.category)+'</span> No.'+esc(x.id)+'</div><h1>'+esc(x.title)+'</h1>'+
     '<div class="post-m"><span>'+esc(x.author)+'</span><span>'+esc(x.date)+'</span></div>'+
     (x.body?'<div class="post-body esc-nl">'+linkify(x.body)+'</div>':'');
-  if(x.files.length){ h+='<div class="files"><b>첨부파일</b>'+x.files.map(function(f){ return '<button class="frow" data-fid="'+esc(f.id)+'"><span>📄 '+esc(f.name)+'</span><small>'+fsize(f.size)+'</small><em>내려받기</em></button>'; }).join('')+'</div>'; }
+  if(x.files.length){ h+='<div class="files"><b>첨부파일 <small class="muted">· 파일을 누르면 미리 봅니다</small></b>'+x.files.map(function(f){ var t=fileType(f.name);
+    return '<div class="frow2"><button class="frow fprev" data-pv="'+esc(f.id)+'"><i class="fic fic-'+t.k+'">'+t.l+'</i><span>'+esc(f.name)+'</span><small>'+fsize(f.size)+'</small><em>'+(t.pv?'미리보기':'열기')+'</em></button>'+
+      '<button class="fdl" data-fid="'+esc(f.id)+'" title="내려받기" aria-label="'+esc(f.name)+' 내려받기">⬇</button></div>'; }).join('')+'</div>'; }
   if(x.link) h+='<div class="files"><b>링크</b><a class="frow" href="'+esc(x.link)+'" target="_blank" rel="noopener"><span>🔗 '+esc(x.link.length>60?x.link.slice(0,60)+'…':x.link)+'</span><em>열기</em></a></div>';
   if(can('writeLibrary')) h+='<div style="text-align:right;margin-top:14px"><button class="btn sm ghost danger" id="lDel">자료 내리기</button></div>';
   h+='</div>';
@@ -1766,8 +1790,72 @@ function libDetail(x){
       var bin=atob(r.data), arr=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
       var url=URL.createObjectURL(new Blob([arr],{type:r.mime})), a=document.createElement('a'); a.href=url; a.download=r.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},4000);
     }).catch(function(){loading(false);toast('내려받지 못했습니다.');}); }; });
-  if($('lDel')) $('lDel').onclick=function(){ if(!confirm('이 자료를 내릴까요? (드라이브 파일은 남습니다)')) return;
-    call('deleteLibrary',token,x.id).then(function(r){ if(!r.ok){toast(r.message);return;} libOpen=null; toast('내렸습니다.'); reload('library'); }); };
+  document.querySelectorAll('[data-pv]').forEach(function(b){ b.onclick=function(){ var f=x.files.filter(function(y){return y.id===b.dataset.pv;})[0]; openLibViewer(x,f); }; });
+  if($('lDel')) $('lDel').onclick=function(){ if(!confirm('이 자료를 목록에서 내릴까요?\n\n첨부파일은 바로 지워지지 않고, 관리자 구글 드라이브의\n“자료실 → 내린 자료” 폴더로 옮겨집니다.')) return;
+    call('deleteLibrary',token,x.id).then(function(r){ if(!r.ok){toast(r.message);return;} libOpen=null; toast(r.moved?'내렸습니다. 첨부파일은 드라이브 “내린 자료” 폴더로 옮겼습니다.':'내렸습니다.'); reload('library'); }); };
+}
+/* ---------- 자료실 미리보기 ---------- */
+function fileType(n){ var e=(String(n).match(/\.([a-z0-9]+)$/i)||[])[1]; e=e?e.toLowerCase():'';
+  if(/^(jpe?g|png|gif|webp|bmp)$/.test(e)) return {k:'img',l:'IMG',pv:true};
+  if(e==='pdf') return {k:'pdf',l:'PDF',pv:true};
+  if(/^(xls|xlsx|xlsm|csv|ods)$/.test(e)) return {k:'xls',l:'XLS',pv:true};
+  if(/^(doc|docx|rtf|odt)$/.test(e)) return {k:'doc',l:'DOC',pv:true};
+  if(/^(ppt|pptx|odp)$/.test(e)) return {k:'ppt',l:'PPT',pv:true};
+  if(/^(txt|log|md)$/.test(e)) return {k:'txt',l:'TXT',pv:true};
+  if(e==='hwp'||e==='hwpx') return {k:'hwp',l:'HWP',pv:false};
+  return {k:'etc',l:(e||'FILE').slice(0,4).toUpperCase(),pv:false}; }
+function b64Bytes(d){ var bin=atob(d), arr=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i); return arr; }
+var pdfjsP=null;
+function loadPdfJs(){
+  if(pdfjsP) return pdfjsP;
+  pdfjsP=new Promise(function(ok,no){ if(window.pdfjsLib) return ok(window.pdfjsLib);
+    var sc=document.createElement('script'); sc.src='vendor/pdfjs/pdf.min.js';
+    sc.onload=function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.min.js'; ok(window.pdfjsLib); };
+    sc.onerror=function(){ pdfjsP=null; no(new Error('pdf.js')); }; document.head.appendChild(sc); });
+  return pdfjsP;
+}
+function openLibViewer(item,f){
+  var t=fileType(f.name), zoom=1, pdfDoc=null;
+  var w=document.createElement('div'); w.className='lv'; w.id='lv';
+  w.innerHTML='<div class="lv-h"><button class="lv-x" id="lvX" aria-label="닫기">‹</button><div class="lv-n"><b>'+esc(f.name)+'</b><small id="lvInfo">'+fsize(f.size)+'</small></div>'+
+    '<div class="lv-z hidden" id="lvZ"><button id="lvZo" aria-label="작게">−</button><button id="lvZi" aria-label="크게">＋</button></div><button class="btn sm" id="lvDl" title="내려받기">⬇<span class="lv-dlt"> 내려받기</span></button></div>'+
+    '<div class="lv-b" id="lvB"><div class="lv-msg"><div class="spin"></div>'+(t.k==='xls'||t.k==='doc'||t.k==='ppt'?'문서를 미리보기로 바꾸는 중… (처음 한 번은 10초쯤 걸립니다)':'불러오는 중…')+'</div></div>';
+  document.body.appendChild(w); document.body.classList.add('noscroll');
+  function close(){ w.remove(); document.body.classList.remove('noscroll'); if(pdfDoc) try{pdfDoc.destroy();}catch(e){} document.removeEventListener('keydown',esc_); }
+  function esc_(e){ if(e.key==='Escape') close(); }
+  document.addEventListener('keydown',esc_);
+  $('lvX').onclick=close;
+  $('lvDl').onclick=function(){ var bt=this; bt.disabled=true; call('getLibraryFile',token,item.id,f.id).then(function(r){ bt.disabled=false; if(!r.ok){toast(r.message);return;} saveBlob({blob:new Blob([b64Bytes(r.data)],{type:r.mime}),name:r.name}); }).catch(function(){ bt.disabled=false; toast('내려받지 못했습니다.'); }); };
+  var B=$('lvB');
+  function none(msg){ B.innerHTML='<div class="lv-msg"><div class="lv-big fic-'+t.k+'">'+t.l+'</div><p>'+esc(msg||'이 형식('+t.l+')은 미리보기가 안 됩니다.')+'<br>내려받아서 열어 주세요.</p><button class="btn" id="lvDl2">⬇ 내려받기</button></div>'; $('lvDl2').onclick=$('lvDl').onclick; }
+  if(!t.pv){ none(t.k==='hwp'?'한글(HWP) 파일은 미리보기가 안 됩니다.':''); return; }
+  call('getLibraryPreview',token,item.id,f.id).then(function(r){
+    if(!$('lv')) return;
+    if(!r.ok){ none(r.message); return; }
+    if(r.kind==='image'){ var u=URL.createObjectURL(new Blob([b64Bytes(r.data)],{type:r.mime}));
+      B.innerHTML='<img class="lv-img" src="'+u+'" alt="'+esc(f.name)+'">'; var im=B.firstChild; im.onclick=function(){ im.classList.toggle('full'); }; return; }
+    if(r.kind==='text'){ var txt=new TextDecoder('utf-8').decode(b64Bytes(r.data)); B.innerHTML='<pre class="lv-txt"></pre>'; B.firstChild.textContent=txt; return; }
+    if(r.kind!=='pdf'){ none(r.message); return; }
+    loadPdfJs().then(function(lib){
+      return lib.getDocument({data:b64Bytes(r.data),cMapUrl:'vendor/pdfjs/cmaps/',cMapPacked:true,standardFontDataUrl:'vendor/pdfjs/standard_fonts/'}).promise;
+    }).then(function(doc){
+      if(!$('lv')) return; pdfDoc=doc; $('lvZ').classList.remove('hidden');
+      $('lvInfo').textContent=doc.numPages+'쪽'+(t.k!=='pdf'?' · PDF로 바꿔서 보여줌':'');
+      function draw(){
+        B.innerHTML='<div class="lv-pages" id="lvP"></div>'; var P=$('lvP'), n=Math.min(doc.numPages,60), W=Math.min(B.clientWidth-16,1100)*zoom, dpr=Math.min(window.devicePixelRatio||1,2);
+        var chain=Promise.resolve();
+        for(var i=1;i<=n;i++)(function(i){ chain=chain.then(function(){ if(!$('lv')) return; return doc.getPage(i).then(function(pg){
+          var v1=pg.getViewport({scale:1}), sc=W/v1.width, vp=pg.getViewport({scale:sc*dpr});
+          var c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; c.style.width=Math.round(v1.width*sc)+'px'; c.style.height=Math.round(v1.height*sc)+'px';
+          var box=document.createElement('div'); box.className='lv-pg'; box.appendChild(c); var lab=document.createElement('span'); lab.textContent=i+' / '+doc.numPages; box.appendChild(lab); P.appendChild(box);
+          return pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; }); }); })(i);
+        if(doc.numPages>60) chain.then(function(){ var m=document.createElement('div'); m.className='lv-more'; m.textContent='앞 60쪽까지만 보여줍니다. 전체는 내려받아 보세요.'; P.appendChild(m); });
+      }
+      draw();
+      $('lvZi').onclick=function(){ if(zoom<3){ zoom=Math.min(3,zoom*1.5); draw(); } };
+      $('lvZo').onclick=function(){ if(zoom>1){ zoom=Math.max(1,zoom/1.5); draw(); } };
+    }).catch(function(){ none('미리보기를 열지 못했습니다.'); });
+  }).catch(function(){ none('서버에 연결하지 못했습니다.'); });
 }
 function libForm(){
   var max=D.config.libMaxMb||15;
