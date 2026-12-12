@@ -1,0 +1,28 @@
+# 안드로이드 앱(APK) 만들기 — android/ 폴더가 바뀌면 자동 실행
+# 서명되지 않은 APK를 apk-build 브랜치에 올립니다. (서명은 관리자 PC에서)
+name: android-app
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle assembleRelease --no-daemon --stacktrace
+        working-directory: android
+      - name: publish unsigned apk
+        run: |
+          mkdir out && cp android/app/build/outputs/apk/release/*.apk out/
+          ls -la out
+          cd out && git init -q && git checkout -q -b apk-build && git add . \
+            && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build ${GITHUB_SHA}" \
+            && git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" apk-build
