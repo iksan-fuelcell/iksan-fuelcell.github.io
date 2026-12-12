@@ -370,6 +370,10 @@ a.brow:hover{background:#f7f8fc}
 .frow{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;text-decoration:none;color:var(--ink);text-align:left;font:inherit;font-size:14px}
 .frow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .frow small{color:var(--ink-3)}
+.dopt{display:block;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:8px;font:inherit;cursor:pointer}
+.dopt b{display:block;font-size:15px;color:var(--navy);margin-bottom:3px}.dopt span{font-size:13px;color:var(--ink-2);line-height:1.5}
+.dopt:hover{border-color:var(--navy)}.dopt.danger b{color:#C22F33}.dopt.danger:hover{border-color:#E5484D;background:#FFF6F6}
+.dopt:disabled{opacity:.5;cursor:not-allowed}
 .frow2{display:flex;gap:6px}.frow2 .frow{flex:1;min-width:0}
 .fdl{flex:none;width:46px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);font-size:16px;font-weight:800}
 .fdl:hover,.fprev:hover{border-color:var(--navy)}
@@ -1791,8 +1795,17 @@ function libDetail(x){
       var url=URL.createObjectURL(new Blob([arr],{type:r.mime})), a=document.createElement('a'); a.href=url; a.download=r.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},4000);
     }).catch(function(){loading(false);toast('내려받지 못했습니다.');}); }; });
   document.querySelectorAll('[data-pv]').forEach(function(b){ b.onclick=function(){ var f=x.files.filter(function(y){return y.id===b.dataset.pv;})[0]; openLibViewer(x,f); }; });
-  if($('lDel')) $('lDel').onclick=function(){ if(!confirm('이 자료를 목록에서 내릴까요?\n\n첨부파일은 바로 지워지지 않고, 관리자 구글 드라이브의\n“자료실 → 내린 자료” 폴더로 옮겨집니다.')) return;
-    call('deleteLibrary',token,x.id).then(function(r){ if(!r.ok){toast(r.message);return;} libOpen=null; toast(r.moved?'내렸습니다. 첨부파일은 드라이브 “내린 자료” 폴더로 옮겼습니다.':'내렸습니다.'); reload('library'); }); };
+  if($('lDel')) $('lDel').onclick=function(){
+    var canTrash=can('users')||(D.user&&D.user.name===x.author), nf=x.files.length;
+    var md=modal('<h2>자료 내리기</h2><p class="muted" style="margin:4px 0 14px">「'+esc(x.title)+'」</p>'+
+      '<button class="dopt" id="dHide"><b>목록에서만 내리기</b><span>'+(nf?'첨부파일 '+nf+'개는 관리자 구글 드라이브 「자료실 → 내린 자료」 폴더로 옮겨집니다. 나중에 되살릴 수 있습니다.':'홈페이지 목록에서만 사라집니다.')+'</span></button>'+
+      (nf?'<button class="dopt danger" id="dTrash"'+(canTrash?'':' disabled')+'><b>🗑 드라이브에서도 완전 삭제</b><span>'+(canTrash?'첨부파일 '+nf+'개를 드라이브 휴지통으로 보냅니다. 30일이 지나면 구글이 영구 삭제합니다. (그 전에는 드라이브 휴지통에서 복원 가능)':'관리자나 자료를 올린 사람만 할 수 있습니다.')+'</span></button>':'')+
+      '<div class="acts"><button class="btn ghost" data-close>취소</button></div>');
+    function done(r,msg){ if(!r.ok){toast(r.message);return;} md.close(); libOpen=null; toast(msg); reload('library'); }
+    $('dHide').onclick=function(){ this.disabled=true; call('deleteLibrary',token,x.id).then(function(r){ done(r,r.moved?'내렸습니다. 첨부파일은 드라이브 「내린 자료」 폴더로 옮겼습니다.':'내렸습니다.'); }); };
+    if($('dTrash')) $('dTrash').onclick=function(){ if(!confirm('첨부파일 '+nf+'개를 드라이브에서 삭제할까요?\n(30일 동안은 드라이브 휴지통에서 복원할 수 있습니다)')) return; this.disabled=true;
+      call('deleteLibrary',token,x.id,'trash').then(function(r){ done(r,'완전히 삭제했습니다. (파일 '+(r.trashed||0)+'개 → 드라이브 휴지통)'); }); };
+  };
 }
 /* ---------- 자료실 미리보기 ---------- */
 function fileType(n){ var e=(String(n).match(/\.([a-z0-9]+)$/i)||[])[1]; e=e?e.toLowerCase():'';

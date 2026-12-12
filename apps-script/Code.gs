@@ -537,14 +537,35 @@ function addLibrary(token, d) {
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
-function deleteLibrary(token, id) {
+/** 자료 내리기
+ *  mode 없음  : 목록에서만 내림 → 첨부파일은 자료실 폴더 안 '내린 자료' 폴더로 옮김 (되살릴 수 있음)
+ *  mode 'trash': 완전 삭제 → 첨부파일과 미리보기 파일을 드라이브 휴지통으로 (30일 뒤 구글이 영구 삭제)
+ *               관리자 또는 올린 사람만 가능 */
+function deleteLibrary(token, id, mode) {
   const s = session_(token);
   if (!s || s.mustChange || !s.perms.writeLibrary) return { ok: false, message: '권한이 없습니다.' };
   const sh = librarySheet_(), r = findRowById_(sh, id);
   if (!r) return { ok: false, message: '자료를 찾을 수 없습니다.' };
+  const row = sh.getRange(r, 1, 1, 9).getValues()[0];
+  const files = String(row[6] || '').split(';').filter(x => x);
+  if (mode === 'trash') {
+    if (!s.perms.users && String(row[5]).trim() !== String(s.name).trim())
+      return { ok: false, message: '완전 삭제는 관리자나 자료를 올린 사람만 할 수 있습니다.' };
+    const props = PropertiesService.getScriptProperties();
+    let n = 0;
+    files.forEach(x => {
+      const fid = x.split('|')[0];
+      try { DriveApp.getFileById(fid).setTrashed(true); n++; } catch (e) {}
+      const pv = props.getProperty('pv_' + fid);
+      if (pv) { try { DriveApp.getFileById(pv).setTrashed(true); } catch (e) {} props.deleteProperty('pv_' + fid); }
+    });
+    sh.getRange(r, 7).setValue('');            // 첨부 기록도 지움
+    sh.getRange(r, 9).setValue('N');
+    sh.getRange(r, 5).setValue('(완전 삭제됨 · ' + s.name + ' · ' + Utilities.formatDate(new Date(), ss_().getSpreadsheetTimeZone(), 'yyyy-MM-dd') + ')');
+    return { ok: true, trashed: n };
+  }
   sh.getRange(r, 9).setValue('N');   // 목록에서 숨김
   // 첨부파일은 지우지 않고 자료실 폴더 안 '내린 자료' 폴더로 옮김 (실수로 내려도 되살릴 수 있게)
-  const files = String(sh.getRange(r, 7).getValue() || '').split(';').filter(x => x);
   if (files.length) {
     const sub = subFolder_(libFolder_(), '내린 자료 (필요 없으면 지워도 됨)');
     files.forEach(x => { try { DriveApp.getFileById(x.split('|')[0]).moveTo(sub); } catch (e) {} });
