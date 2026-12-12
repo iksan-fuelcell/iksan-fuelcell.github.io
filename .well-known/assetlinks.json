@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.iksanfuelcell.app",
+      "sha256_cert_fingerprints": [
+        "7D:E6:44:6B:FD:3B:B7:56:15:07:1C:38:D9:E0:44:B3:CD:34:FC:E8:5D:C1:E4:25:91:B9:AA:E0:5B:F8:F2:B2"
+      ]
+    }
+  }
+]

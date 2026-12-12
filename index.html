@@ -887,7 +887,11 @@ body.noscroll{overflow:hidden}
    ===================================================================== */
 var installEvt=null;
 var sharedPending=/[?&]shared=1/.test(location.search);   // 안드로이드 '공유'로 받은 사진이 있음
-function isStandalone(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
+/* 앱(APK)으로 열었는지: 시작 주소 ?src=app 또는 앱에서 연 기록 */
+var inApp=/[?&]src=app/.test(location.search)||/^android-app:/.test(document.referrer||'');
+try{ if(inApp) sessionStorage.setItem('inapp','1'); else inApp=sessionStorage.getItem('inapp')==='1'; }catch(e){}
+var APK_URL='app/fuelcell-team.apk';
+function isStandalone(){ return inApp||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
 function uaHas(re){ return re.test(navigator.userAgent||''); }
 function isIOS(){ return uaHas(/iphone|ipad|ipod/i)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
 function refreshInstall(){
@@ -905,9 +909,13 @@ function doInstall(){
     ? '<ol class="isteps"><li>아래쪽 <b>메뉴 ☰</b> 를 누릅니다.</li><li><b>“현재 페이지 추가” → “홈 화면”</b>을 누르고 <b>추가</b>를 누릅니다.</li></ol>'
     : '<ol class="isteps"><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고, 고르는 창이 나오면 <b>“바로가기 만들기”</b> → <b>추가</b>를 누릅니다.</li></ol>';
   if(andr){
-    body=(installEvt?'<button class="btn full" id="instGo" style="height:50px;font-size:16px">지금 설치하기</button>'+
-      '<p class="muted" style="margin:14px 0 6px">“다운로드하지 못했습니다”가 뜨거나 설치가 안 되면, 아래처럼 <b>홈 화면에 추가</b>하세요. 똑같이 앱처럼 열립니다.</p>':
-      '<p class="muted" style="margin:0 0 6px">아래처럼 <b>홈 화면에 추가</b>하면 앱처럼 열립니다.</p>')+fb;
+    body='<a class="btn full" id="apkGo" href="'+APK_URL+'" download="퓨얼셀팀.apk" style="height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none">퓨얼셀팀 앱 내려받기 (안드로이드)</a>'+
+      '<ol class="isteps" style="margin-top:12px"><li>내려받은 <b>퓨얼셀팀.apk</b> 를 누릅니다. (알림창 또는 “내 파일 → 다운로드”)</li>'+
+      '<li>“출처를 알 수 없는 앱” 창이 나오면 <b>설정 → 이 출처 허용</b>을 켜고 돌아와 <b>설치</b>를 누릅니다.</li>'+
+      '<li>“Play 프로텍트” 경고가 나오면 <b>자세히 → 무시하고 설치</b>를 누릅니다. (우리 팀이 직접 만든 앱이라 나오는 안내입니다)</li></ol>'+
+      '<details style="margin-top:12px"><summary class="muted" style="cursor:pointer">앱 파일 설치가 막혀 있으면 (회사폰 등)</summary>'+
+      (installEvt?'<button class="btn ghost full" id="instGo" style="margin-top:10px">브라우저로 설치하기</button>':'')+
+      '<p class="muted" style="margin:10px 0 6px">아래처럼 <b>홈 화면에 추가</b>해도 앱처럼 쓸 수 있습니다.</p>'+fb+'</details>';
     var md=modal('<h2>📲 앱으로 설치하기</h2><div class="istbody">'+body+'</div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
     if($('instGo')) $('instGo').onclick=function(){ installEvt.prompt(); installEvt.userChoice.then(function(c){ if(c&&c.outcome==='accepted'){ md.close(); toast('설치를 시작했습니다. 실패하면 이 버튼을 다시 눌러 “홈 화면에 추가”를 하세요.'); installEvt=null; } }); };
     return;
