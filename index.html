@@ -417,7 +417,7 @@ table.rtab tbody th.g{text-align:center}
 /* ── 게시판 포스터 (A4 세로) ── */
 .pz-wrap{display:flex;justify-content:center;margin-bottom:16px;overflow:hidden}
 .pz{width:210mm;height:297mm;box-sizing:border-box;padding:9mm 9mm 7mm;background:#fff;border-radius:6px;box-shadow:0 4px 24px rgba(10,33,128,.12);display:flex;flex-direction:column;gap:4.5mm;color:#0B1640;flex:none;overflow:hidden}
-.pz-h{display:flex;align-items:center;gap:6mm;background:#0A2180;color:#fff;border-radius:4mm;padding:5mm 7mm;position:relative;overflow:hidden}
+.pz-h{flex:none;display:flex;align-items:center;gap:6mm;background:#0A2180;color:#fff;border-radius:4mm;padding:5mm 7mm;position:relative;overflow:hidden}
 .pz-h:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2mm;background:#98D810}
 .pz-logo{background:#fff;border-radius:3mm;padding:2.5mm 4mm;flex:none}.pz-logo img{height:12mm;display:block}
 .pz-tt span{font-size:10.5pt;font-weight:700;color:#C8EE7A;letter-spacing:.2px}
@@ -461,11 +461,34 @@ table.rtab tbody th.g{text-align:center}
 .rdetail{page:detail}
 .pz{page:poster}
 @page poster{size:A4 portrait;margin:0}
+.rep-opts{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#fff;border:1px solid #E6E9F2;border-radius:12px;padding:12px 16px;margin:0 2px 16px}
+.rep-opts b{color:#0A2180;margin-right:4px}.rep-opts label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;cursor:pointer}
+.rep-opts input{width:18px;height:18px;accent-color:#0A2180}
+.pzc-h{padding:4mm 6mm}.pzc-h .pz-logo img{height:9mm}
+.pzc-h h1{font-size:22pt;display:flex;align-items:center;gap:3mm}.pzc-h h1 small{font-size:12pt;color:#C8EE7A;font-weight:700}
+.pzc-i{font-style:normal;width:11mm;height:11mm;border-radius:2.5mm;background:#fff;color:#0A2180;display:inline-flex;align-items:center;justify-content:center;font-size:16pt;font-weight:900}
+.pzc-i.p-G{background:#98D810}.pzc-i.p-Y{background:#F0B400}.pzc-i.p-R{background:#E5484D;color:#fff}
+.pzc-st{margin-left:auto;text-align:center;background:rgba(255,255,255,.12);border-radius:3mm;padding:2mm 5mm}.pzc-st b{display:block;font-size:20pt;font-weight:900;color:#98D810;line-height:1.1}.pzc-st span{font-size:9pt;color:#DCE3FA}
+.pzc-st.p-R b{color:#FF8A8D}.pzc-st.p-Y b{color:#FFD45C}
+.pzc-list{flex:1;display:flex;flex-direction:column;gap:3.5mm}
+.pzc-k{border:1px solid #E3E7F0;border-radius:4mm;padding:3.5mm 5mm 2.5mm;break-inside:avoid}
+.pzc-kh{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm}
+.pzc-kh b{font-size:13pt;font-weight:900;display:block}.pzc-kh small{display:block;font-size:8.5pt;color:#8A93AD;font-weight:600;margin-top:.5mm;line-height:1.35}
+.pzc-now{display:flex;align-items:center;gap:2mm;flex:none}.pzc-now span{font-size:9pt;font-weight:800;color:#5A6585}
+.pzc-now b{font-size:20pt;font-weight:900;white-space:nowrap}.pzc-now b small{font-size:9pt;color:#5A6585;margin-left:.5mm}
+.pzc-now.k-G b{color:#3E7A00}.pzc-now.k-Y b{color:#8A6500}.pzc-now.k-R b{color:#C22F33}.pzc-now.k-N b{color:#B4BACB}
+.pzc-svg{width:100%;height:auto;display:block;margin-top:2mm}
+.pzc-svg text{font-family:inherit}.pzc-svg .v{font-size:19px;font-weight:800;fill:#3B4566}.pzc-svg .v.cur{font-size:22px;fill:#0A2180}
+.pzc-svg .m{font-size:17px;font-weight:600;fill:#8A93AD}.pzc-svg .m.cur{font-weight:900;fill:#0A2180}
+.pzc-svg .na{font-size:18px;fill:#C5CBDA}.pzc-svg .t{font-size:15px;font-weight:800;fill:#fff}.pzc-svg .lo{font-size:13px;fill:#8A93AD}
+.pzc-ft{display:flex;gap:6mm;font-size:8.5pt;color:#5A6585;border-top:1px dashed #EEF1F6;padding-top:1.8mm;margin-top:1mm}.pzc-ft b{color:#0B1640}
 @page detail{size:A4 landscape;margin:10mm}
 @media print{
   @page{size:A4 portrait;margin:0}
   body.printmode .pz-wrap{margin:0;display:block}
-  body.printmode .pz{box-shadow:none;border-radius:0;zoom:1!important;break-after:page}
+  body.printmode .pz{box-shadow:none;border-radius:0;zoom:1!important}
+  body.printmode .pz-wrap{break-after:page}
+  body.printmode .rep>:last-child{break-after:auto}
   body.printmode .rpage.pz{padding:9mm 9mm 7mm}
   body.printmode{background:#fff}
   body.printmode .topbar,body.printmode .bottomnav,body.printmode .footer,body.printmode .noprint{display:none!important}
@@ -1817,7 +1840,7 @@ function praiseForm(){
 /* =====================================================================
    월간 KPI 리포트 (관리자 · 인쇄/PDF)
    ===================================================================== */
-var repOpt={detail:false};
+var repOpt={sum:true,cats:[],detail:false};
 /* 게시판 부착용 KPI 포스터 (A4 세로 1장) + 회의용 상세표(선택, A4 가로) */
 function posterHtml(m){
   var I=D.info, yr=I['KPI연도']||'', s=monthSummary(m), ev=s.G+s.Y+s.R, pct=ev?Math.round(s.G/ev*100):0, C=2*Math.PI*40;
@@ -1860,22 +1883,81 @@ function posterHtml(m){
     '<span>'+esc(location.host||'iksan-fuelcell.github.io')+' · 작성 '+ymd(new Date())+'</span></footer></section>';
   return h;
 }
+/* 분야별 그래프 페이지: 지표마다 1~12월 막대그래프 (값·목표선 표시) */
+function pzChart(k,m,hmm){
+  var W=1000, H=Math.round(hmm/0.19), pt=34, pb=34, pl=8, pr=118, ih=H-pt-pb, bw=(W-pl-pr)/12;
+  var vals=k.months.filter(function(x){return x!=null;}), all=vals.concat(k.target!=null?[k.target]:[]);
+  var mx=Math.max.apply(null,all.concat([0])), mn=Math.min.apply(null,all.length?all:[0]), lo=0;
+  if(mx>0&&mn>0&&mn/mx>0.7) lo=Math.max(0,Math.floor((mn-(mx-mn)*0.6-mx*0.03)/5)*5);   // 99%대 지표는 아래를 잘라서 차이가 보이게
+  var top=lo+((mx-lo)||1)*1.22;
+  var y=function(v){ return pt+ih-((Math.max(v,lo)-lo)/(top-lo))*ih; };
+  var g='<svg viewBox="0 0 '+W+' '+H+'" class="pzc-svg">';
+  g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+(pt+ih)+'" y2="'+(pt+ih)+'" stroke="#C9CFDD" stroke-width="2"/>';
+  k.months.forEach(function(v,i){
+    var cx=pl+bw*(i+0.5), w=bw*0.56, cur=i===m;
+    if(cur) g+='<rect x="'+(cx-bw/2+3)+'" y="4" width="'+(bw-6)+'" height="'+(H-8)+'" rx="10" fill="#EEF2FB"/>';
+    if(v!=null){
+      var st=k.target==null?'T':gradeOf(k,v), yy=y(v), hh=Math.max(pt+ih-yy,4);
+      g+='<rect x="'+(cx-w/2)+'" y="'+(pt+ih-hh)+'" width="'+w+'" height="'+hh+'" rx="5" fill="'+GCOL[st]+'"'+(cur?'':' fill-opacity=".8"')+'/>';
+      g+='<text x="'+cx+'" y="'+(pt+ih-hh-9)+'" text-anchor="middle" class="v'+(cur?' cur':'')+'">'+fmtNum(v,k.unit)+'</text>';
+    } else g+='<text x="'+cx+'" y="'+(pt+ih-8)+'" text-anchor="middle" class="na">–</text>';
+    g+='<text x="'+cx+'" y="'+(H-9)+'" text-anchor="middle" class="m'+(cur?' cur':'')+'">'+(i+1)+'월</text>';
+  });
+  if(k.target!=null){ var ty=y(k.target);
+    g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ty+'" y2="'+ty+'" stroke="#0A2180" stroke-width="2.5" stroke-dasharray="10 7"/>';
+    g+='<rect x="'+(W-pr+8)+'" y="'+(ty-15)+'" width="'+(pr-10)+'" height="30" rx="15" fill="#0A2180"/><text x="'+(W-pr/2+3)+'" y="'+(ty+6)+'" text-anchor="middle" class="t">목표 '+esc(fmtNum(k.target,k.unit)+k.unit)+'</text>'; }
+  if(lo>0) g+='<path d="M'+(pl)+' '+(pt+ih-10)+' l10 -6 l10 6 l10 -6" fill="none" stroke="#B4BACB" stroke-width="2"/>';   // 아래를 잘랐다는 표시
+  return g+'</svg>';
+}
+function catPageHtml(c,m){
+  var I=D.info, yr=I['KPI연도']||'', lab=CAT[c]||[c[0],c], st=catStat(c,m), n=st.ks.length;
+  var hmm=Math.max(17,Math.min(78,(232-n*27)/n));
+  var h='<section class="rpage pz pzc"><header class="pz-h pzc-h"><div class="pz-logo"><img src="logo.png" alt="BTX KOREA"></div>'+
+    '<div class="pz-tt"><span>'+esc(I['팀명']||'')+' · '+esc(yr)+'년 '+(m+1)+'월 KPI · 분야별 추이</span><h1><i class="pzc-i p-'+st.st+'">'+esc(lab[0])+'</i>'+esc(lab[1])+' <small>'+esc(c)+'</small></h1></div>'+
+    '<div class="pzc-st p-'+st.st+'">'+(st.t?'<b>'+st.g+' / '+st.t+'</b><span>이달 달성</span>':'<b>추이</b><span>관리 지표</span>')+'</div></header><div class="pzc-list">';
+  st.ks.forEach(function(k){
+    var v=k.months[m], g=v==null?'N':(k.target==null?'T':gradeOf(k,v));
+    var done=k.months.filter(function(x){return x!=null;}), Y=ytd(k);
+    var ok=k.target==null?null:k.months.filter(function(x){return x!=null&&gradeOf(k,x)==='G';}).length;
+    h+='<div class="pzc-k"><div class="pzc-kh"><div><b>'+esc(k.name)+'</b><small>'+esc(tgtTxt(k))+(k.desc?' · '+esc(k.desc):'')+'</small></div>'+
+      '<div class="pzc-now k-'+g+'"><span>'+(m+1)+'월</span><b>'+(v==null?'–':fmtNum(v,k.unit))+'<small>'+(v==null?'':esc(k.unit))+'</small></b><em class="pz-ic k-'+g+'">'+({G:'✓',Y:'△',R:'✕',N:'–',T:'·'})[g]+'</em></div></div>'+
+      pzChart(k,m,hmm)+
+      '<div class="pzc-ft"><span>올해 '+(Y?Y.lab:'누계')+' <b>'+(Y?fmtNum(Y.v,k.unit)+esc(k.unit):'–')+'</b></span>'+
+      (ok!=null&&done.length?'<span>달성 <b>'+ok+' / '+done.length+'개월</b></span>':'')+'<span>입력 '+done.length+'개월</span></div></div>';
+  });
+  h+='</div><footer class="pz-f"><span><b class="k-G">■ 달성</b> · <b class="k-Y">■ 개선 필요</b> · <b class="k-R">■ 미달</b> · <b style="color:#0A2180">■ 추이 관리</b> · 점선 = 목표 · 파란 칸 = 이번 달</span>'+
+    '<span>'+esc(location.host||'iksan-fuelcell.github.io')+' · 작성 '+ymd(new Date())+'</span></footer></section>';
+  return h;
+}
+/* 올해 값 요약: 비율·습숙도는 평균, 인원(명)은 최근 값, 나머지는 누계 */
+function ytd(k){ var d=k.months.filter(function(x){return x!=null;}); if(!d.length) return null;
+  if(k.unit==='%'||/율|습숙|도$/.test(k.name)) return {lab:'평균',v:d.reduce(function(a,b){return a+b;},0)/d.length};
+  if(k.unit==='명') return {lab:'최근',v:d[d.length-1]};
+  return {lab:'누계',v:d.reduce(function(a,b){return a+b;},0)}; }
 function renderReport(){
   if(kpiMonth==null) kpiMonth=latestMonth();
   var m=kpiMonth, yr=D.info['KPI연도']||'', cats=kpiCats();
   var h='<div class="noprint rep-bar"><a href="#kpi" class="back">‹ KPI로</a><select id="rM">'+[0,1,2,3,4,5,6,7,8,9,10,11].map(function(i){return '<option value="'+i+'"'+(i===m?' selected':'')+'>'+(i+1)+'월</option>';}).join('')+'</select>'+
-    '<label class="keep" style="margin:0"><input type="checkbox" id="rD"'+(repOpt.detail?' checked':'')+'> 회의용 상세표(1~12월 숫자) 함께 출력</label><button class="btn" id="rPrint">🖨 인쇄 / PDF 저장</button>'+
-    '<span class="muted">게시판용 A4 세로 1장입니다. 인쇄 창에서 "PDF로 저장"을 고르면 파일로 저장됩니다.</span></div>';
-  h+='<div class="rep"><div class="pz-wrap" id="pzWrap">'+posterHtml(m)+'</div>';
+    '<button class="btn" id="rPrint">🖨 인쇄 / PDF 저장</button></div>'+
+    '<div class="noprint rep-opts"><b>출력할 장</b>'+
+      '<label><input type="checkbox" data-ro="sum"'+(repOpt.sum?' checked':'')+'> 전체 요약 (1장)</label>'+
+      cats.map(function(c){ var l=CAT[c]||[c,c]; return '<label><input type="checkbox" data-rc="'+esc(c)+'"'+(repOpt.cats.indexOf(c)>=0?' checked':'')+'> '+esc(l[1])+' 그래프</label>'; }).join('')+
+      '<button class="btn sm ghost" id="rAll" type="button">분야 모두</button>'+
+      '<label><input type="checkbox" id="rD"'+(repOpt.detail?' checked':'')+'> 회의용 숫자표 (가로)</label>'+
+      '<span class="muted">모두 A4 · 인쇄 창에서 "PDF로 저장"을 고르면 파일로 저장됩니다.</span></div>';
+  h+='<div class="rep">';
+  if(repOpt.sum) h+='<div class="pz-wrap">'+posterHtml(m)+'</div>';
+  cats.forEach(function(c){ if(repOpt.cats.indexOf(c)>=0) h+='<div class="pz-wrap">'+catPageHtml(c,m)+'</div>'; });
+  if(!repOpt.sum&&!repOpt.cats.length&&!repOpt.detail) h+='<div class="card empty noprint">출력할 장을 하나 이상 골라 주세요.</div>';
   if(repOpt.detail){
     h+='<section class="rpage rdetail"><div class="rh"><div><div class="rco">'+esc(D.info['회사명']||'')+'</div><h1>'+esc(D.info['팀명']||'')+' '+esc(yr)+'년 '+(m+1)+'월 KPI 상세표</h1></div><div class="rdate">작성일 '+ymd(new Date())+'</div></div>';
-    h+='<table class="kt rtab"><thead><tr><th>분야</th><th class="c1">지표</th><th>단위</th><th>월 목표</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){return '<th'+(i-1===m?' class="sel"':'')+'>'+i+'월</th>';}).join('')+'<th>누계/평균</th><th>판정</th></tr></thead><tbody>';
+    h+='<table class="kt rtab"><thead><tr><th>분야</th><th class="c1">지표</th><th>단위</th><th>월 목표</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){return '<th'+(i-1===m?' class="sel"':'')+'>'+i+'월</th>';}).join('')+'<th>누계·평균</th><th>판정</th></tr></thead><tbody>';
     cats.forEach(function(c){ var ks=D.kpi.filter(function(k){return k.cat===c;});
-      ks.forEach(function(k,i){ var done=k.months.filter(function(x){return x!=null;}), sum=done.reduce(function(a,b){return a+b;},0), avg=(k.unit==='%'||/율|습숙/.test(k.name));
+      ks.forEach(function(k,i){ var Y=ytd(k);
         var g=gradeOf(k,k.months[m]);
         h+='<tr>'+(i===0?'<th class="g" rowspan="'+ks.length+'">'+esc((CAT[c]||[c,c])[1])+'</th>':'')+'<th class="i">'+esc(k.name)+'</th><td>'+esc(k.unit)+'</td><td>'+(k.target==null?'-':fmtNum(k.target,k.unit)+(k.dir==='↓'?' ↓':' ↑'))+'</td>'+
           k.months.map(function(x,j){ var gg=gradeOf(k,x); return '<td class="'+(j===m?'sel ':'')+(x!=null&&k.target!=null?'g'+gg:'')+'">'+(x==null?'':fmtNum(x,k.unit))+'</td>'; }).join('')+
-          '<td><b>'+(done.length?fmtNum(avg?sum/done.length:sum,k.unit):'')+'</b></td><td>'+(k.months[m]==null?'':(k.target==null?'<span class="chip st-N">추이</span>':'<span class="chip st-'+g+'">'+GRADE[g][0]+' '+GRADE[g][1]+'</span>'))+'</td></tr>'; });
+          '<td><b>'+(Y?fmtNum(Y.v,k.unit):'')+'</b></td><td>'+(k.months[m]==null?'':(k.target==null?'<span class="chip st-N">추이</span>':'<span class="chip st-'+g+'">'+GRADE[g][0]+' '+GRADE[g][1]+'</span>'))+'</td></tr>'; });
     });
     h+='</tbody></table><div class="muted" style="margin-top:6px">판정 기준: 목표 100% 이상 달성 · 85~99% 개선 필요 · 84% 이하 미달 / 칸 색 = 그 달 판정</div></section>';
   }
@@ -1883,13 +1965,16 @@ function renderReport(){
   $('main').innerHTML=h;
   $('rM').onchange=function(){ kpiMonth=+this.value; renderReport(); };
   $('rD').onchange=function(){ repOpt.detail=this.checked; renderReport(); };
+  document.querySelectorAll('[data-ro=sum]').forEach(function(x){ x.onchange=function(){ repOpt.sum=this.checked; renderReport(); }; });
+  document.querySelectorAll('[data-rc]').forEach(function(x){ x.onchange=function(){ var c=this.dataset.rc, i=repOpt.cats.indexOf(c); if(this.checked&&i<0) repOpt.cats.push(c); if(!this.checked&&i>=0) repOpt.cats.splice(i,1); renderReport(); }; });
+  $('rAll').onclick=function(){ repOpt.cats=repOpt.cats.length===cats.length?[]:cats.slice(); renderReport(); };
   $('rPrint').onclick=function(){ window.print(); };
   fitPoster();
 }
 /* 화면에서는 포스터를 화면 폭에 맞게 줄여서 보여줌 (인쇄는 원래 크기) */
-function fitPoster(){ var w=$('pzWrap'); if(!w) return; var pz=w.firstChild; pz.style.zoom=''; var r=Math.min(1,(w.clientWidth)/pz.offsetWidth); if(r<1) pz.style.zoom=r; }
+function fitPoster(){ document.querySelectorAll('.pz-wrap').forEach(function(w){ var pz=w.firstChild; pz.style.zoom=''; var r=Math.min(1,(w.clientWidth)/pz.offsetWidth); if(r<1) pz.style.zoom=r; }); }
 window.addEventListener('resize',function(){ if(route==='report') fitPoster(); });
-window.addEventListener('beforeprint',function(){ var pz=document.querySelector('.pz'); if(pz) pz.style.zoom=''; });
+window.addEventListener('beforeprint',function(){ document.querySelectorAll('.pz').forEach(function(pz){ pz.style.zoom=''; }); });
 window.addEventListener('afterprint',function(){ if(route==='report') fitPoster(); });
 
 
