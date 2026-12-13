@@ -999,7 +999,7 @@ body.noscroll{overflow:hidden}
 .kx-s{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
 .kx-s i{height:18px;border-radius:3px;background:#E3E7F0;opacity:.55}
 .kx-s i.cur{opacity:1;outline:2px solid #0B1640;outline-offset:1px}
-.kx-s i.empty{background:#EEF0F5!important;opacity:1}
+.kx-s i.nil{background:#EEF0F5!important;opacity:1}
 .kx-m{display:none}
 .kx-c{font-size:11px;color:var(--ink-3);text-align:center}
 .kx-b{padding:0 18px 18px;border-top:1px solid #EEF1F6}
@@ -1523,7 +1523,7 @@ function kxHtml(k,m,i){
   var gs=k.months.map(function(x){return x==null?'N':gradeOf(k,x);}), nG=gs.filter(function(x){return x==='G';}).length, nT=k.target==null?0:k.months.filter(function(x){return x!=null;}).length;
   var acts=actsFor(k);
   var strip='<span class="kx-s">'+k.months.map(function(x,j){ var g=x==null?'N':(k.target==null?'T':gradeOf(k,x));
-    return '<i class="d-'+g+(j===m?' cur':'')+(x==null?' empty':'')+'" data-tip="'+(j+1)+'월 '+(x==null?'미입력':fmtNum(x,k.unit)+k.unit+(k.target==null?'':' · '+GRADE[g][1]))+'"></i>'; }).join('')+'</span>';
+    return '<i class="d-'+g+(j===m?' cur':'')+(x==null?' nil':'')+'" data-tip="'+(j+1)+'월 '+(x==null?'미입력':fmtNum(x,k.unit)+k.unit+(k.target==null?'':' · '+GRADE[g][1]))+'"></i>'; }).join('')+'</span>';
   var h='<section class="kx kx-'+st+(open?' open':'')+'" id="kx'+i+'"><button class="kx-h" data-kx="'+esc(k.name)+'">'+
     '<span class="kx-n"><b>'+esc(k.name)+'</b><small>'+esc(tgtTxt(k))+'</small></span>'+
     '<span class="kx-v"><b>'+(v==null?'–':fmtNum(v,k.unit))+'</b><small>'+(v==null?'':esc(k.unit))+'</small>'+pillHtml(k,v)+'</span>'+
