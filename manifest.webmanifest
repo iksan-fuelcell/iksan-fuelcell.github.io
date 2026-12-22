@@ -1,7 +1,7 @@
 {
-  "name": "BTX KOREA 익산 퓨얼셀팀",
+  "name": "(주)광진티엘에스 익산 퓨얼셀팀",
   "short_name": "퓨얼셀팀",
-  "description": "BTX KOREA 익산 퓨얼셀팀 홈페이지 — 공지, KPI, 일정, 조직도",
+  "description": "(주)광진티엘에스 익산 퓨얼셀팀 홈페이지 — 공지, KPI, 일정, 조직도",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -9,7 +9,7 @@
   "orientation": "any",
   "lang": "ko",
   "background_color": "#ffffff",
-  "theme_color": "#0A2180",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "icon-192.png",
