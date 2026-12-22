@@ -799,7 +799,7 @@ main{position:relative;max-width:1240px;margin:0 auto;padding:0 32px}
 .evmini.now .evd2 b,.evmini.now .evd2 small{color:var(--brand-ink)}
 .evt{min-width:0}.evt b{display:block;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt small{font-size:13.5px;color:var(--ink-3)}
 .card.about{margin-top:14px}.about p{font-size:15px;line-height:1.7;color:var(--ink-2)}
-.svcs{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:16px;padding-top:18px;border-top:1px solid var(--line)}
+.svcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:22px;margin-top:16px;padding-top:18px;border-top:1px solid var(--line)}
 .sv small{font-size:13px;font-weight:700;color:var(--brand-ink)}.sv b{display:block;font-size:15px;margin-top:2px}.sv span{display:block;font-size:14px;color:var(--ink-3);line-height:1.55;margin-top:3px}
 /* 홈 KPI 요약 */
 .km-v{display:flex;align-items:baseline;gap:8px}.km-v b{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1}.km-v span{font-size:15px;font-weight:600;color:var(--ink-2)}
@@ -827,7 +827,7 @@ main{position:relative;max-width:1240px;margin:0 auto;padding:0 32px}
 .btn.wline{background:#fff;color:var(--ink);border-color:#CFD3DB}
 .nfeat.sm{background:var(--bg);border-color:var(--bg);padding:18px 20px;margin-bottom:4px}.nfeat.sm:hover{border-color:var(--line)}.nfeat.sm .nf-title{font-size:19px;margin-top:10px}.nfeat.sm .nf-body{font-size:15px;line-height:1.65;margin-top:6px}
 .nboard{padding:0;overflow:hidden}.nb-h{padding:16px 20px}.nb-h b{font-size:15.5px}.nb-row.open{background:var(--bg)}.nb-body{padding:0 20px 18px;font-size:15px}
-@media(max-width:1023px){ .svcs{grid-template-columns:1fr 1fr} }
+
 @media(max-width:819px){
   .hero{margin:14px 0 12px;padding:24px 20px 18px;min-height:0;display:block}.hero .wv{left:0;width:100%;height:150px}
   .hero h1{font-size:25px}.hero p{font-size:14.5px;margin-top:4px}
@@ -1415,7 +1415,7 @@ function renderKpi(){
   bindKpiNav(); drawCharts(); bindStrips();
 }
 /* 분야 탭: 지표 목록(한 줄 요약) → 누르면 펼쳐서 그래프 / 상세표 / 활동 내역 */
-var ACT_MAP=[['안전사고',/사고발생/],['잠재위험',/잠재위험/],['3정5S',/3정5S/],['납입이상',/납입이상/],['결품',/결품/],['RMS이상보고',/RMS 공정 이상/],['RMS부적합',/부적합/],['RMS비가동',/비가동/],['개선사례',/비용절감/]];
+var ACT_MAP=[['안전사고',/사고발생/],['잠재위험',/잠재위험/],['3정5S',/3정5S/],['납입이상',/납입이상/],['결품',/결품/],['개선사례',/비용절감/]];
 function actsFor(k){
   if(!D.activity) return null;
   var yr=String(D.info['KPI연도']||''), types=ACT_MAP.filter(function(a){return a[1].test(k.name);}).map(function(a){return a[0];});
