@@ -4,7 +4,7 @@
  * [설치] 이 파일 전체를 Apps Script 의 Code.gs 에 붙여넣고 저장
  *        → 배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포
  *
- * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 월간입력, 공지사항, 일정, 자료실, 칭찬, 건의사항, 처리댓글, 사용자, 권한, 사진전달, 재고실사, 재고실사기록
+ * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 월간입력, 공지사항, 일정, 자료실, 칭찬, 건의사항, 처리댓글, 사용자, 권한, 사진전달, 재고실사, 재고실사기록, 잠재위험
  * (없는 탭은 처음 실행할 때 자동으로 만듭니다)
  *
  * [처음 한 번] 코드를 붙여넣은 뒤, 위쪽 함수 선택 칸에서 setup 을 고르고 ▶실행 을 누르세요.
@@ -29,7 +29,10 @@ const CONFIG = {
   XFER_MAX_MB: 20,               // 사진 전달함: 파일 1개 최대 크기(MB)
   XFER_PER_DAY: 300,             // 사진 전달함: 한 사람이 하루에 올릴 수 있는 파일 수
   STOCK_LOCK_MIN: 30,            // 재고실사: '실사중' 잠금이 자동으로 풀리는 시간(분)
-  STOCK_MAX_ROWS: 5000           // 재고실사: 한 번에 등록할 수 있는 줄 수
+  STOCK_MAX_ROWS: 5000,          // 재고실사: 한 번에 등록할 수 있는 줄 수
+  HAZARD_AREAS: ['LOC', '공장동', '전극동', '사무실', '기타'],        // 잠재위험: 공정 (엑셀 [설정] 시트와 같게)
+  HAZARD_KINDS: ['설비', '지게차', '작업방법', '환경', '기타'],       // 잠재위험: 분류 (엑셀 [설정] 시트와 같게)
+  HAZARD_MAX_PICS: 4             // 잠재위험: 한 번에 올릴 수 있는 사진 수
 };
 
 /** 데이터를 읽는 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이) */
@@ -48,31 +51,31 @@ const PERMS = [
   ['praise', '칭찬 보기'], ['org', '조직도'], ['phone', '연락처'], ['voice', '건의함 보기'],
   ['transfer', '사진 전달'], ['post', '건의 작성'], ['writePraise', '칭찬 추천'], ['writeLibrary', '자료 올리기'],
   ['writeNotice', '공지 작성'], ['writeSchedule', '일정 작성'], ['answer', '건의 답변'], ['report', 'KPI 출력'], ['users', '회원 관리'],
-  ['stock', '재고실사'], ['stockAdmin', '재고실사 관리']
+  ['stock', '재고실사'], ['stockAdmin', '재고실사 관리'], ['hazard', '잠재위험']
 ];
 // 권한 탭에 칸이 없을 때 쓰는 기본값
 const DEFAULT_PERMS = {
   '관리자': PERMS.map(p => p[0]),
-  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'transfer', 'post', 'writePraise', 'stock'],
-  '게스트': ['home', 'kpi']
+  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'post', 'writePraise', 'stock', 'hazard'],
+  '게스트': ['home', 'notice', 'kpi', 'schedule', 'praise', 'org', 'voice']
 };
-const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '홈페이지 방문자 (로그인 없음). 팀소개와 KPI만 공개 가능' };
+const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '로그인 없이 둘러보기 (모두 끄면 둘러보기 버튼이 사라짐)' };
 // 관리자만: 권한 탭에서 다른 역할에 O를 줘도 서버가 막음
-const ADMIN_ONLY = ['report', 'stockAdmin'];
-// 홈페이지 방문자(게스트)에게는 팀소개·KPI 말고는 어떤 것도 보내지 않음
-const GUEST_NEVER = PERMS.map(p => p[0]).filter(k => k !== 'home' && k !== 'kpi');
+const ADMIN_ONLY = ['report', 'stockAdmin', 'transfer'];
+const GUEST_NEVER = ['library', 'phone', 'transfer', 'post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users', 'stock', 'stockAdmin', 'hazard'];
 const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 
 /* ===================== API 입구 ===================== */
 // 화면에서 호출할 수 있는 기능 목록 (이 목록에 없는 함수는 호출 불가)
 const ACTIONS = {
   getBrand: getBrand, login: login, logout: logout, signup: signup, changePassword: changePassword,
-  getSiteData: getSiteData, getKpi: getKpi, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
+  getSiteData: getSiteData, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
   getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
   getStock: getStock, getStockResult: getStockResult, startStock: startStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
+  getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
   recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
@@ -201,7 +204,7 @@ function setup() {
   const sh = roleSheet_(); ROLE_CACHE = null;
   const cur = roles_();
   writeRoles_(sh, Object.keys(cur).map(n => ({ name: n, desc: cur[n]._desc || DEFAULT_DESC[n] || '', perms: cur[n] })));
-  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_(); stockSheet_(); stockLogSheet_();
+  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_(); stockSheet_(); stockLogSheet_(); hazardSheet_(); hazardFolder_();
   Logger.log('준비 완료. 메일 남은 발송량: ' + MailApp.getRemainingDailyQuota());
 }
 
@@ -300,12 +303,12 @@ function changePassword(token, oldPw, newPw) {
 }
 
 /* ===================== 화면 데이터 ===================== */
-/** scope 'work' = 현장 앱: 팀 소개·KPI 는 빼고 보냄 (KPI 는 관리자가 메뉴를 열 때 getKpi 로 받음) */
+/** scope 'field' = 퓨얼셀 현장 앱: 자료실·재고실사·잠재위험에 필요한 것만 보냄 / 'team' = 퓨얼셀팀 앱: 자료실은 빼고 보냄 */
 function getSiteData(token, scope) {
   const s = session_(token);
   if (!s) return { ok: false, expired: true };
   if (s.mustChange) return { ok: false, mustChange: true };
-  const p = s.perms, info = readInfo_(), work = scope === 'work' && !s.guest;
+  const p = s.perms, info = readInfo_(), work = scope === 'field' && !s.guest;
   const out = {
     ok: true,
     user: { name: s.name, role: s.role, guest: !!s.guest, perms: p },
@@ -314,27 +317,21 @@ function getSiteData(token, scope) {
     info: info,
     services: p.home && !work ? rows_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
     teamSize: work ? 0 : rows_(SHEET.ORG).filter(r => r[0] && r[1]).length,
-    org: p.org ? rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
+    org: p.org && !work ? rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
     kpi: (p.kpi || p.home) && !work ? readKpi_(p.kpi) : null,
     activity: (p.kpi && !s.guest && !work) ? readActivity_() : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
-    notices: p.notice ? readNotices_() : null,
-    events: p.schedule ? readEvents_() : null,
-    library: p.library ? readLibrary_() : null,
-    praise: p.praise ? readPraise_(s) : null,
+    notices: p.notice && !work ? readNotices_() : null,
+    events: p.schedule && !work ? readEvents_() : null,
+    library: p.library && scope !== 'team' ? readLibrary_() : null,
+    praise: p.praise && !work ? readPraise_(s) : null,
     me: s.guest ? null : { email: s.user.r[U.EMAIL] || '', mail: String(s.user.r[U.MAIL]).toUpperCase() !== 'N' && !!s.user.r[U.EMAIL] },
-    posts: p.voice ? readPosts_(s) : null
+    posts: p.voice && !work ? readPosts_(s) : null
   };
-  if (p.stock && !s.guest) { const o = stockList_().find(x => x.open); out.stock = o ? { title: o.title } : null; }
+  if (p.stock && !s.guest && scope !== 'team') { const o = stockList_().find(x => x.open); out.stock = o ? { title: o.title } : null; }
+  if (p.hazard && work) out.hazard = { open: hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length };
   if (p.users) out.pendingUsers = users_().filter(u => status_(u) === ST.WAIT).length;
   return out;
-}
-
-function getKpi(token) {
-  const s = session_(token);
-  if (!s || s.mustChange) return { ok: false, expired: true, message: '다시 로그인해 주십시오.' };
-  if (s.guest || !s.perms.kpi) return { ok: false, message: 'KPI 권한이 없습니다.' };
-  return { ok: true, kpi: readKpi_(true), activity: readActivity_() };
 }
 
 function getPosts(token) {
@@ -470,7 +467,7 @@ function mailNotice_(title, body, author) {
     '<div style="border:1px solid #e3e6ef;border-top:0;padding:18px;border-radius:0 0 10px 10px">' +
     '<h2 style="margin:0 0 10px;font-size:18px">' + esc(title) + '</h2>' +
     '<div style="white-space:pre-wrap;line-height:1.6;color:#333">' + esc(body.length > 600 ? body.slice(0, 600) + '…' : body) + '</div>' +
-    '<p style="margin-top:18px"><a href="' + CONFIG.SITE_URL + '/work.html#notice" style="background:#1B1F28;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">공지 보기</a></p>' +
+    '<p style="margin-top:18px"><a href="' + CONFIG.SITE_URL + '/#notice" style="background:#1B1F28;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">공지 보기</a></p>' +
     '<p style="color:#999;font-size:12px">작성: ' + esc(author) + ' · 메일을 그만 받으려면 홈페이지 [내 정보]에서 끄세요.</p></div></div>';
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: to.join(','), subject: '[' + team + ' 공지] ' + title, htmlBody: html, name: team });
   return to.length;
@@ -773,7 +770,8 @@ function getTransfers(token) {
   if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다. 직원 로그인 후 사용하세요.' };
   cleanupXfer_();
   const me = me_(s), names = {};
-  const people = users_().filter(u => status_(u) === ST.OK).map(u => {
+  const canX = {}; const xOk = u => { const r = String(u.r[U.ROLE]).trim() || '직원'; return r in canX ? canX[r] : (canX[r] = perms_(r).transfer); };   // 사진 전달을 쓸 수 있는 사람만 받는 사람 목록에
+  const people = users_().filter(u => { names[String(u.sabun).trim().toUpperCase()] = String(u.r[U.NAME]); return status_(u) === ST.OK && xOk(u); }).map(u => {
     const sb = String(u.sabun).trim().toUpperCase(); names[sb] = String(u.r[U.NAME]);
     return { sabun: sb, name: String(u.r[U.NAME]), dept: String(u.r[U.DEPT] || '') }; }).filter(p => p.sabun !== me);
   const items = xferRows_().filter(x => x.live && xferVisible_(x, me)).reverse().slice(0, 300).map(x => ({
@@ -792,7 +790,7 @@ function addTransfer(token, d) {
   if (n >= CONFIG.XFER_PER_DAY) return { ok: false, message: '오늘 올릴 수 있는 수(' + CONFIG.XFER_PER_DAY + '개)를 넘었습니다.' };
   let to = String(d.to || 'ME');
   if (to !== 'ME' && to !== 'ALL') {
-    const ok = {}; users_().filter(u => status_(u) === ST.OK).forEach(u => { ok[String(u.sabun).trim().toUpperCase()] = 1; });
+    const ok = {}; users_().filter(u => status_(u) === ST.OK && perms_(String(u.r[U.ROLE]).trim() || '직원').transfer).forEach(u => { ok[String(u.sabun).trim().toUpperCase()] = 1; });
     const list = String(to).toUpperCase().split(',').map(x => x.trim()).filter(x => x && ok[x] && x !== me).slice(0, 40);
     if (!list.length) return { ok: false, message: '받는 사람을 골라주세요.' };
     to = list.join(',');
@@ -1032,6 +1030,139 @@ function pastStock_(token, id, fn) {
   } finally { lock.releaseLock(); }
 }
 
+/* ===================== 잠재위험 =====================
+ * [잠재위험] 탭: 발굴 한 건에 한 줄. 등록(사진·문제·위험한 이유) → 조치 완료(사진·조치 내용)
+ * 사진은 드라이브 폴더에 저장하고 현장 앱을 거쳐서만 보여 줌 (게스트에게는 보내지 않음) */
+const HZ = { ID: 0, ST: 1, AT: 2, AREA: 3, KIND: 4, SABUN: 5, WHO: 6, ISSUE: 7, WHY: 8, PIC: 9, TH: 10, DAT: 11, DSABUN: 12, DWHO: 13, ACTION: 14, DPIC: 15, DTH: 16, LIVE: 17 };
+const HZCOLS = 18;
+function hazardSheet_() { return ensureSheet_('잠재위험', ['번호', '상태', '등록일시', '공정', '분류', '작성자 사번', '작성자', '문제', '위험한 이유', '사진ID', '미리보기', '완료일시', '조치자 사번', '조치자', '조치 내용', '조치 사진ID', '조치 미리보기', '표시(Y/N)']); }
+function hazardFolder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('hazard_folder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder((readInfo_()['팀명'] || '팀') + ' 잠재위험 사진 (지우지 마세요)');
+  props.setProperty('hazard_folder', f.getId());
+  return f;
+}
+function hazardUser_(token) {
+  const s = session_(token);
+  if (!s || s.mustChange) return { bad: { ok: false, expired: true, message: '다시 로그인해 주십시오.' } };
+  if (s.guest || !s.perms.hazard) return { bad: { ok: false, message: '잠재위험 권한이 없습니다.' } };
+  return { s: s };
+}
+function hazardRows_() {
+  const sh = hazardSheet_();
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, HZCOLS).getDisplayValues().map((r, i) => ({ row: i + 2, r: r, id: String(r[HZ.ID]) })).filter(x => x.id && x.r[HZ.LIVE] !== 'N');
+}
+function hzThumbs_(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function hzIds_(v) { return String(v || '').split(',').filter(x => x); }
+function hazardOut_(x, me, admin, full) {
+  const r = x.r, a = hzThumbs_(r[HZ.TH]), b = hzThumbs_(r[HZ.DTH]), mine = String(r[HZ.SABUN]).toUpperCase() === me, done = r[HZ.ST] === '완료';
+  return { id: x.id, done: done, at: r[HZ.AT], area: r[HZ.AREA], kind: r[HZ.KIND], who: r[HZ.WHO], issue: r[HZ.ISSUE], why: r[HZ.WHY], dat: r[HZ.DAT], dwho: r[HZ.DWHO], action: r[HZ.ACTION],
+    pics: full === 0 ? [] : full ? a : a.slice(0, 1), dpics: full === 0 ? [] : full ? b : b.slice(0, 1), n: hzIds_(r[HZ.PIC]).length, dn: hzIds_(r[HZ.DPIC]).length, canDel: admin || (mine && !done), canReopen: admin && done };
+}
+/** 목록: 미리보기 사진은 최근 60건만 보냄 (휴대폰에서 가볍게) */
+function getHazards(token) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  const me = me_(u.s), admin = !!u.s.perms.users;
+  return { ok: true, items: hazardRows_().reverse().slice(0, 1000).map((x, i) => hazardOut_(x, me, admin, i < 60 ? false : 0)), areas: CONFIG.HAZARD_AREAS, kinds: CONFIG.HAZARD_KINDS, maxPics: CONFIG.HAZARD_MAX_PICS };
+}
+function getHazard(token, id) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  const x = hazardRows_().find(y => y.id === String(id));
+  return x ? { ok: true, item: hazardOut_(x, me_(u.s), !!u.s.perms.users, true) } : { ok: false, message: '삭제되었거나 없는 자료입니다.' };
+}
+function getHazardPhoto(token, id, after, i) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  const x = hazardRows_().find(y => y.id === String(id)), fid = x && hzIds_(x.r[after ? HZ.DPIC : HZ.PIC])[Number(i)];
+  if (!fid) return { ok: false, message: '사진을 찾을 수 없습니다.' };
+  return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()) };
+}
+/** 사진 확인 후 드라이브에 저장. 반환: {ids, thumbs} 또는 {message} */
+function hazardPhotos_(list, name) {
+  list = (Array.isArray(list) ? list : []).slice(0, CONFIG.HAZARD_MAX_PICS);
+  if (!list.length) return { message: '사진을 1장 이상 올려 주십시오.' };
+  const bins = [];
+  for (let i = 0; i < list.length; i++) {
+    const b = Utilities.base64Decode(String((list[i] || {}).data || ''));
+    if (b.length < 4 || (b[0] & 255) !== 0xFF || (b[1] & 255) !== 0xD8) return { message: '사진 파일이 올바르지 않습니다.' };
+    if (b.length > 5 * 1048576) return { message: '사진 한 장은 5MB 이하만 올릴 수 있습니다.' };
+    bins.push(b);
+  }
+  const f = hazardFolder_();
+  return { ids: bins.map((b, i) => f.createFile(Utilities.newBlob(b, 'image/jpeg', name + '_' + (i + 1) + '.jpg')).getId()),
+    thumbs: list.map(p => { const t = String(p.thumb || ''); return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t) && t.length <= 11000 ? t : ''; }) };
+}
+function hzTrash_(ids) { ids.forEach(id => { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }); }
+/** 등록: d = {area, kind, issue, why, photos:[{data, thumb}], cid}. 작성자와 날짜는 서버가 기록 */
+function addHazard(token, d) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  d = d || {};
+  const cache = CacheService.getScriptCache(), cid = 'hz_' + String(d.cid || '').slice(0, 40), old = d.cid && cache.get(cid);
+  if (old) return { ok: true, id: old };   // 응답을 못 받아 다시 보낸 경우 두 번 등록하지 않음
+  const area = String(d.area || ''), kind = String(d.kind || ''), issue = String(d.issue || '').trim().slice(0, 1000), why = String(d.why || '').trim().slice(0, 1000);
+  if (CONFIG.HAZARD_AREAS.indexOf(area) < 0 || CONFIG.HAZARD_KINDS.indexOf(kind) < 0) return { ok: false, message: '공정과 분류를 선택해 주십시오.' };
+  if (!issue || !why) return { ok: false, message: '문제와 위험한 이유를 입력해 주십시오.' };
+  const at = stamp_(), p = hazardPhotos_(d.photos, '발굴_' + at.replace(/\D/g, '')); if (p.message) return { ok: false, message: p.message };
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { hzTrash_(p.ids); throw e; }
+  try {
+    const again = d.cid && cache.get(cid); if (again) { hzTrash_(p.ids); return { ok: true, id: again }; }
+    const sh = hazardSheet_(), id = nextId_(sh);
+    sh.appendRow([id, '조치 필요', txt_(at), area, kind, txt_(me_(u.s)), txt_(u.s.name), txt_(issue), txt_(why), txt_(p.ids.join(',')), JSON.stringify(p.thumbs), '', '', '', '', '', '', 'Y']);
+    if (d.cid) cache.put(cid, String(id), 21600);
+    return { ok: true, id: String(id) };
+  } finally { lock.releaseLock(); }
+}
+/** 조치 완료: d = {id, action, photos, cid} */
+function doneHazard(token, d) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  d = d || {};
+  const cache = CacheService.getScriptCache(), cid = 'hz_' + String(d.cid || '').slice(0, 40);
+  if (d.cid && cache.get(cid)) return { ok: true };
+  const action = String(d.action || '').trim().slice(0, 1000);
+  if (!action) return { ok: false, message: '조치 내용을 입력해 주십시오.' };
+  const find = () => hazardRows_().find(y => y.id === String(d.id)), first = find();
+  const no = x => !x ? '삭제되었거나 없는 자료입니다.' : x.r[HZ.ST] === '완료' ? x.r[HZ.DWHO] + '님이 이미 조치 완료로 등록했습니다.' : '';
+  if (no(first)) return { ok: false, message: no(first) };
+  const at = stamp_(), p = hazardPhotos_(d.photos, '조치_' + d.id + '_' + at.replace(/\D/g, '')); if (p.message) return { ok: false, message: p.message };
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { hzTrash_(p.ids); throw e; }
+  try {
+    if (d.cid && cache.get(cid)) { hzTrash_(p.ids); return { ok: true }; }
+    const x = find(); if (no(x)) { hzTrash_(p.ids); return { ok: false, message: no(x) }; }
+    const sh = hazardSheet_();
+    sh.getRange(x.row, HZ.DAT + 1, 1, 6).setValues([[txt_(at), txt_(me_(u.s)), txt_(u.s.name), txt_(action), txt_(p.ids.join(',')), JSON.stringify(p.thumbs)]]);
+    sh.getRange(x.row, HZ.ST + 1).setValue('완료');
+    if (d.cid) cache.put(cid, '1', 21600);
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+/** 완료 취소 (관리자): 조치 기록을 비우고 다시 '조치 필요'로 */
+function reopenHazard(token, id) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  if (!u.s.perms.users) return { ok: false, message: '관리자만 이용할 수 있습니다.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const x = hazardRows_().find(y => y.id === String(id)); if (!x) return { ok: false, message: '삭제되었거나 없는 자료입니다.' };
+    const sh = hazardSheet_(); hzTrash_(hzIds_(x.r[HZ.DPIC]));
+    sh.getRange(x.row, HZ.DAT + 1, 1, 6).setValues([['', '', '', '', '', '']]); sh.getRange(x.row, HZ.ST + 1).setValue('조치 필요');
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+/** 삭제: 관리자, 또는 조치 전인 자기 글. 시트 줄은 남기고 숨김 */
+function deleteHazard(token, id) {
+  const u = hazardUser_(token); if (u.bad) return u.bad;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const x = hazardRows_().find(y => y.id === String(id)); if (!x) return { ok: true };
+    if (!hazardOut_(x, me_(u.s), !!u.s.perms.users, 0).canDel) return { ok: false, message: '작성자(조치 전) 또는 관리자만 삭제할 수 있습니다.' };
+    const sh = hazardSheet_(); hzTrash_(hzIds_(x.r[HZ.PIC]).concat(hzIds_(x.r[HZ.DPIC])));
+    sh.getRange(x.row, HZ.LIVE + 1).setValue('N'); sh.getRange(x.row, HZ.TH + 1).setValue(''); sh.getRange(x.row, HZ.DTH + 1).setValue('');
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
 /* ===================== 공통 도우미 (탭) ===================== */
 function ensureSheet_(name, head) {
   let sh = ss_().getSheetByName(name);
@@ -1207,7 +1338,7 @@ function saveRoles(token, roles) {
     if (!name || names[name]) return { ok: false, message: '권한 이름이 비었거나 겹칩니다: ' + (name || '(빈칸)') };
     names[name] = r;
   }
-  if (!names['게스트']) return { ok: false, message: "'게스트' 권한 줄은 지울 수 없습니다. (모두 끄면 홈페이지가 비공개됩니다)" };
+  if (!names['게스트']) return { ok: false, message: "'게스트' 권한 줄은 지울 수 없습니다. (모두 끄면 둘러보기가 꺼집니다)" };
   const mine = names[s.role];
   if (!mine || !mine.perms || !mine.perms.users) return { ok: false, message: '내 권한(' + s.role + ')의 회원 관리를 끄면 다시 켤 수 없어서 저장하지 않았습니다.' };
   const used = users_().map(u => String(u.r[U.ROLE]).trim() || '직원').filter(n => !names[n]);

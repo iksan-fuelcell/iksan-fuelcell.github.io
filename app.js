@@ -1,14 +1,15 @@
 /* =====================================================================
    앱으로 설치 (PWA): 안드로이드·PC 크롬/엣지는 바로 설치, 아이폰은 안내
    ===================================================================== */
-var SITE=window.APP_MODE==='site';   // true: 공개 홈페이지(index.html) / false: 현장 앱(work.html)
+var FIELD=window.APP_MODE==='field';   // true: 퓨얼셀 현장 앱(work.html) / false: 퓨얼셀팀 앱(index.html)
 var installEvt=null;
 var sharedPending=/[?&]shared=1/.test(location.search);   // 안드로이드 '공유'로 받은 사진이 있음
 /* 앱(APK)으로 열었는지: 시작 주소 ?src=app 또는 앱에서 연 기록 */
-var inApp=/[?&]src=app/.test(location.search)||/^android-app:/.test(document.referrer||'');
-try{ if(inApp) sessionStorage.setItem('inapp','1'); else inApp=sessionStorage.getItem('inapp')==='1'; }catch(e){}
-var APK_URL='app/fuelcell-team.apk';
-function isStandalone(){ return inApp||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
+/* 현장 앱은 퓨얼셀팀 앱 안에서 열릴 수도 있으므로 자기 시작 주소로 열었을 때만 '설치됨'으로 봄 */
+var inApp=/[?&]src=app/.test(location.search)||(!FIELD&&/^android-app:/.test(document.referrer||'')), INAPP_KEY=FIELD?'inapp_field':'inapp';
+try{ if(inApp) sessionStorage.setItem(INAPP_KEY,'1'); else inApp=sessionStorage.getItem(INAPP_KEY)==='1'; }catch(e){}
+var APK_URL=FIELD?'app/fuelcell-field.apk':'app/fuelcell-team.apk', APP_NM=FIELD?'퓨얼셀 현장':'퓨얼셀팀';
+function isStandalone(){ if(FIELD) return inApp; return inApp||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true; }
 function uaHas(re){ return re.test(navigator.userAgent||''); }
 function isIOS(){ return uaHas(/iphone|ipad|ipod/i)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
 function refreshInstall(){
@@ -26,8 +27,8 @@ function doInstall(){
     ? '<ol class="isteps"><li>아래쪽 <b>메뉴 ☰</b> 를 누릅니다.</li><li><b>“현재 페이지 추가” → “홈 화면”</b>을 누르고 <b>추가</b>를 누릅니다.</li></ol>'
     : '<ol class="isteps"><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고, 고르는 창이 나오면 <b>“바로가기 만들기”</b> → <b>추가</b>를 누릅니다.</li></ol>';
   if(andr){
-    body='<a class="btn full" id="apkGo" href="'+APK_URL+'" download="퓨얼셀팀.apk" style="height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none">안드로이드 앱 다운로드</a>'+
-      '<ol class="isteps" style="margin-top:12px"><li>내려받은 <b>퓨얼셀팀.apk</b> 를 누릅니다. (알림창 또는 “내 파일 → 다운로드”)</li>'+
+    body='<a class="btn full" id="apkGo" href="'+APK_URL+'" download="'+APP_NM+'.apk" style="height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none">안드로이드 앱 다운로드</a>'+
+      '<ol class="isteps" style="margin-top:12px"><li>내려받은 <b>'+APP_NM+'.apk</b> 를 누릅니다. (알림창 또는 “내 파일 → 다운로드”)</li>'+
       '<li>“출처를 알 수 없는 앱” 창이 나오면 <b>설정 → 이 출처 허용</b>을 켜고 돌아와 <b>설치</b>를 누릅니다.</li>'+
       '<li>“Play 프로텍트” 경고가 나오면 <b>자세히 → 무시하고 설치</b>를 누릅니다. (사내 제작 앱에 표시되는 안내입니다)</li></ol>'+
       '<details style="margin-top:12px"><summary class="muted" style="cursor:pointer">앱 파일 설치가 막혀 있으면 (회사폰 등)</summary>'+
@@ -41,7 +42,7 @@ function doInstall(){
     body='<p>카카오톡 내 화면에서는 설치할 수 없습니다.<br><b>휴대폰 기본 인터넷(크롬·사파리)</b>으로 접속한 후 다시 시도해 주십시오.</p>'+
       '<button class="btn full" id="openExt" style="margin-top:14px">다른 브라우저로 열기</button>';
   } else if(isIOS()){
-    body='<ol class="isteps"><li><b>사파리</b>로 이 홈페이지를 엽니다.</li><li>아래쪽(또는 위쪽) <b>공유 버튼</b> <span class="ikey">⬆︎</span> 을 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고 <b>추가</b>를 누릅니다.</li></ol><p class="muted">홈 화면에 퓨얼셀팀 아이콘이 생깁니다.</p>';
+    body='<ol class="isteps"><li><b>사파리</b>로 이 홈페이지를 엽니다.</li><li>아래쪽(또는 위쪽) <b>공유 버튼</b> <span class="ikey">⬆︎</span> 을 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고 <b>추가</b>를 누릅니다.</li></ol><p class="muted">홈 화면에 '+APP_NM+' 아이콘이 생깁니다.</p>';
   } else if(uaHas(/SamsungBrowser/i)){
     body='<ol class="isteps"><li>아래쪽 <b>메뉴 ☰</b> 를 누릅니다.</li><li><b>“현재 페이지 추가” → “홈 화면”</b>을 누릅니다.</li></ol>';
   } else if(uaHas(/Android/i)){
@@ -53,7 +54,7 @@ function doInstall(){
   if($('openExt')) $('openExt').onclick=function(){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(url); };
 }
 if($('instLogin')) $('instLogin').onclick=doInstall;
-if(!SITE) refreshInstall();
+refreshInstall();
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
 
 /* =====================================================================
@@ -86,19 +87,20 @@ function sloganHtml(s){ s=esc(s||''); var i=s.indexOf('함께'); if(i<0) return 
 var CO='(주)광진티엘에스';
 function setCompany(c){ c=String(c||'').trim(); if(c&&!/BTX/i.test(c)) CO=c; }
 /* ---------- 첫 화면 ---------- */
-if(!SITE) call('getBrand').then(function(b){
-  document.title=(b.team||'퓨얼셀팀');
+call('getBrand').then(function(b){
+  document.title=(b.team||'퓨얼셀팀')+(FIELD?' 현장':'');
   setCompany(b.company);
   $('loginTag').textContent=b.team||'';
   $('loginLogo').innerHTML='<img src="logo.svg" alt="'+esc(CO)+'">';
-  $('loginTeam').textContent=b.team||''; $('cpY').textContent=new Date().getFullYear();
+  $('loginTeam').textContent=(b.team||'')+(FIELD?' 현장':''); $('cpY').textContent=new Date().getFullYear();
   $('loginSlogan').innerHTML=sloganHtml(b.slogan);
   if(b.heroImage){ $('loginHero').style.backgroundImage='url("'+encodeURI(b.heroImage)+'")'; $('loginHero').classList.add('photo'); }
+  if(!b.allowGuest&&$('guestBtn')) $('guestBtn').classList.add('hidden');
   if(b.allowSignup) $('signupBtn').classList.remove('hidden');
 }).catch(function(){});
-if(!SITE) $('signupBtn').addEventListener('click',openSignup);
+$('signupBtn').addEventListener('click',openSignup);
 var lastPw='';
-if(!SITE) $('loginForm').addEventListener('submit',function(e){
+$('loginForm').addEventListener('submit',function(e){
   e.preventDefault();
   var s=$('sabun').value.trim(), p=$('pw').value, keep=$('keep').checked;
   if(!s||!p){$('err').textContent='사번과 비밀번호를 입력해 주십시오.';return;}
@@ -112,22 +114,23 @@ if(!SITE) $('loginForm').addEventListener('submit',function(e){
   }).catch(function(){$('loginBtn').disabled=false;$('err').textContent='서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주십시오.';});
 });
 
+if($('guestBtn')) $('guestBtn').addEventListener('click',function(){token='guest'; var ss=sstore(); if(ss) ss.setItem(TOKEN_KEY,'guest'); enter();});
 /* 현장 앱 열기: 지난번 메뉴를 먼저 보여 주고 자료는 뒤에서 받음.
    휴대폰에는 메뉴 구성(이름·권한·팀 이름)만 보관하고 공지·연락처 같은 내용은 보관하지 않음 */
 var SHELL_KEY='work_shell';
-function saveShell(){ try{ var i=D.info; store().setItem(SHELL_KEY,JSON.stringify({user:D.user,config:D.config,info:{'회사명':i['회사명'],'팀명':i['팀명'],'근무지':i['근무지'],'문의':i['문의']}})); }catch(e){} }
+function saveShell(){ if(FIELD) try{ var i=D.info; store().setItem(SHELL_KEY,JSON.stringify({user:D.user,config:D.config,info:{'회사명':i['회사명'],'팀명':i['팀명'],'근무지':i['근무지'],'문의':i['문의']}})); }catch(e){} }
 function clearShell(){ try{ store().removeItem(SHELL_KEY); }catch(e){} }
 function enter(){
-  var sh=null, mine=token; try{ sh=JSON.parse(store().getItem(SHELL_KEY)||'null'); }catch(e){}
+  var sh=null, mine=token; if(FIELD) try{ sh=JSON.parse(store().getItem(SHELL_KEY)||'null'); }catch(e){}
   var first=location.hash.slice(1)||'home';
-  if(sh&&sh.user&&sh.user.perms&&sh.config){ D={partial:true,user:sh.user,config:sh.config,info:sh.info||{},notices:null,events:null,library:null,praise:null,org:null,posts:null,kpi:null,stock:null,teamSize:0}; showApp(); go(first); }
+  if(sh&&sh.user&&sh.user.perms&&sh.config){ D={partial:true,user:sh.user,config:sh.config,info:sh.info||{},notices:null,events:null,library:null,praise:null,org:null,posts:null,kpi:null,stock:null,hazard:null,teamSize:0}; showApp(); go(first); }
   else loading(true);
-  call('getSiteData',token,'work').then(function(r){
+  call('getSiteData',token,FIELD?'field':'team').then(function(r){
     if(token!==mine) return; loading(false);
     if(!r.ok&&r.mustChange){ D=null; clearShell(); showLogin(); openPwChange(true); return; }
     if(!r.ok){ if(r.expired!==true&&D) { toast('자료를 불러오지 못했습니다.'); return; } var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; clearShell(); showLogin('로그인이 만료되었습니다. 다시 로그인해 주십시오.'); return; }
     var was=D&&D.partial?route:null; D=compat(r); saveShell(); showApp();
-    if(was==='stock'&&can('stock')) markNav(); else go(was||first);
+    if((was==='stock'||was==='hazard')&&can(was)) markNav(); else go(was||first);
     xBoot();
   }).catch(function(e){ if(token!==mine) return; loading(false); console.error(e);
     if(D&&D.partial){ D.failed=true; go(route); toast('인터넷 연결을 확인해 주십시오.'); } else showLogin('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주십시오.'); });
@@ -143,6 +146,7 @@ function compat(r){
   }
   if(!('transfer' in u.perms)) u.perms.transfer=false;
   if(!('stock' in u.perms)) u.perms.stock=u.perms.stockAdmin=false;   // 서버 새 버전 배포 전에는 메뉴를 숨김
+  if(!('hazard' in u.perms)) u.perms.hazard=false;
   if(!r.config.libCategories){ ['schedule','library','praise','writeSchedule','writeLibrary','writePraise','report'].forEach(function(k){u.perms[k]=false;});
   }
   if(r.teamSize==null) r.teamSize=(r.org||[]).length;
@@ -150,7 +154,7 @@ function compat(r){
   return r;
 }
 function showLogin(msg){ $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('err').textContent=msg||''; window.scrollTo(0,0); }
-function logout(){ clearShell(); document.body.classList.add('noprint-user'); clearInterval(xTimer); clearInterval(stkTimer); stk=null; stkPast=null; stkDraft=null; stkQ=''; stkTab='board'; stkF='todo'; xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token).catch(function(){}); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
+function logout(){ clearShell(); hz=null; hzOpen=null; hzDraft=null; hzPhotoCache={}; document.body.classList.add('noprint-user'); clearInterval(xTimer); clearInterval(stkTimer); stk=null; stkPast=null; stkDraft=null; stkQ=''; stkTab='board'; stkF='todo'; xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token).catch(function(){}); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
 
 /* ---------- 메뉴 ---------- */
 var ICON={
@@ -170,22 +174,21 @@ ICON.more='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 ICON.install='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
 ICON.transfer='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2.5"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2.5h5L16 6"/></svg>';
 ICON.stock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M8.5 10l1.3 1.3 2.2-2.4M14 10.5h2M8.5 15.5l1.3 1.3 2.2-2.4M14 16h2"/></svg>';
+ICON.hazard='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5M12 17.2v.6" stroke-linecap="round"/></svg>';
 ICON.lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 ICON.clip='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8L9.5 17a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></svg>';
 ICON.link='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 17"/></svg>';
 ICON.image='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4 4"/></svg>';
 ICON.doc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>';
 var CHEV_L='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3L5 8l5 5"/></svg>', CHEV_R='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg>', DOW=['일','월','화','수','목','금','토'];
-/* 현장 앱 메뉴. KPI 는 홈페이지에 공개하고, 현장 앱에서는 관리자만 활동 내역·보고서 출력용으로 씀 */
-var ALL_MENU=[['home','홈','home'],['stock','재고실사','stock'],['notice','공지','notice'],['schedule','일정','schedule'],['library','자료실','library'],['voice','건의함','voice'],['praise','칭찬','praise'],['org','조직도','org'],['kpi','KPI','report'],['admin','관리','users']];
-if(SITE) ALL_MENU=[['home','홈','home'],['kpi','KPI','kpi']];
+var ALL_MENU=FIELD?[['home','홈','home'],['stock','재고실사','stock'],['hazard','잠재위험','hazard'],['library','자료실','library']]
+  :[['home','홈','home'],['notice','공지','notice'],['kpi','KPI','kpi'],['schedule','일정','schedule'],['praise','칭찬','praise'],['org','조직도','org'],['voice','건의함','voice'],['admin','관리','users']];
 var MENU=[];
 function isAdmin(){ return !!(D&&D.user&&(D.user.role==='관리자'||D.user.role==='admin')); }
-/* 출력(인쇄)은 관리자만 — 권한 탭 설정과 상관없이 */
-var ADMIN_ONLY=['report','stockAdmin'];
+/* 출력(인쇄)·사진 전달은 관리자만 — 권한 탭 설정과 상관없이 */
+var ADMIN_ONLY=['report','stockAdmin','transfer'];
 function can(k){ if(ADMIN_ONLY.indexOf(k)>=0&&!isAdmin()) return false; return !!(D&&D.user&&D.user.perms&&D.user.perms[k]); }
 function buildChrome(){
-  if(SITE) return siteChrome();
   var info=D.info, u=D.user;
   document.body.classList.toggle('noprint-user',!isAdmin());
   MENU=ALL_MENU.filter(function(m){return can(m[2]);});
@@ -199,14 +202,17 @@ function buildChrome(){
   if($('moreBtn')) $('moreBtn').onclick=function(e){ e.preventDefault(); e.stopPropagation();
     var mdl=modal('<h2>메뉴</h2><div class="moregrid">'+moreM.map(function(m){return '<a href="#'+m[0]+'" data-mm="'+m[0]+'">'+ICON[m[0]]+'<span>'+m[1]+badge(m)+'</span></a>';}).join('')+'</div>');
     mdl.el.querySelectorAll('[data-mm]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); mdl.close(); go(a.dataset.mm); }; }); };
-  var who = '<div class="me"><i>'+esc(String(u.name||'').slice(-2))+'</i><div><b>'+esc(u.name)+'님</b><span>'+esc(u.role)+'</span></div></div><button id="pwLink" title="내 정보" aria-label="내 정보">'+ICON.user+'<span>내 정보</span></button><button id="logoutLink">'+ICON.out+'<span>로그아웃</span></button>';
-  $('who').innerHTML=(can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
+  var who = u.guest ? '<div class="me"><i>손님</i><div><b>게스트</b><span>비회원</span></div></div><button id="loginLink">'+ICON.user+'<span>로그인</span></button>'
+    : '<div class="me"><i>'+esc(String(u.name||'').slice(-2))+'</i><div><b>'+esc(u.name)+'님</b><span>'+esc(u.role)+'</span></div></div><button id="pwLink" title="내 정보" aria-label="내 정보">'+ICON.user+'<span>내 정보</span></button><button id="logoutLink">'+ICON.out+'<span>로그아웃</span></button>';
+  $('who').innerHTML=(!FIELD&&!u.guest?'<button id="fieldLink" title="현장 앱" aria-label="현장 앱">'+ICON.stock+'<span>현장 앱</span></button>':'')+(FIELD&&can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
     '<button id="instHead" class="hidden" title="앱 설치" aria-label="앱 설치">'+ICON.install+'<span>앱 설치</span></button>'+who;
   $('instHead').onclick=doInstall; refreshInstall();
   if($('xHead')) $('xHead').onclick=openXPanel;
+  if($('loginLink')) $('loginLink').onclick=logout;
+  if($('fieldLink')) $('fieldLink').onclick=function(){ location.href='work.html'; };
   if($('logoutLink')) $('logoutLink').onclick=logout;
   if($('pwLink')) $('pwLink').onclick=openMyInfo;
-  $('footer').innerHTML=esc(info['회사명']||'')+' '+esc(info['팀명']||'')+(info['근무지']?' · '+esc(info['근무지']):'')+(info['문의']?'<br>문의 '+esc(info['문의']):'')+'<br><a href="index.html?view=site">홈페이지 보기</a>';
+  $('footer').innerHTML=esc(info['회사명']||'')+' '+esc(info['팀명']||'')+(info['근무지']?' · '+esc(info['근무지']):'')+(info['문의']?'<br>문의 '+esc(info['문의']):'')+(FIELD?'<br><a href="index.html">퓨얼셀팀 열기</a>':'');
 }
 /* 메뉴 이동: 구글 웹 앱 틀 안에서도 동작하도록 주소(#) 대신 직접 화면 전환 */
 document.addEventListener('click',function(e){
@@ -221,28 +227,22 @@ function markNav(){
 function go(r){
   var ids=MENU.map(function(m){return m[0];});
   var sub=''; if(r&&r.indexOf('kpi/')===0){ sub=r.slice(4); r='kpi'; }
+  if(!FIELD&&(r==='stock'||r==='hazard'||r==='library'||r==='transfer')){ location.href='work.html#'+r; return; }
   if(r==='transfer'){ if(can('transfer')) setTimeout(openXPanel,0); r=(route&&route!=='transfer'&&route!=='none')?route:'home'; }
   if(r==='report'&&!can('report')) r='kpi';
   if(ids.indexOf(r)<0&&r!=='report') r=ids[0]||'none';
   if(r==='stock') stkPast=null;
+  if(r==='hazard') hzOpen=null;
   route=r; if(r==='kpi'&&sub) kpiCat=sub;
   try{ history.replaceState(null,'','#'+r); }catch(e){}
   markNav();
   document.body.classList.toggle('printmode',r==='report');
-  if(D.partial&&['home','stock','none'].indexOf(r)<0){ $('main').innerHTML='<div class="card empty" style="margin-top:20px">'+(D.failed?'불러오지 못했습니다. 인터넷 연결을 확인한 뒤 화면을 다시 열어 주십시오.':'불러오는 중…')+'</div>'; return; }
-  if((r==='kpi'||r==='report')&&!D.kpi){ loadKpi(r); return; }
-  ({home:SITE?renderSite:renderHome,notice:renderNotice,kpi:renderKpi,schedule:renderSchedule,library:renderLibrary,stock:renderStock,praise:renderPraise,report:renderReport,org:renderOrg,voice:renderVoice,admin:renderAdmin,
+  if(D.partial&&['home','stock','hazard','none'].indexOf(r)<0){ $('main').innerHTML='<div class="card empty" style="margin-top:20px">'+(D.failed?'불러오지 못했습니다. 인터넷 연결을 확인한 뒤 화면을 다시 열어 주십시오.':'불러오는 중…')+'</div>'; return; }
+  ({home:FIELD?renderFieldHome:renderHome,hazard:renderHazard,notice:renderNotice,kpi:renderKpi,schedule:renderSchedule,library:renderLibrary,stock:renderStock,praise:renderPraise,report:renderReport,org:renderOrg,voice:renderVoice,admin:renderAdmin,
     none:function(){$('main').innerHTML='<div class="card empty" style="margin-top:20px">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>';}})[r]();
   window.scrollTo(0,0);
 }
 
-/* 현장 앱: KPI 자료는 관리자가 메뉴를 열 때만 받음 */
-function loadKpi(r){
-  $('main').innerHTML='<div class="card empty" style="margin-top:20px">불러오는 중…</div>';
-  call('getKpi',token).then(function(x){ if(!D) return; if(!x.ok){ toast(x.message||'불러오지 못했습니다.'); return; }
-    D.kpi=x.kpi||[]; D.activity=x.activity; D.kpi.forEach(function(k){ if(!k.detail) k.detail=[]; }); if(route===r) go(r==='kpi'&&kpiCat!=='all'?'kpi/'+kpiCat:r); })
-    .catch(function(){ if(route===r) $('main').innerHTML='<div class="card empty" style="margin-top:20px">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; });
-}
 /* =====================================================================
    KPI 평가 (ScoreCard 기준: 100% 이상 GREEN / 85~99% YELLOW / 84% 이하 RED)
    ===================================================================== */
@@ -266,73 +266,56 @@ function monthSummary(m){
    홈 (첫 화면: 공지·일정·KPI·팀 소개)
    ===================================================================== */
 function renderHome(){
-  var tiles=MENU.filter(function(x){ return x[0]!=='home'&&x[0]!=='stock'; }), h='<div class="wh"><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><div class="wt2">';
-  if(can('stock')) h+='<a class="wb'+(D.stock?' on':'')+'" href="#stock">'+ICON.stock+'<b>재고실사</b><span>'+(D.stock?'진행 중 · '+esc(D.stock.title):'수량 입력')+'</span></a>';
-  if(can('transfer')) h+='<a class="wb" href="#transfer">'+ICON.transfer+'<b>사진 전달</b><span id="wX">휴대폰 사진을 PC로</span></a>';
-  h+='</div><nav class="wt'+(tiles.length%4&&tiles.length%4<3?' t3':'')+'">'+tiles.map(function(m){ return '<a href="#'+m[0]+'">'+ICON[m[0]]+'<span>'+m[1]+'</span>'+(m[0]==='admin'&&D.pendingUsers?'<em class="nb">'+D.pendingUsers+'</em>':'')+'</a>'; }).join('')+'</nav>';
-  if(D.partial) h+='<div class="card empty">'+(D.failed?'공지와 일정을 불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.':'공지와 일정을 불러오는 중…')+'</div>';
-  else{
-    h+='<div class="hgrid'+(D.notices&&D.events?'':' one')+'">';
-    if(D.notices){
-      var ns=sortedNotices();
-      h+='<section class="card hc"><div class="hc-h"><b>공지사항</b><a href="#notice">더보기</a></div>';
-      if(!ns.length) h+='<div class="empty">등록된 공지사항이 없습니다.</div>';
-      else { var f=ns[0];
-        h+='<a class="nfeat sm" href="#notice" data-nid="'+esc(f.id)+'"><div class="nf-top"><span class="nf-badge">'+(isNew(f)?'NEW':'최신')+'</span>'+(f.pin?'<span class="nf-pin">중요</span>':'')+'<span class="nf-date">'+esc(f.date)+'</span></div>'+
-          '<div class="nf-title">'+esc(f.title)+'</div><div class="nf-body clamp">'+esc(f.body)+'</div></a>';
-        ns.slice(1,4).forEach(function(n){ h+='<a class="nrow" href="#notice" data-nid="'+esc(n.id)+'">'+(n.pin?'<span class="chip pin">중요</span>':'')+'<b>'+esc(n.title)+'</b><span>'+esc(n.date)+'</span></a>'; });
-      }
-      h+='</section>';
+  var i=D.info, m=D.kpi?latestMonth():0, s=D.kpi?monthSummary(m):{G:0,Y:0,R:0,N:0}, total=s.G+s.Y+s.R;
+  var photo=i['대표사진URL'], safe=i['무재해기준일']&&!isNaN(new Date(i['무재해기준일']))?Math.max(0,Math.floor((Date.now()-new Date(i['무재해기준일']))/864e5)):null;
+  var h='<section class="hero'+(photo?' photo':'')+'"'+(photo?' style="background-image:url(\''+esc(encodeURI(photo))+'\')"':'')+'>'+
+    '<svg class="wv" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true"><use href="#waves"/></svg>'+
+    '<div class="ht"><h1>'+esc(i['팀명']||'')+'</h1><p>'+esc(i['한줄소개']||'')+'</p></div>'+
+    '<div class="hs">'+
+      (safe!=null?'<div><span>무재해</span><b>'+safe.toLocaleString('ko-KR')+'<small>일</small></b></div>':'')+
+      (D.kpi?'<div><span>'+(m+1)+'월 KPI 달성</span><b>'+s.G+'<small>/ '+total+'</small></b></div>':'')+
+      '<div><span>인원</span><b>'+D.teamSize+'<small>명</small></b></div></div></section>';
+  // 휴대폰: 바로가기 아이콘
+  var inBottom=(MENU.length>5?MENU.slice(0,4):MENU).map(function(x){return x[0];});
+  var quick=['schedule','org','praise','voice','notice','kpi'].filter(function(k){ return inBottom.indexOf(k)<0&&MENU.some(function(x){return x[0]===k;}); }).slice(0,5);
+  if(quick.length) h+='<nav class="qk">'+quick.map(function(k){ var mm=MENU.filter(function(x){return x[0]===k;})[0]; return '<a href="#'+k+'">'+ICON[k]+'<span>'+mm[1]+'</span></a>'; }).join('')+'</nav>';
+  h+='<div class="hgrid'+(D.notices&&D.events?'':' one')+'">';
+  if(D.notices){
+    var ns=sortedNotices();
+    h+='<section class="card hc"><div class="hc-h"><b>공지사항</b><a href="#notice">더보기</a></div>';
+    if(!ns.length) h+='<div class="empty">등록된 공지사항이 없습니다.</div>';
+    else { var f=ns[0];
+      h+='<a class="nfeat sm" href="#notice" data-nid="'+esc(f.id)+'"><div class="nf-top"><span class="nf-badge">'+(isNew(f)?'NEW':'최신')+'</span>'+(f.pin?'<span class="nf-pin">중요</span>':'')+'<span class="nf-date">'+esc(f.date)+'</span></div>'+
+        '<div class="nf-title">'+esc(f.title)+'</div><div class="nf-body clamp">'+esc(f.body)+'</div></a>';
+      ns.slice(1,4).forEach(function(n){ h+='<a class="nrow" href="#notice" data-nid="'+esc(n.id)+'">'+(n.pin?'<span class="chip pin">중요</span>':'')+'<b>'+esc(n.title)+'</b><span>'+esc(n.date)+'</span></a>'; });
     }
-    if(D.events){
-      var today=ymd(new Date()), up=D.events.filter(function(e){return e.end>=today;}).sort(function(a,b){return a.start<b.start?-1:1;}).slice(0,5);
-      h+='<section class="card hc"><div class="hc-h"><b>주요 일정</b><a href="#schedule">더보기</a></div>';
-      if(!up.length) h+='<div class="empty sm">등록된 일정이 없습니다.</div>';
-      up.forEach(function(e){ var d=e.start.split('-'); h+='<a class="evmini'+(e.start<=today?' now':'')+'" href="#schedule"><span class="evd2"><b>'+(+d[1])+'/'+(+d[2])+'</b><small>'+DOW[new Date(+d[0],+d[1]-1,+d[2]).getDay()]+'</small></span><span class="evt"><b>'+esc(e.title)+'</b><small>'+esc(e.category)+(e.time?' · '+esc(e.time):'')+(e.place?' · '+esc(e.place):'')+'</small></span></a>'; });
-      h+='</section>';
-    }
-    h+='</div>';
+    h+='</section>';
   }
-  $('main').innerHTML=h; xUpdateBadge();
+  if(D.events){
+    var today=ymd(new Date()), up=D.events.filter(function(e){return e.end>=today;}).sort(function(a,b){return a.start<b.start?-1:1;}).slice(0,5);
+    h+='<section class="card hc"><div class="hc-h"><b>주요 일정</b><a href="#schedule">더보기</a></div>';
+    if(!up.length) h+='<div class="empty sm">등록된 일정이 없습니다.</div>';
+    up.forEach(function(e){ var d=e.start.split('-'); h+='<a class="evmini'+(e.start<=today?' now':'')+'" href="#schedule"><span class="evd2"><b>'+(+d[1])+'/'+(+d[2])+'</b><small>'+DOW[new Date(+d[0],+d[1]-1,+d[2]).getDay()]+'</small></span><span class="evt"><b>'+esc(e.title)+'</b><small>'+esc(e.category)+(e.time?' · '+esc(e.time):'')+(e.place?' · '+esc(e.place):'')+'</small></span></a>'; });
+    h+='</section>';
+  }
+  h+='</div>';
+  if(D.kpi) h+='<section class="card hc hk"><div class="hc-h"><b>'+(m+1)+'월 KPI 현황</b>'+(can('kpi')?'<a href="#kpi">더보기</a>':'')+'</div>'+kpiMiniHtml(m)+'</section>';
+  h+='<section class="card hc about"><div class="hc-h"><b>담당 업무</b></div>'+(i['팀소개']?'<p class="esc-nl">'+esc(i['팀소개'])+'</p>':'')+'<div class="svcs">'+
+    D.services.map(function(sv){ return '<div class="sv"><small>'+esc(sv.group||'')+'</small><b>'+esc(sv.title)+'</b><span>'+esc(sv.desc)+'</span></div>'; }).join('')+'</div></section>';
+  $('main').innerHTML=h;
+  bindKpiNav();
 }
-
-/* =====================================================================
-   공개 홈페이지 (index.html): 팀 소개·담당 업무·KPI
-   로그인 없이 보며, 서버는 공개해도 되는 자료만 보냄
-   ===================================================================== */
-var SITE_KEY='site_data';
-function siteChrome(){
-  var i=D.info; MENU=ALL_MENU.filter(function(m){ return can(m[2]); }); setCompany(i['회사명']);
-  $('topnav').innerHTML=MENU.length>1?MENU.map(function(m){ return '<a href="#'+m[0]+'" data-r="'+m[0]+'">'+m[1]+'</a>'; }).join(''):'';
-  $('footer').innerHTML='<div class="in"><div><b>'+esc(CO)+'</b><span>'+esc(i['팀명']||'')+(i['근무지']?' · '+esc(i['근무지']):'')+'</span>'+(i['문의']&&!/0000/.test(i['문의'])?'<span>문의 '+esc(i['문의'])+'</span>':'')+'</div><p>© '+new Date().getFullYear()+' '+esc(CO)+'. All rights reserved.</p></div>';
-}
-function siteBoot(){
-  var old=null; try{ old=store().getItem(SITE_KEY); }catch(e){}
-  var perms={home:true,kpi:true}, first=location.hash.slice(1)||'home';
-  try{ D=old?compat(JSON.parse(old)):null; }catch(e){ D=null; }
-  if(!D) D={wait:true,user:{guest:true,role:'게스트',perms:perms},config:{},info:{'팀명':'익산 퓨얼셀팀','한줄소개':'안전과 품질, 기본을 지키는 현장'},services:[],kpi:null,teamSize:0};
-  token='guest'; buildChrome(); if(D.wait&&first!=='home') $('main').innerHTML='<div class="card empty" style="margin-top:28px">불러오는 중…</div>'; else go(first);
-  call('getSiteData','guest').then(function(r){
-    if(!r.ok){ try{ store().removeItem(SITE_KEY); }catch(e){} if(!r.expired) throw new Error(r.message); $('topnav').innerHTML=''; $('main').innerHTML='<div class="card empty" style="margin-top:28px">현재 공개하지 않는 홈페이지입니다.</div>'; return; }
-    // 공개용 자료만 추려서 보관 (서버가 다른 자료를 보내더라도 버림)
-    var pub={user:{guest:true,role:'게스트',perms:{home:!!r.user.perms.home,kpi:!!r.user.perms.kpi}},config:{libCategories:[]},info:r.info,services:r.services,teamSize:r.teamSize,kpi:r.kpi}, js=JSON.stringify(pub), was=D.wait;
-    try{ store().setItem(SITE_KEY,js); }catch(e){}
-    if(js===old) return;
-    var y=window.scrollY; D=compat(JSON.parse(js)); buildChrome(); go(was?first:route); if(!was) window.scrollTo(0,y);
-  }).catch(function(e){ console.error(e); if(D.wait){ D.failed=true; go('home'); } });
-}
-function renderSite(){
-  var i=D.info, photo=i['대표사진URL'], m=D.kpi?latestMonth():0, s=D.kpi?monthSummary(m):null;
-  var safe=i['무재해기준일']&&!isNaN(new Date(i['무재해기준일']))?Math.max(0,Math.floor((Date.now()-new Date(i['무재해기준일']))/864e5)):null;
-  var st=(safe!=null?'<div><span>무재해</span><b>'+safe.toLocaleString('ko-KR')+'<small>일</small></b></div>':'')+
-    (s?'<div><span>'+(m+1)+'월 KPI 달성</span><b>'+s.G+'<small>/ '+(s.G+s.Y+s.R)+'</small></b></div>':'')+(D.teamSize?'<div><span>인원</span><b>'+D.teamSize+'<small>명</small></b></div>':'');
-  var h='<section class="sv-hero'+(photo?' photo':'')+'"'+(photo?' style="background-image:url(\''+esc(encodeURI(photo))+'\')"':'')+'><svg class="wv" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true"><use href="#waves"/></svg>'+
-    '<div class="in"><p>'+esc(i['팀명']||'')+'</p><h1>'+esc(i['한줄소개']||'').replace(/, /,',<br>')+'</h1>'+(st?'<div class="sv-st">'+st+'</div>':'')+'</div></section>';
-  if(D.services.length) h+='<section class="ssec"><h2>담당 업무</h2>'+(i['팀소개']?'<p class="esc-nl slead">'+esc(i['팀소개'])+'</p>':'')+'<div class="ssv">'+
-    D.services.map(function(v){ return '<div><small>'+esc(v.group||'')+'</small><b>'+esc(v.title)+'</b><span>'+esc(v.desc)+'</span></div>'; }).join('')+'</div></section>';
-  if(D.kpi&&D.kpi.length) h+='<section class="ssec"><div class="ssec-h"><h2>'+(m+1)+'월 KPI 현황</h2>'+(can('kpi')?'<a class="btn ghost" href="#kpi">KPI 전체 보기</a>':'')+'</div><p class="slead">안전·사람·품질·납기·비용 지표를 매월 목표와 비교해 관리합니다.</p><div class="card skpi">'+kpiMiniHtml(m)+'</div></section>';
-  if(D.wait) h+='<section class="ssec"><div class="card empty">'+(D.failed?'자료를 불러오지 못했습니다. 잠시 후 다시 접속해 주십시오.':'담당 업무와 KPI를 불러오는 중…')+'</div></section>';
-  $('main').innerHTML=h; bindKpiNav();
+/* ---------- 현장 앱 홈: 큰 버튼 ---------- */
+function renderFieldHome(){
+  var b=function(on,r,ic,t,sub,cls,id){ return on?'<a class="wb'+(cls||'')+'" href="#'+r+'">'+ICON[ic]+'<b>'+t+'</b><span'+(id?' id="'+id+'"':'')+'>'+sub+'</span></a>':''; }, z=D.hazard?D.hazard.open:null;
+  var tiles=b(can('stock'),'stock','stock','재고실사',D.stock?'진행 중 · '+esc(D.stock.title):'진행 중인 실사 확인',D.stock?' on':'')+
+    b(can('hazard'),'hazard','hazard','잠재위험',z?'조치 필요 '+z+'건':'발굴 등록 · 조치 완료')+
+    b(can('library'),'library','library','자료실','표준작업서 · 교육자료')+
+    b(can('transfer'),'transfer','transfer','사진 전달','휴대폰 사진을 PC로','','wX');
+  $('main').innerHTML='<div class="wh"><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div>'+
+    (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
+    (tiles?'<div class="wt2">'+tiles+'</div>':'<div class="card empty">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>');
+  xUpdateBadge();
 }
 /* 달성/개선 필요/미달 비율 막대 + 개수 */
 function bar3Html(s){
@@ -611,7 +594,7 @@ function renderNotice(){
   };
 }
 /* 공지 알림: 메일 결과 + 카카오톡 단톡방 공유 */
-function shareText(t,b){ return '['+(D.info['팀명']||'')+' 공지] '+t+'\n\n'+(b.length>300?b.slice(0,300)+'…':b)+'\n\n▶ 자세히 보기: '+location.origin+location.pathname+'#notice'; }
+function shareText(t,b){ return '['+(D.info['팀명']||'')+' 공지] '+t+'\n\n'+(b.length>300?b.slice(0,300)+'…':b)+'\n\n▶ 홈페이지: '+location.origin+location.pathname+'#notice'; }
 function shareNotice(t,b,r){
   var mailMsg=r&&r.mailError?'메일 발송 실패: '+esc(r.mailError):(r&&r.mailed?'<b>'+r.mailed+'명</b>에게 메일이 발송되었습니다.':'이메일 수신을 신청한 회원이 없어 메일은 발송되지 않았습니다.');
   var mdl=modal('<h2>공지가 등록되었습니다</h2><p class="muted" style="margin-top:6px;line-height:1.6">'+mailMsg+'</p>'+
@@ -632,7 +615,7 @@ function modal(inner,opts){
   var api={el:m,close:function(){m.remove();}};
   if(!(opts&&opts.locked)) m.addEventListener('click',function(e){ if(e.target===m) api.close(); });
   m.querySelectorAll('[data-close]').forEach(function(b){ b.onclick=api.close; });
-  var f=m.querySelector('input,textarea'); if(f) setTimeout(function(){f.focus();},50);
+  var f=m.querySelector('input,textarea'); if(f&&!(opts&&opts.nofocus)) setTimeout(function(){f.focus();},50);
   return api;
 }
 
@@ -750,14 +733,14 @@ function adminAdd(){
 function adminRoles(){
   var A=adminData, P=A.perms, R=JSON.parse(JSON.stringify(A.roles));
   function draw(){
-    var h='<div class="card"><h2>권한 설정</h2><p class="muted" style="margin:4px 0 12px;line-height:1.6">권한별 이용 메뉴를 설정합니다. 「게스트」는 로그인 없이 보는 홈페이지 방문자이며 팀 소개와 KPI만 공개할 수 있습니다.</p>'+
+    var h='<div class="card"><h2>권한 설정</h2><p class="muted" style="margin:4px 0 12px;line-height:1.6">권한별 이용 메뉴를 설정합니다. 게스트 권한을 모두 해제하면 게스트 로그인이 중지됩니다. 재고실사·잠재위험·자료실·사진 전달은 현장 앱 메뉴입니다.</p>'+
       '<div class="tscroll"><table class="kt rt"><thead><tr><th class="c1">권한</th>'+P.map(function(p){return '<th>'+esc(p[0]==='home'?'홈 화면':p[1])+'</th>';}).join('')+'<th>설명</th><th></th></tr></thead><tbody>';
     R.forEach(function(r,i){
       var fixed=r.name==='게스트';
       h+='<tr><th class="i"><input data-rn="'+i+'" value="'+esc(r.name)+'" maxlength="20"'+(fixed?' disabled':'')+'></th>'+
-        P.map(function(p){ var gd=r.name==='게스트'&&['home','kpi'].indexOf(p[0])<0,
+        P.map(function(p){ var gd=r.name==='게스트'&&['library','phone','transfer','post','writePraise','writeLibrary','writeNotice','writeSchedule','answer','report','users','stock','stockAdmin','hazard'].indexOf(p[0])>=0,
             ad=r.name!=='관리자'&&ADMIN_ONLY.indexOf(p[0])>=0, on=r.perms[p[0]]&&!gd&&!ad;
-          return '<td><input type="checkbox" data-ri="'+i+'" data-p="'+p[0]+'"'+(on?' checked':'')+(gd||ad?' disabled title="'+(ad?'관리자 전용':'홈페이지에 공개하지 않는 기능')+'"':'')+'></td>'; }).join('')+
+          return '<td><input type="checkbox" data-ri="'+i+'" data-p="'+p[0]+'"'+(on?' checked':'')+(gd||ad?' disabled title="'+(ad?'관리자 전용':'게스트 사용 불가')+'"':'')+'></td>'; }).join('')+
         '<td><input data-rd="'+i+'" value="'+esc(r.desc||'')+'" maxlength="100" class="rdesc"></td><td>'+(fixed?'':'<button class="btn sm ghost danger" data-rx="'+i+'">삭제</button>')+'</td></tr>';
     });
     h+='</tbody></table></div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm ghost" id="rAdd">+ 권한 추가</button><button class="btn sm" id="rSave">저장</button></div>'+
@@ -1276,7 +1259,7 @@ function drawXSend(){
   if(!mob) h+='<div class="xdrop" id="xDrop">파일을 끌어다 놓거나 <b>Ctrl+V</b>로 붙여넣기</div>';
   if(xSel.length){
     h+='<div class="xsel">'+xSel.map(function(f,i){ return '<div class="xs-it">'+(f.url?'<img src="'+f.url+'" alt="">':'<div class="xs-doc">'+ICON.doc+'<small>'+esc(f.file.name)+'</small></div>')+'<button data-xrm="'+i+'" aria-label="빼기">×</button></div>'; }).join('')+'</div>';
-    h+='<div class="xto"><span class="xl">받는 사람</span><div class="seg sm">'+[['ME','나에게'],['PICK','팀원 선택'],['ALL','팀 전체']].map(function(o){ return '<button data-xto="'+o[0]+'" class="'+(xTo===o[0]?'on':'')+'">'+o[1]+'</button>'; }).join('')+'</div></div>';
+    h+='<div class="xto"><span class="xl">받는 사람</span><div class="seg sm">'+[['ME','나에게'],['PICK','관리자 선택'],['ALL','관리자 전체']].map(function(o){ return '<button data-xto="'+o[0]+'" class="'+(xTo===o[0]?'on':'')+'">'+o[1]+'</button>'; }).join('')+'</div></div>';
     if(xTo==='PICK'){
       var ppl=(X&&X.people)||[];
       h+='<div class="xpeople" id="xPeople">'+(ppl.length?ppl.map(function(p){ return '<label class="xpp'+(xPick.indexOf(p.sabun)>=0?' on':'')+'"><input type="checkbox" value="'+esc(p.sabun)+'"'+(xPick.indexOf(p.sabun)>=0?' checked':'')+'>'+esc(p.name)+(p.dept?'<small>'+esc(p.dept)+'</small>':'')+'</label>'; }).join(''):'<span class="muted">등록된 팀원이 없습니다.</span>')+'</div>';
@@ -1357,7 +1340,7 @@ function drawXList(){
   var groups=[], gi={};
   items.forEach(function(x){ var k=x.batch||x.id; if(gi[k]==null){ gi[k]=groups.length; groups.push({k:k,items:[]}); } groups[gi[k]].items.push(x); });
   el.innerHTML=groups.map(function(g){ var f=g.items[0];
-    return '<div class="card xg"><div class="xg-h"><div><b>'+(f.mine?(f.to==='ME'?'나에게 보냄':'나 → '+esc(f.toLabel)):esc(f.fromName)+' → '+(f.to==='ALL'?'팀 전체':'나'))+'</b>'+
+    return '<div class="card xg"><div class="xg-h"><div><b>'+(f.mine?(f.to==='ME'?'나에게 보냄':'나 → '+esc(f.toLabel)):esc(f.fromName)+' → '+(f.to==='ALL'?'관리자 전체':'나'))+'</b>'+
       '<span class="muted">'+fmtTs(f.ts)+' · '+g.items.length+'개</span>'+(f.memo?'<div class="xg-m">'+esc(f.memo)+'</div>':'')+'</div>'+
       '<div class="xg-a"><button class="btn sm" data-xall="'+esc(g.k)+'">전체 다운로드</button>'+(f.mine||can('users')?'<button class="btn sm ghost" data-xdelg="'+esc(g.k)+'">삭제</button>':'')+'</div></div>'+
       '<div class="xg-g">'+g.items.map(function(x){ return '<button class="xt" data-xid="'+esc(x.id)+'" title="'+esc(x.name)+'">'+(x.thumb?'<img src="'+x.thumb+'" alt="'+esc(x.name)+'" loading="lazy">':'<span class="xs-doc">'+ICON.doc+'<small>'+esc(x.name)+'</small></span>')+'</button>'; }).join('')+'</div></div>';
@@ -1728,9 +1711,9 @@ function makeXlsx(sheets){
     ['_rels/.rels',X+'<Relationships xmlns="'+NS+'package/2006/relationships"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml',X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets>'+sheets.map(function(s,i){ return '<sheet name="'+x(s[0])+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'; }).join('')+'</sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels',X+'<Relationships xmlns="'+NS+'package/2006/relationships">'+sheets.map(function(s,i){ return '<Relationship Id="rId'+(i+1)+'" Type="'+R+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'; }).join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+R+'/styles" Target="styles.xml"/></Relationships>'],
-    ['xl/styles.xml',X+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B1F28"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf xfId="0" numFmtId="3" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']];
+    ['xl/styles.xml',X+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B1F28"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf xfId="0" numFmtId="3" applyNumberFormat="1"/><xf xfId="0" numFmtId="14" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']];
   sheets.forEach(function(s,i){ f.push(['xl/worksheets/sheet'+(i+1)+'.xml',X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+s[2].map(function(w,c){ return '<col min="'+(c+1)+'" max="'+(c+1)+'" width="'+w+'" customWidth="1"/>'; }).join('')+'</cols><sheetData>'+
-    s[1].map(function(r,ri){ return '<row r="'+(ri+1)+'">'+r.map(function(v,c){ var ref=col(c)+(ri+1); return v==null||v===''?'':typeof v==='number'?'<c r="'+ref+'" s="'+(v%1?0:2)+'"><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+(ri?'':' s="1"')+'><is><t xml:space="preserve">'+x(v)+'</t></is></c>'; }).join('')+'</row>'; }).join('')+'</sheetData>'+(i?'<autoFilter ref="A1:'+col(s[1][0].length-1)+s[1].length+'"/>':'')+'</worksheet>']); });
+    s[1].map(function(r,ri){ return '<row r="'+(ri+1)+'">'+r.map(function(v,c){ var ref=col(c)+(ri+1); return v==null||v===''?'':v.date?'<c r="'+ref+'" s="3"><v>'+Math.round((Date.UTC(+v.date.slice(0,4),+v.date.slice(5,7)-1,+v.date.slice(8,10))-Date.UTC(1899,11,30))/864e5)+'</v></c>':typeof v==='number'?'<c r="'+ref+'" s="'+(v%1?0:2)+'"><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+(ri?'':' s="1"')+'><is><t xml:space="preserve">'+x(v)+'</t></is></c>'; }).join('')+'</row>'; }).join('')+'</sheetData>'+(s[1][0].length>2?'<autoFilter ref="A1:'+col(s[1][0].length-1)+s[1].length+'"/>':'')+'</worksheet>']); });
   return new Blob([zipStore(f)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 /* 압축 없이 묶는 zip */
@@ -1743,6 +1726,130 @@ function zipStore(files){
     parts.push(hd([[0x04034b50,4]].concat(com)),nm,d); cen.push(hd([[0x02014b50,4],[20,2]].concat(com,[[0,2],[0,2],[0,2],[0,4],[off,4]])),nm); off+=30+nm.length+d.length; });
   var cs=cen.reduce(function(a,b){ return a+b.length; },0); parts=parts.concat(cen,[hd([[0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[cs,4],[off,4],[0,2]])]);
   var o=new Uint8Array(parts.reduce(function(a,b){ return a+b.length; },0)), p=0; parts.forEach(function(b){ o.set(b,p); p+=b.length; }); return o;
+}
+
+/* =====================================================================
+   잠재위험 (현장 앱): 발굴 등록 → 조치 완료 등록
+   · 작성자와 날짜는 로그인 정보로 서버가 기록
+   · 사진은 휴대폰에서 줄여서 보냄 (긴 쪽 1600px)
+   ===================================================================== */
+var hz=null, hzF='open', hzOpen=null, hzMax=40, hzDraft=null, hzPhotoCache={};
+var HZ_TABS=[['open','조치 필요'],['done','조치 완료'],['all','전체']];
+function hzChip(x){ return x.done?'<span class="kst G">조치 완료</span>':'<span class="kst R">조치 필요</span>'; }
+function hzImg(t,alt){ return t?'<img src="'+t+'" alt="'+esc(alt)+'" loading="lazy">':'<span class="hz-no">'+ICON.image+'</span>'; }
+function renderHazard(){
+  if(hzOpen) return hzDetail(hzOpen);
+  if(hz) hzList(); else $('main').innerHTML='<div class="page-h"><h1>잠재위험</h1></div><div class="card empty">불러오는 중…</div>';
+  hzLoad();
+}
+function hzLoad(){
+  return call('getHazards',token).then(function(r){ if(!D) return;
+    if(!r.ok){ toast(r.message); return; }
+    hz=r; D.hazard={open:r.items.filter(function(x){ return !x.done; }).length}; if(route==='hazard'&&!hzOpen) hzList();
+  }).catch(function(){ if(route!=='hazard'||hzOpen) return; if(!hz) $('main').innerHTML='<div class="page-h"><h1>잠재위험</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; else toast('인터넷 연결을 확인해 주십시오.'); });
+}
+function hzList(){
+  var all=hz.items, ym=ymd(new Date()).slice(0,7), open=all.filter(function(x){ return !x.done; }), mon=all.filter(function(x){ return x.at.slice(0,7)===ym; });
+  var n={open:open.length,done:all.length-open.length,all:all.length}, L=hzF==='all'?all:hzF==='open'?open:all.filter(function(x){ return x.done; });
+  var t=function(l,v){ return '<div class="ktile"><span>'+l+'</span><b>'+v+'<small>건</small></b></div>'; };
+  var h='<div class="page-h"><h1>잠재위험</h1></div><div class="ktiles hz-t">'+t('조치 필요',n.open)+t('이번 달 발굴',mon.length)+t('이번 달 조치 완료',all.filter(function(x){ return x.done&&x.dat.slice(0,7)===ym; }).length)+'</div>'+
+    '<div class="filters">'+HZ_TABS.map(function(f){ return '<button data-hf="'+f[0]+'" class="'+(hzF===f[0]?'on':'')+'">'+f[1]+' '+n[f[0]]+'</button>'; }).join('')+(can('users')&&all.length?'<button id="hzX">엑셀 내려받기</button>':'')+'</div>';
+  if(!L.length) h+='<div class="card empty">'+(hzF==='open'?'조치가 필요한 잠재위험이 없습니다.':'등록된 잠재위험이 없습니다.')+'</div>';
+  else h+='<div class="hz-l">'+L.slice(0,hzMax).map(function(x){ return '<button class="hz-i" data-hz="'+esc(x.id)+'"><span class="hz-p">'+hzImg(x.pics[0],'발굴 사진')+(x.done?hzImg(x.dpics[0],'조치 사진'):'')+'</span><span class="hz-b"><span class="hz-m">'+hzChip(x)+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i></span><b>'+esc(x.issue)+'</b><small>'+esc(x.who)+' · '+esc(x.at.slice(0,10))+'</small></span></button>'; }).join('')+'</div>'+(L.length>hzMax?'<button class="btn ghost kmore" id="hzMore">더 보기 ('+(L.length-hzMax)+')</button>':'');
+  h+='<button class="btn fab" id="hzNew">잠재위험 등록</button>';
+  $('main').innerHTML=h;
+  document.querySelectorAll('[data-hf]').forEach(function(b){ b.onclick=function(){ hzF=b.dataset.hf; hzMax=40; hzList(); }; });
+  document.querySelectorAll('[data-hz]').forEach(function(b){ b.onclick=function(){ hzOpen=b.dataset.hz; hzDetail(hzOpen); window.scrollTo(0,0); }; });
+  if($('hzMore')) $('hzMore').onclick=function(){ hzMax+=60; hzList(); };
+  if($('hzX')) $('hzX').onclick=hzExport;
+  $('hzNew').onclick=hzForm;
+}
+function hzDetail(id){
+  var x=hz&&hz.items.filter(function(y){ return y.id===id; })[0];
+  var draw=function(x,full){
+    var pics=function(k,n,th){ var h=''; for(var i=0;i<n;i++) h+='<button class="hz-ph" data-hp="'+k+'" data-hi="'+i+'">'+hzImg(th[i],'사진 '+(i+1))+'</button>'; return '<div class="hz-g">'+h+'</div>'; };
+    var row=function(l,v){ return '<div class="hz-r"><span>'+l+'</span><p class="esc-nl">'+esc(v)+'</p></div>'; };
+    var h='<div class="page-h"><a href="#hazard" id="hzBack" class="back">‹ 목록</a></div><div class="card hz-d"><div class="hz-m">'+hzChip(x)+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i><em>No.'+esc(x.id)+'</em></div>'+
+      pics(0,x.n,x.pics)+row('문제',x.issue)+row('위험한 이유',x.why)+row('작성자',x.who)+row('작성일',x.at)+'</div>';
+    if(x.done) h+='<div class="card hz-d"><h2>조치 결과</h2>'+pics(1,x.dn,x.dpics)+row('조치 내용',x.action)+row('조치자',x.dwho)+row('완료일',x.dat)+'</div>';
+    else h+='<button class="btn full" id="hzDone">조치 완료 등록</button>';
+    if(x.canReopen||x.canDel) h+='<div class="hz-a">'+(x.canReopen?'<button class="btn sm ghost" id="hzRe">완료 취소</button>':'')+(x.canDel?'<button class="btn sm ghost danger" id="hzDel">삭제</button>':'')+'</div>';
+    $('main').innerHTML=h;
+    $('hzBack').onclick=function(e){ e.preventDefault(); e.stopPropagation(); hzOpen=null; renderHazard(); window.scrollTo(0,0); };
+    if($('hzDone')) $('hzDone').onclick=function(){ hzDoneForm(x); };
+    var act=function(fn,msg,q){ if(!confirm(q)) return; loading(true); call(fn,token,x.id).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } toast(msg); if(fn==='deleteHazard') hzOpen=null; hz=null; renderHazard(); }).catch(function(){ loading(false); toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); };
+    if($('hzRe')) $('hzRe').onclick=function(){ act('reopenHazard','조치 필요로 되돌렸습니다.','조치 완료를 취소하시겠습니까? 조치 내용과 조치 사진이 지워집니다.'); };
+    if($('hzDel')) $('hzDel').onclick=function(){ act('deleteHazard','삭제했습니다.','이 잠재위험을 삭제하시겠습니까?'); };
+    document.querySelectorAll('[data-hp]').forEach(function(b){ b.onclick=function(){ hzView(x,+b.dataset.hp,+b.dataset.hi); }; });
+    if(full&&route==='hazard') document.querySelectorAll('[data-hp]').forEach(function(b){ hzPhoto(x.id,+b.dataset.hp,+b.dataset.hi).then(function(u){ var im=b.querySelector('img'); if(im) im.src=u; else b.innerHTML='<img src="'+u+'" alt="사진">'; }).catch(function(){}); });
+  };
+  if(x) draw(x,false); else $('main').innerHTML='<div class="card empty" style="margin-top:20px">불러오는 중…</div>';
+  call('getHazard',token,id).then(function(r){ if(route!=='hazard'||hzOpen!==id) return; if(!r.ok){ toast(r.message); hzOpen=null; hz=null; renderHazard(); return; } draw(r.item,true); })
+    .catch(function(){ if(route==='hazard'&&hzOpen===id) toast('인터넷 연결을 확인해 주십시오.'); });
+}
+function hzPhoto(id,after,i){ var k=token+id+'_'+after+'_'+i; if(!hzPhotoCache[k]) hzPhotoCache[k]=call('getHazardPhoto',token,id,after,i).then(function(r){ if(!r.ok) throw new Error(r.message); return 'data:image/jpeg;base64,'+r.data; }).catch(function(e){ delete hzPhotoCache[k]; throw e; }); return hzPhotoCache[k]; }
+function hzView(x,after,i){
+  var m=modal('<h2>'+(after?'조치 사진':'발굴 사진')+' '+(i+1)+'</h2><div class="hz-v">불러오는 중…</div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+  hzPhoto(x.id,after,i).then(function(u){ m.el.querySelector('.hz-v').innerHTML='<img src="'+u+'" alt="사진">'; }).catch(function(){ m.el.querySelector('.hz-v').textContent='사진을 불러오지 못했습니다.'; });
+}
+/* ---------- 사진 고르기 (등록·조치 공용) ---------- */
+function hzPrep(f){ return loadImg(f).then(function(L){
+  var side=240, q=0.6, th; do{ th=drawTo(L.im,side,q).c.toDataURL('image/jpeg',q); side-=40; q-=0.05; } while(th.length>11000&&side>=80);
+  return canvasBlob(drawTo(L.im,1600,0.8)).then(function(b){ URL.revokeObjectURL(L.u); return blobB64(b); }).then(function(d){ return {data:d,thumb:th.length<=11000?th:''}; }); }); }
+function hzPicker(el,pics,max){
+  var mob=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent), busy=0;
+  function draw(){
+    el.innerHTML=(pics.length||busy?'<div class="xsel">'+pics.map(function(p,i){ return '<div class="xs-it"><img src="data:image/jpeg;base64,'+p.data+'" alt=""><button type="button" data-rm="'+i+'" aria-label="빼기">×</button></div>'; }).join('')+(busy?'<div class="xs-it hz-w">준비 중</div>':'')+'</div>':'')+
+      (pics.length<max?'<div class="xpick">'+(mob?'<label class="xbtn main"><input type="file" accept="image/*" capture="environment" hidden>'+ICON.transfer+'<span>사진 촬영</span></label>':'')+'<label class="xbtn main"><input type="file" accept="image/*" multiple hidden>'+ICON.image+'<span>'+(mob?'앨범에서 선택':'사진 선택')+'</span></label></div>':'');
+    el.querySelectorAll('[data-rm]').forEach(function(b){ b.onclick=function(){ pics.splice(+b.dataset.rm,1); draw(); }; });
+    el.querySelectorAll('input').forEach(function(i){ i.onchange=function(){ add([].slice.call(i.files||[])); }; });
+  }
+  function add(fs){
+    if(fs.length>max-pics.length){ toast('사진은 '+max+'장까지 올릴 수 있습니다.'); fs=fs.slice(0,max-pics.length); }
+    if(!fs.length) return; busy=1; draw();
+    fs.reduce(function(p,f){ return p.then(function(){ return hzPrep(f); }).then(function(d){ pics.push(d); },function(){ toast('열 수 없는 사진입니다. 다른 사진을 선택해 주십시오.'); }); },Promise.resolve()).then(function(){ busy=0; draw(); });
+  }
+  draw(); return {busy:function(){ return !!busy; }};
+}
+function newCid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,10); }
+/* 보내기 공용: 실패하면 창을 그대로 두어 다시 누를 수 있게 함 (같은 cid 라 두 번 등록되지 않음) */
+function hzSend(btn,err,fn,d,done){
+  btn.disabled=true; err.textContent=''; var t=btn.textContent; btn.textContent='등록 중…';
+  call(fn,token,d).then(function(r){ if(!r.ok){ btn.disabled=false; btn.textContent=t; err.textContent=r.message; return; } done(r); })
+    .catch(function(){ btn.disabled=false; btn.textContent=t; err.textContent='등록하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오. 입력한 내용은 그대로 있습니다.'; });
+}
+function hzForm(){
+  var d=hzDraft||(hzDraft={area:'',kind:'',issue:'',why:'',pics:[],cid:newCid()}), max=hz.maxPics;
+  var seg=function(id,list,v){ return '<div class="hz-s" id="'+id+'">'+list.map(function(x){ return '<button type="button" data-v="'+esc(x)+'" class="'+(v===x?'on':'')+'">'+esc(x)+'</button>'; }).join('')+'</div>'; };
+  var m=modal('<h2>잠재위험 등록</h2><label class="f">사진 (최대 '+max+'장)</label><div id="hP"></div><label class="f">공정</label>'+seg('hA',hz.areas,d.area)+'<label class="f">분류</label>'+seg('hK',hz.kinds,d.kind)+
+    '<label class="f" for="hI">무엇이 문제인가</label><textarea class="inp" id="hI" maxlength="1000" placeholder="예: 3번 랙 앞 바닥에 기름이 흘러 있음">'+esc(d.issue)+'</textarea>'+
+    '<label class="f" for="hW">왜 위험한가</label><textarea class="inp" id="hW" maxlength="1000" placeholder="예: 지게차와 작업자가 미끄러질 수 있음">'+esc(d.why)+'</textarea>'+
+    '<p class="kinfo">작성자 '+esc(D.user.name)+' · 날짜는 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">등록</button></div>',{locked:true,nofocus:true});
+  var pk=hzPicker($('hP'),d.pics,max);
+  [['hA','area'],['hK','kind']].forEach(function(s){ $(s[0]).querySelectorAll('button').forEach(function(b){ b.onclick=function(){ d[s[1]]=b.dataset.v; $(s[0]).querySelectorAll('button').forEach(function(c){ c.classList.toggle('on',c===b); }); }; }); });
+  $('hI').oninput=function(){ d.issue=this.value; }; $('hW').oninput=function(){ d.why=this.value; };
+  $('hX').onclick=m.close;
+  $('hG').onclick=function(){
+    var e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!d.pics.length?'사진을 1장 이상 올려 주십시오.':!d.area?'공정을 선택해 주십시오.':!d.kind?'분류를 선택해 주십시오.':!d.issue.trim()?'무엇이 문제인지 입력해 주십시오.':!d.why.trim()?'왜 위험한지 입력해 주십시오.':'';
+    if(e){ $('hE').textContent=e; return; }
+    hzSend(this,$('hE'),'addHazard',{area:d.area,kind:d.kind,issue:d.issue,why:d.why,photos:d.pics,cid:d.cid},function(){ hzDraft=null; m.close(); hzF='open'; toast('잠재위험을 등록했습니다.'); hzLoad(); });
+  };
+}
+function hzDoneForm(x){
+  var pics=[], cid=newCid(), max=(hz&&hz.maxPics)||4;
+  var m=modal('<h2>조치 완료 등록</h2><p class="muted" style="margin-top:4px">'+esc(x.issue)+'</p><label class="f">조치 후 사진 (최대 '+max+'장)</label><div id="hP"></div><label class="f" for="hC">어떻게 조치했는가</label><textarea class="inp" id="hC" maxlength="1000" placeholder="예: 기름 제거 후 미끄럼 방지 테이프 부착"></textarea>'+
+    '<p class="kinfo">조치자 '+esc(D.user.name)+' · 날짜는 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG">조치 완료</button></div>',{locked:true,nofocus:true});
+  var pk=hzPicker($('hP'),pics,max); $('hX').onclick=function(){ if((pics.length||$('hC').value.trim())&&!confirm('입력한 내용이 사라집니다. 닫으시겠습니까?')) return; m.close(); };
+  $('hG').onclick=function(){
+    var a=$('hC').value.trim(), e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!pics.length?'조치 후 사진을 1장 이상 올려 주십시오.':!a?'조치 내용을 입력해 주십시오.':''; if(e){ $('hE').textContent=e; return; }
+    hzSend(this,$('hE'),'doneHazard',{id:x.id,action:a,photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); hz=null; hzDetail(x.id); hzLoad(); });
+  };
+}
+/* 엑셀: 2027 KPI 엑셀 [S2 잠재위험 발굴] 시트 C~O열과 같은 순서 */
+function hzExport(){
+  var d=function(t){ return t?{date:t.slice(0,10)}:null; }, A=[['날짜','대상 공정','분류','발굴자','ISSUE (문제)','사진 (개선 전)','COUNTERMEASURE (대책)','사진 (개선 후)','개선담당자','개선 예정일','개선 완료일','현황','comment']];
+  hz.items.slice().reverse().forEach(function(x){ A.push([d(x.at),x.area,x.kind,x.who,x.issue+'\n위험: '+x.why,null,x.action,null,x.dwho,null,d(x.dat),x.done?'완료':'진행중',null]); });
+  saveBlob({blob:makeXlsx([['잠재위험',A,[12,11,11,11,46,13,40,13,12,12,12,10,20]]]),name:'잠재위험_'+ymd(new Date())+'.xlsx'});
 }
 
 /* =====================================================================
@@ -1850,5 +1957,4 @@ function openWrite(){
 }
 
 /* ---------- 시작: 로그인 유지 확인 ---------- */
-if(SITE) siteBoot();
-else (function(){ var st=store(), ss=sstore(), t=(st&&st.getItem(TOKEN_KEY))||(ss&&ss.getItem(TOKEN_KEY)); if(t==='guest'){ if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); t=null; } if(t){token=t;enter();} else clearShell(); })();
+(function(){ var st=store(), ss=sstore(), t=(st&&st.getItem(TOKEN_KEY))||(ss&&ss.getItem(TOKEN_KEY)); if(FIELD&&t==='guest') t=null; if(t){token=t;enter();} else clearShell(); })();

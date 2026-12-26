@@ -1,9 +1,9 @@
 {
   "name": "(주)광진티엘에스 익산 퓨얼셀팀",
   "short_name": "퓨얼셀팀",
-  "description": "(주)광진티엘에스 익산 퓨얼셀팀 현장 앱 — 재고실사, 사진 전달, 공지, 일정",
+  "description": "(주)광진티엘에스 익산 퓨얼셀팀 홈페이지 — 공지, KPI, 일정, 조직도",
   "id": "./",
-  "start_url": "./work.html?src=app",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
@@ -32,42 +32,12 @@
   ],
   "shortcuts": [
     {
-      "name": "재고실사",
-      "url": "./work.html#stock"
-    },
-    {
-      "name": "사진 전달",
-      "short_name": "사진 전달",
-      "url": "./work.html#transfer",
-      "icons": [
-        {
-          "src": "icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "공지사항",
-      "url": "./work.html#notice"
+      "url": "./#notice"
+    },
+    {
+      "name": "KPI",
+      "url": "./#kpi"
     }
-  ],
-  "share_target": {
-    "action": "./share-target",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "files": [
-        {
-          "name": "photos",
-          "accept": [
-            "image/*",
-            "application/pdf"
-          ]
-        }
-      ]
-    }
-  }
+  ]
 }
