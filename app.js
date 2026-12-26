@@ -196,6 +196,8 @@ ICON.print='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 ICON.more='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
 ICON.install='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
 ICON.transfer='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2.5"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2.5h5L16 6"/></svg>';
+ICON.zoom='<svg class="zm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
+ICON.sheet='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9h8M8 13h8M8 17h8M12 9v8"/></svg>';
 ICON.parts='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M20 11V7.5L12 3 4 7.5v9l7 4M4 7.5l8 4.5 8-4.5M12 12v3"/><circle cx="16.5" cy="16.5" r="3"/><path d="M18.8 18.8L21 21"/></svg>';
 ICON.stock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M8.5 10l1.3 1.3 2.2-2.4M14 10.5h2M8.5 15.5l1.3 1.3 2.2-2.4M14 16h2"/></svg>';
 ICON.upload='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>';
@@ -209,6 +211,7 @@ var CHEV_L='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-wi
 var ALL_MENU=FIELD?[['home','홈','home'],['stock','재고실사','stock'],['parts','자재 찾기','parts'],['hazard','잠재위험','hazard'],['library','자료실','library']]
   :[['home','홈','home'],['notice','공지','notice'],['kpi','KPI','kpi'],['schedule','일정','schedule'],['praise','칭찬','praise'],['org','조직도','org'],['voice','건의함','voice'],['admin','관리','users']];
 var MENU=[];
+function sheetUrl(){ var u=isAdmin()&&D.sheetUrl||''; return /^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)?u:''; }
 function isAdmin(){ return !!(D&&D.user&&(D.user.role==='관리자'||D.user.role==='admin')); }
 /* 출력(인쇄)·사진 전달은 관리자만 — 권한 탭 설정과 상관없이 */
 var ADMIN_ONLY=['report','stockAdmin','transfer'];
@@ -230,10 +233,11 @@ function buildChrome(){
   var who = u.guest ? '<div class="me"><i>손님</i><div><b>게스트</b><span>비회원</span></div></div><button id="loginLink">'+ICON.user+'<span>로그인</span></button>'
     : '<div class="me"><i>'+esc(String(u.name||'').slice(-2))+'</i><div><b>'+esc(u.name)+'님</b><span>'+esc(u.role)+'</span></div></div><button id="pwLink" title="내 정보" aria-label="내 정보">'+ICON.user+'<span>내 정보</span></button><button id="logoutLink">'+ICON.out+'<span>로그아웃</span></button>';
   $('who').innerHTML=(FIELD?'<button id="teamLink">'+ICON.home+'<span>퓨얼셀팀으로 이동</span></button>':'')+(FIELD&&can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
-    '<button id="instHead" class="hidden" title="앱 설치" aria-label="앱 설치">'+ICON.install+'<span>앱 설치</span></button>'+who;
+    (sheetUrl()?'<button id="sheetLink">'+ICON.sheet+'<span>구글 시트</span></button>':'')+'<button id="instHead" class="hidden" title="앱 설치" aria-label="앱 설치">'+ICON.install+'<span>앱 설치</span></button>'+who;
   $('instHead').onclick=doInstall; refreshInstall();
   if($('xHead')) $('xHead').onclick=openXPanel;
   if($('loginLink')) $('loginLink').onclick=logout;
+  if($('sheetLink')) $('sheetLink').onclick=function(){ window.open(sheetUrl(),'_blank','noopener'); };
   if($('teamLink')) $('teamLink').onclick=function(){ location.href='index.html'; };
   if($('logoutLink')) $('logoutLink').onclick=logout;
   if($('pwLink')) $('pwLink').onclick=openMyInfo;
@@ -338,7 +342,8 @@ function renderFieldHome(){
     b(can('parts'),'parts','parts','자재 찾기','품번 · 사진 · 위치')+
     b(can('hazard'),'hazard','hazard','잠재위험',z?'조치 필요 '+z+'건':'발굴 등록 · 조치 완료')+
     b(can('library'),'library','library','자료실','표준작업서 · 교육자료')+
-    b(can('transfer'),'transfer','transfer','사진 전달','휴대폰 사진을 PC로','','wX');
+    b(can('transfer'),'transfer','transfer','사진 전달','휴대폰 사진을 PC로','','wX')+
+    (sheetUrl()?'<a class="wb" href="'+esc(sheetUrl())+'" target="_blank" rel="noopener">'+ICON.sheet+'<b>구글 시트</b><span>입력 자료 확인 · 수정</span></a>':'');
   $('main').innerHTML='<div class="wh"><div><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><a class="btn ghost wt" href="index.html">'+ICON.home+'퓨얼셀팀</a></div>'+
     (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
     (tiles?'<div class="wt2">'+tiles+'</div>':'<div class="card empty">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>');
@@ -692,7 +697,7 @@ function openPwChange(forced){
    관리 (회원·권한) — '회원 관리' 권한이 있는 사람만
    ===================================================================== */
 function renderAdmin(){
-  var h='<div class="page-h"><h1>회원 관리</h1></div>'+
+  var h='<div class="page-h"><h1>회원 관리</h1>'+(sheetUrl()?'<a class="btn ghost wt on" href="'+esc(sheetUrl())+'" target="_blank" rel="noopener">'+ICON.sheet+'구글 시트 열기</a>':'')+'</div>'+
     '<div class="filters" id="aTabs">'+[['users','회원 목록'+(D.pendingUsers?' ('+D.pendingUsers+' 대기)':'')],['add','직원 등록'],['roles','권한 설정']].map(function(t){
       return '<button data-at="'+t[0]+'" class="'+(adminTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div><div id="aBody"><div class="card empty">불러오는 중…</div></div>';
   $('main').innerHTML=h;
@@ -1577,7 +1582,7 @@ function stkCountBind(G){
       var lock=!g.mine&&(g.st==='실사중'||g.done);
       var st=g.st==='실사중'?(g.mine?'<span class="kst go">이어서 입력</span>':'<span class="kst run">실사 중<br>'+esc(g.who)+'</span>'):g.done?'<span class="kst G">완료<br>'+(g.wait?'전송 대기':esc(g.who))+'</span>':g.st==='재확인'?'<span class="kst Y">재확인</span>':'<span class="kst go">수량 입력</span>';
       return '<button class="kit'+(lock?' lock':'')+'" data-kp="'+esc(g.p)+'"'+(lock?' aria-disabled="true"':'')+'>'+(can('parts')?ptThumb(g.p):'')+'<span class="ki"><b>'+esc(g.p)+'</b><small>'+esc(g.nm||'-')+'</small><span class="kloc">'+g.rows.map(function(r){ return '<i>'+esc(r.loc||'위치 없음')+(g.done&&g.mine?' · '+n0(r.qty):'')+'</i>'; }).join('')+'</span></span>'+st+'</button>'; }).join('')+'</div>'+(L.length>stkMax?'<button class="btn ghost kmore" id="stkMore">더 보기 ('+n0(L.length-stkMax)+')</button>':'');
-    document.querySelectorAll('[data-kp]').forEach(function(b){ b.onclick=function(){ var g=G.filter(function(x){ return x.p===b.dataset.kp; })[0];
+    document.querySelectorAll('[data-kp]').forEach(function(b){ b.onclick=function(e){ if(e.target.closest('.pt-t.on')&&partBy['k'+b.dataset.kp]){ ptOpen(partBy['k'+b.dataset.kp]); return; } var g=G.filter(function(x){ return x.p===b.dataset.kp; })[0];
       if(b.classList.contains('lock')){ toast(g.who+(g.done?'님이 실사를 마친 품번입니다.':'님이 실사 중인 품번입니다.')); return; }
       if(g.wait){ toast('전송이 끝난 뒤 수정할 수 있습니다.'); return; }
       stkOpen(g,L); }; });
@@ -1773,12 +1778,12 @@ function ptLoad(){
 function ptRedraw(){ if(ptCur&&ptCur.el.isConnected) ptCur.draw(); if(document.querySelector('.modal')) return; if(route==='parts') ptList(); else if(route==='stock'&&!stkPast) stkDraw(); }
 function ptPics(p){ var x=partBy['k'+p]; return (x?x.ph:[]).concat(ptWait.filter(function(w){ return w.p===p; }).map(function(w){ return {wait:true,i:w.cid,w:w.user,a:'',me:true}; })); }
 /* 목록의 작은 사진: 자리만 먼저 그리고 보이는 것만 받아서 채움 */
-function ptThumb(p){ var x=ptPics(p)[0]; return '<span class="pt-t"'+(x?' data-th="'+esc(x.i)+'"':'')+'>'+(x&&ptTh[x.i]?'<img src="'+ptTh[x.i]+'" alt="">':ICON.image)+'</span>'; }
+function ptThumb(p){ var x=ptPics(p)[0]; return '<span class="pt-t'+(x?' on':'')+'"'+(x?' data-th="'+esc(x.i)+'"':'')+'>'+(x&&ptTh[x.i]?'<img src="'+ptTh[x.i]+'" alt="">':ICON.image)+(x?ICON.zoom:'')+'</span>'; }
 function ptFillTh(){
   var need=[]; document.querySelectorAll('[data-th]').forEach(function(e){ var i=e.dataset.th; if(!(i in ptTh)&&need.indexOf(i)<0) need.push(i); });
   if(!need.length||!D) return; need=need.slice(0,40); need.forEach(function(i){ ptTh[i]=''; });
   call('getPartThumbs',token,need).then(function(r){ if(!r.ok) return; for(var i in r.th) ptTh[i]=r.th[i];
-    document.querySelectorAll('[data-th]').forEach(function(e){ var t=ptTh[e.dataset.th]; if(t&&!e.querySelector('img')) e.innerHTML='<img src="'+t+'" alt="">'; }); ptFillTh(); })
+    document.querySelectorAll('[data-th]').forEach(function(e){ var t=ptTh[e.dataset.th]; if(t&&!e.querySelector('img')) e.innerHTML='<img src="'+t+'" alt="">'+ICON.zoom; }); ptFillTh(); })
     .catch(function(){ need.forEach(function(i){ delete ptTh[i]; }); });
 }
 function ptPhoto(i){ if(!ptFull[i]) ptFull[i]=call('getPartPhoto',token,i).then(function(r){ if(!r.ok) throw new Error(r.message); return 'data:image/jpeg;base64,'+r.data; }).catch(function(e){ delete ptFull[i]; throw e; }); return ptFull[i]; }
@@ -1844,7 +1849,7 @@ function ptList(){
 }
 function ptOpen(x){
   var m=modal('<h2>'+esc(x.p)+'</h2><p class="muted" style="margin:4px 0 0;font-size:15px">'+esc(x.nm||'')+'</p><div class="kloc" style="margin:10px 0 14px">'+(x.loc?x.loc.split(', '):['위치 없음']).map(function(l){ return '<i>'+esc(l)+'</i>'; }).join('')+'</div><div id="ptB"></div><div class="acts"><button class="btn ghost" id="ptX">닫기</button></div>',{locked:true,nofocus:true});
-  ptBox($('ptB'),x.p,true); $('ptX').onclick=function(){ m.close(); if(route==='parts') ptList(); };
+  ptBox($('ptB'),x.p,true); $('ptX').onclick=function(){ m.close(); if(route==='parts') ptList(); else if(route==='stock'&&!stkPast) stkDraw(); };
 }
 
 /* =====================================================================

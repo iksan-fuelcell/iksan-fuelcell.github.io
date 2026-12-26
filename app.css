@@ -1082,3 +1082,6 @@ button.kit:hover{border-color:var(--main)}
 /* 직원용 앱 → 퓨얼셀팀 (휴대폰은 홈 오른쪽 위, PC는 왼쪽 메뉴) */
 .wh{display:flex;align-items:center;justify-content:space-between;gap:12px}.wt{display:none;text-decoration:none;align-items:center;gap:7px;flex:none}.wt svg{width:19px;height:19px}
 @media(max-width:819px){ .wt{display:inline-flex}#teamLink{display:none!important} }
+.pt-t.on{position:relative;cursor:zoom-in}.pt-t .zm{position:absolute;right:3px;bottom:3px;width:20px;height:20px;padding:3px;border-radius:6px;background:rgba(21,24,30,.72);color:#fff}
+@media(max-width:819px){ #sheetLink{display:none!important} }
+.wt.on{display:inline-flex}

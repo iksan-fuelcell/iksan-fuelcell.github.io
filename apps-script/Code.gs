@@ -332,6 +332,7 @@ function getSiteData(token, scope) {
   if (p.stock && !s.guest && scope !== 'team') { const o = stockList_().find(x => x.open); out.stock = o ? { title: o.title } : null; }
   if (p.hazard && work) out.hazard = { open: hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length };
   if (p.report) out.kpiUpload = true;   // 화면에서 'KPI 엑셀 올리기' 버튼을 보여도 되는지
+  if (p.users) out.sheetUrl = ss_().getUrl();   // 구글 시트 바로가기: 회원 관리 권한이 있는 관리자에게만
   if (p.users) out.pendingUsers = users_().filter(u => status_(u) === ST.WAIT).length;
   return out;
 }
