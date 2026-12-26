@@ -76,6 +76,7 @@ const ACTIONS = {
   getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
   getStock: getStock, getStockResult: getStockResult, startStock: startStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
+  getParts: getParts, getPartThumbs: getPartThumbs, getPartPhoto: getPartPhoto, addPartPhoto: addPartPhoto, okPartPhoto: okPartPhoto, deletePartPhoto: deletePartPhoto,
   recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
@@ -204,7 +205,7 @@ function setup() {
   const sh = roleSheet_(); ROLE_CACHE = null;
   const cur = roles_();
   writeRoles_(sh, Object.keys(cur).map(n => ({ name: n, desc: cur[n]._desc || DEFAULT_DESC[n] || '', perms: cur[n] })));
-  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_(); stockSheet_(); stockLogSheet_(); hazardSheet_(); hazardFolder_();
+  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_(); stockSheet_(); stockLogSheet_(); partSheet_(); partPicSheet_(); partFolder_(); hazardSheet_(); hazardFolder_();
   Logger.log('준비 완료. 메일 남은 발송량: ' + MailApp.getRemainingDailyQuota());
 }
 
@@ -311,7 +312,7 @@ function getSiteData(token, scope) {
   const p = s.perms, info = readInfo_(), work = scope === 'field' && !s.guest;
   const out = {
     ok: true,
-    user: { name: s.name, role: s.role, guest: !!s.guest, perms: p },
+    user: { name: s.name, role: s.role, guest: !!s.guest, perms: Object.assign({}, p, { parts: !!p.stock && !s.guest }) },   // parts: 자재 찾기 (재고실사 권한과 같음)
     config: { categories: CONFIG.CATEGORIES, statuses: CONFIG.STATUSES, libCategories: CONFIG.LIB_CATEGORIES, libMaxMb: CONFIG.LIB_MAX_MB,
       eventCategories: CONFIG.EVENT_CATEGORIES, praiseCategories: CONFIG.PRAISE_CATEGORIES, praisePerMonth: CONFIG.PRAISE_PER_MONTH },
     info: info,
@@ -903,11 +904,11 @@ function deleteTransfer(token, id) {
  * [재고실사] 탭: 실사 목록 (한 번 할 때마다 한 줄)
  * [실사_번호] 탭: 그 실사의 품목 (위치마다 한 줄). 실사를 시작할 때 자동으로 만들어짐
  * [재고실사기록] 탭: 누가 언제 몇 개를 입력했는지 모두 남김
- * · 전산 수량·단가·다른 사람이 센 수량은 관리자에게만 보냄 (직원 화면에는 서버에서부터 보내지 않음)
+ * · 전산 수량·다른 사람이 센 수량은 관리자에게만 보냄 (직원 화면에는 서버에서부터 보내지 않음)
  * · 품번을 누르면 '실사중'으로 잠기고, CONFIG.STOCK_LOCK_MIN 분이 지나면 자동으로 풀림 */
-const SK = { N: 0, P: 1, NAME: 2, LOC: 3, SYS: 4, PRICE: 5, QTY: 6, ST: 7, SABUN: 8, WHO: 9, AT: 10, MEMO: 11, PREV: 12, PREVWHO: 13, LOCK: 14 };
+const SK = { N: 0, P: 1, NAME: 2, LOC: 3, SYS: 4, UNUSED: 5, QTY: 6, ST: 7, SABUN: 8, WHO: 9, AT: 10, MEMO: 11, PREV: 12, PREVWHO: 13, LOCK: 14 };
 const SKCOLS = 15;
-const SK_HEAD = ['번호', '품번', '품명', '위치', '전산수량', '단가', '실사수량', '상태', '사번', '실사자', '실사시각', '메모', '이전수량', '이전실사자', '잠금시각'];
+const SK_HEAD = ['번호', '품번', '품명', '위치', '전산수량', '(미사용)', '실사수량', '상태', '사번', '실사자', '실사시각', '메모', '이전수량', '이전실사자', '잠금시각'];
 const SS_ = { ID: 0, TITLE: 1, MODE: 2, START: 3, BY: 4, STATUS: 5, END: 6, COUNT: 7 };
 function stockSheet_() { return ensureSheet_('재고실사', ['번호', '제목', '전산수량 방식(위치별/합계)', '시작', '시작한 사람', '상태', '종료', '줄 수']); }
 function stockLogSheet_() { return ensureSheet_('재고실사기록', ['시각', '실사번호', '품번', '위치', '수량', '사번', '이름', '메모', '구분']); }
@@ -943,7 +944,7 @@ function stockItems_(sh, me, admin) {
     const st = stockState_(r), mine = !!st && st !== '재확인' && String(r[SK.SABUN]).toUpperCase() === me;
     const o = { n: Number(r[SK.N]), p: String(r[SK.P]), nm: String(r[SK.NAME]), loc: String(r[SK.LOC]), st: st, who: st && st !== '재확인' ? String(r[SK.WHO]) : '', mine: mine };
     if (mine || admin) { o.qty = qty_(r[SK.QTY]); o.memo = String(r[SK.MEMO] || ''); }
-    if (admin) { o.sys = qty_(r[SK.SYS]); o.price = qty_(r[SK.PRICE]); o.at = String(r[SK.AT] || ''); o.prev = qty_(r[SK.PREV]); o.prevWho = String(r[SK.PREVWHO] || ''); }
+    if (admin) { o.sys = qty_(r[SK.SYS]); o.at = String(r[SK.AT] || ''); o.prev = qty_(r[SK.PREV]); o.prevWho = String(r[SK.PREVWHO] || ''); }
     return o;
   });
 }
@@ -967,7 +968,7 @@ function getStockResult(token, id) {
   if (!sh) return { ok: false, message: '실사 자료를 찾을 수 없습니다.' };
   return { ok: true, cur: { id: x.id, title: x.title, mode: x.mode, start: x.start, by: x.by, end: x.end }, items: stockItems_(sh, me_(u.s), true) };
 }
-/** 실사 시작 (관리자): d = {title, mode:'loc'|'total', rows:[[품번,품명,위치,전산수량,단가], …]} */
+/** 실사 시작 (관리자): d = {title, mode:'loc'|'total', rows:[[품번,품명,위치,전산수량], …]} */
 function startStock(token, d) {
   const u = stockUser_(token, true); if (u.bad) return u.bad;
   d = d || {};
@@ -985,7 +986,7 @@ function startStock(token, d) {
       if (total) { if (seen[p] && sys != null) sys = null; else if (sys != null) seen[p] = 1; }   // 합계 방식: 품번마다 한 줄에만 전체 수량을 둠
       const line = new Array(SKCOLS).fill('');
       line[SK.N] = i + 1; line[SK.P] = txt_(p); line[SK.NAME] = txt_(cut(r[1], 100)); line[SK.LOC] = txt_(cut(r[2], 60));
-      line[SK.SYS] = sys == null ? '' : sys; line[SK.PRICE] = qty_(r[4]) == null ? '' : qty_(r[4]);
+      line[SK.SYS] = sys == null ? '' : sys;
       return line;
     });
     const props = PropertiesService.getScriptProperties(), id = String(list.reduce((a, x) => Math.max(a, Number(x.id) || 0), Number(props.getProperty('stock_seq')) || 0) + 1);
@@ -996,6 +997,7 @@ function startStock(token, d) {
     sh.getRange(1, 1, 1, SKCOLS).setValues([SK_HEAD]); sh.getRange(1, 1, 1, SKCOLS).setFontWeight('bold'); sh.setFrozenRows(1);
     sh.getRange(2, 1, out.length, SKCOLS).setValues(out);
     stockSheet_().appendRow([Number(id), title, total ? '합계' : '위치별', txt_(stamp_()), txt_(u.s.name), '진행중', '', out.length]);
+    partMerge_(rows);
     stockBump_();
     return { ok: true, id: id };
   } finally { lock.releaseLock(); }
@@ -1088,7 +1090,7 @@ function reopenStock(token, id) { return pastStock_(token, id, (x, list) => {
   stockSheet_().getRange(x.row, SS_.STATUS + 1, 1, 2).setValues([['진행중', '']]); return { ok: true }; }); }
 function deleteStock(token, id) { return pastStock_(token, id, x => {
   const sh = stockTab_(x.id); if (sh) ss_().deleteSheet(sh);
-  stockSheet_().deleteRow(x.row); return { ok: true }; }); }
+  stockSheet_().deleteRow(x.row); partDropDemo_(); return { ok: true }; }); }
 function pastStock_(token, id, fn) {
   const u = stockUser_(token, true); if (u.bad) return u.bad;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -1097,6 +1099,129 @@ function pastStock_(token, id, fn) {
     if (!x) return { ok: false, message: '실사 자료를 찾을 수 없습니다.' };
     if (x.open) return { ok: false, message: '진행 중인 실사입니다. 먼저 종료해 주십시오.' };
     const r = fn(x, list); if (r.ok) stockBump_(); return r;
+  } finally { lock.releaseLock(); }
+}
+
+/* ===================== 자재 찾기 (품번별 사진) =====================
+ * [자재목록] 탭: 품번 하나에 한 줄. 재고실사를 시작하면 품번·품명·위치가 자동으로 추가·갱신됨 (실사를 지워도 남음)
+ * [자재사진] 탭: 사진 한 장에 한 줄. 원본은 드라이브 폴더에 저장하고 현장 앱을 거쳐서만 보여 줌
+ * 잘못 찍은 사진을 거르기 위해 관리자가 확인하기 전에는 '확인 전'으로 표시 */
+const PT = { ID: 0, P: 1, SABUN: 2, WHO: 3, AT: 4, OK: 5, LIVE: 6, FID: 7, TH: 8 };
+const PT_MAX = 3, PT_DEMO = /^SAMPLE-\d+$/;
+function partSheet_() { return ensureSheet_('자재목록', ['품번', '품명', '위치', '갱신일']); }
+function partPicSheet_() { return ensureSheet_('자재사진', ['번호', '품번', '촬영자 사번', '촬영자', '촬영일시', '관리자 확인', '표시(Y/N)', '사진ID', '미리보기']); }
+function partFolder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('part_folder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder((readInfo_()['팀명'] || '팀') + ' 자재 사진 (지우지 마세요)');
+  props.setProperty('part_folder', f.getId());
+  return f;
+}
+function partVer_() { return (PropertiesService.getScriptProperties().getProperty('part_ver') || '0') + '.' + Math.floor(Date.now() / 600000); }
+function partBump_() { PropertiesService.getScriptProperties().setProperty('part_ver', Date.now().toString(36) + Math.floor(Math.random() * 1000)); }
+function partList_() { const sh = partSheet_(); return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, 4).getDisplayValues().map(r => r.map(String)); }
+/** 사진 목록 (미리보기 칸은 무거워서 읽지 않음) */
+function partPics_() {
+  const sh = partPicSheet_();
+  return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues().map((r, i) => ({ row: i + 2, r: r, id: String(r[PT.ID]) })).filter(x => x.id && x.r[PT.LIVE] !== 'N');
+}
+function partWrite_(list) {
+  const sh = partSheet_(), had = sh.getLastRow() - 1;
+  if (sh.getMaxRows() < list.length + 1) sh.insertRowsAfter(sh.getMaxRows(), list.length + 1 - sh.getMaxRows());
+  if (list.length) sh.getRange(2, 1, list.length, 4).setValues(list.map(r => r.map(txt_)));
+  if (had > list.length) sh.getRange(list.length + 2, 1, had - list.length, 4).clearContent();
+  partBump_();
+}
+/** 실사 품목을 자재 목록에 합침: rows = [[품번, 품명, 위치], …]. 위치는 이번 자료로 바꿈 */
+function partMerge_(rows) {
+  const list = partList_(), at = {}, fresh = {}, today = stamp_().slice(0, 10);
+  list.forEach((r, i) => { at['k' + r[0]] = i; });
+  rows.forEach(x => {
+    const p = String(x[0] == null ? '' : x[0]).trim().slice(0, 60), nm = String(x[1] == null ? '' : x[1]).trim().slice(0, 100), loc = String(x[2] == null ? '' : x[2]).trim().slice(0, 60), k = 'k' + p;
+    if (!p) return;
+    if (at[k] === undefined) { at[k] = list.length; list.push([p, '', '', today]); }
+    const f = fresh[k] = fresh[k] || { nm: '', locs: [] };
+    if (!f.nm) f.nm = nm; if (loc && f.locs.indexOf(loc) < 0) f.locs.push(loc);
+  });
+  Object.keys(fresh).forEach(k => { const r = list[at[k]], f = fresh[k]; if (f.nm) r[1] = f.nm; if (f.locs.length) r[2] = f.locs.join(', ').slice(0, 400); r[3] = today; });
+  partWrite_(list);
+}
+/** 자재 목록이 비어 있으면 이미 등록된 실사에서 가져옴 (이 기능이 생기기 전에 시작한 실사용) */
+function partFill_() {
+  if (partSheet_().getLastRow() > 1) return;
+  const tabs = stockList_().map(x => stockTab_(x.id)).filter(x => x); if (!tabs.length) return;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { if (partSheet_().getLastRow() < 2) tabs.forEach(sh => partMerge_(stockRows_(sh).map(r => [r[SK.P], r[SK.NAME], r[SK.LOC]]))); } finally { lock.releaseLock(); }
+}
+/** 연습용 실사를 지우면 연습용 자재와 사진도 지움 */
+function partDropDemo_() {
+  const list = partList_(), keep = list.filter(r => !PT_DEMO.test(r[0])); if (keep.length === list.length) return;
+  partPics_().filter(x => PT_DEMO.test(x.r[PT.P])).forEach(partKill_);
+  partWrite_(keep);
+}
+function partKill_(x) { partPicSheet_().getRange(x.row, PT.LIVE + 1).setValue('N'); hzTrash_([x.r[PT.FID]]); }
+
+function getParts(token, ver) {
+  const u = stockUser_(token); if (u.bad) return u.bad;
+  partFill_();
+  const now = partVer_(); if (ver && ver === now) return { ok: true, same: true, ver: now };
+  const by = {}, me = me_(u.s); partPics_().forEach(x => { const k = 'k' + x.r[PT.P]; (by[k] = by[k] || []).push(partOut_(x, me)); });
+  return { ok: true, ver: now, max: PT_MAX, items: partList_().filter(r => r[0]).map(r => ({ p: r[0], nm: r[1], loc: r[2], ph: by['k' + r[0]] || [] })) };
+}
+function partOut_(x, me) { const r = x.r; return { i: x.id, w: r[PT.WHO], a: r[PT.AT].slice(0, 10), ok: !!r[PT.OK], me: String(r[PT.SABUN]).toUpperCase() === me }; }
+/** 화면에 보이는 것만 미리보기를 보냄: ids 최대 40개 */
+function getPartThumbs(token, ids) {
+  const u = stockUser_(token); if (u.bad) return u.bad;
+  const want = {}; (Array.isArray(ids) ? ids : []).slice(0, 40).forEach(i => { want['k' + i] = 1; });
+  const rows = partPics_().filter(x => want['k' + x.id]), sh = partPicSheet_(), out = {};
+  for (let i = 0; i < rows.length;) {   // 가까이 붙은 줄은 한 번에 읽음
+    let j = i; while (j + 1 < rows.length && rows[j + 1].row - rows[j].row <= 10) j++;
+    const a = rows[i].row, v = sh.getRange(a, PT.TH + 1, rows[j].row - a + 1, 1).getValues();
+    for (; i <= j; i++) out[rows[i].id] = String(v[rows[i].row - a][0] || '');
+  }
+  return { ok: true, th: out };
+}
+function getPartPhoto(token, id) {
+  const u = stockUser_(token); if (u.bad) return u.bad;
+  const x = partPics_().find(y => y.id === String(id)); if (!x) return { ok: false, message: '사진을 찾을 수 없습니다.' };
+  return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(x.r[PT.FID]).getBlob().getBytes()) };
+}
+/** 사진 올리기: d = {p, data, thumb, cid} */
+function addPartPhoto(token, d) {
+  const u = stockUser_(token); if (u.bad) return u.bad;
+  d = d || {};
+  const p = String(d.p == null ? '' : d.p).trim(), cache = CacheService.getScriptCache(), cid = 'pt_' + String(d.cid || '').slice(0, 40), me = me_(u.s);
+  const find = id => { const x = partPics_().find(y => y.id === String(id)); return x ? { ok: true, photo: partOut_(x, me) } : { ok: true }; };
+  const no = () => !partList_().some(r => r[0] === p) ? '자재 목록에 없는 품번입니다.' : partPics_().filter(x => x.r[PT.P] === p).length >= PT_MAX ? '사진은 품번마다 ' + PT_MAX + '장까지 올릴 수 있습니다.' : '';
+  const old = d.cid && cache.get(cid); if (old) return find(old);
+  partFill_();
+  const b = Utilities.base64Decode(String(d.data || '')), t = String(d.thumb || '');
+  if (b.length < 4 || (b[0] & 255) !== 0xFF || (b[1] & 255) !== 0xD8 || b.length > 5 * 1048576) return { ok: false, message: '사진 파일이 올바르지 않습니다.' };
+  const bad = no(); if (bad) return { ok: false, message: bad };
+  const at = stamp_(), fid = partFolder_().createFile(Utilities.newBlob(b, 'image/jpeg', p.replace(/[\\\/:*?"<>|]/g, '_') + '_' + at.replace(/\D/g, '') + '.jpg')).getId();
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { hzTrash_([fid]); throw e; }
+  try {
+    const again = d.cid && cache.get(cid); if (again) { hzTrash_([fid]); return find(again); }
+    const late = no(); if (late) { hzTrash_([fid]); return { ok: false, message: late }; }
+    const sh = partPicSheet_(), id = nextId_(sh);
+    sh.appendRow([id, txt_(p), txt_(me), txt_(u.s.name), txt_(at), u.s.perms.stockAdmin ? txt_(u.s.name) : '', 'Y', txt_(fid), /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t) && t.length <= 11000 ? t : '']);
+    if (d.cid) cache.put(cid, String(id), 21600);
+    partBump_();
+    return find(id);
+  } finally { lock.releaseLock(); }
+}
+/** 관리자: 맞는 사진으로 확인 */
+function okPartPhoto(token, id) { return partEdit_(token, id, u => u.s.perms.stockAdmin, (x, u) => partPicSheet_().getRange(x.row, PT.OK + 1).setValue(txt_(u.s.name))); }
+/** 삭제: 관리자, 또는 확인 전 사진을 올린 본인 */
+function deletePartPhoto(token, id) { return partEdit_(token, id, (u, x) => u.s.perms.stockAdmin || (!x.r[PT.OK] && String(x.r[PT.SABUN]).toUpperCase() === me_(u.s)), partKill_); }
+function partEdit_(token, id, may, fn) {
+  const u = stockUser_(token); if (u.bad) return u.bad;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const x = partPics_().find(y => y.id === String(id)); if (!x) return { ok: false, message: '사진을 찾을 수 없습니다.' };
+    if (!may(u, x)) return { ok: false, message: '관리자만 이용할 수 있습니다.' };
+    fn(x, u); partBump_(); return { ok: true };
   } finally { lock.releaseLock(); }
 }
 

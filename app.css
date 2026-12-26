@@ -1069,3 +1069,16 @@ button.kit:hover{border-color:var(--main)}
 @media(max-width:560px){ .fa{flex-wrap:wrap;padding:16px;row-gap:14px}.fa-b{width:100%}.fa-b .btn{flex:1} }
 .istbody a:not(.btn){color:var(--ink);font-weight:700;text-underline-offset:3px}
 #loginSlogan{text-wrap:balance;word-break:keep-all}
+
+/* ================= 자재 찾기 (품번별 사진) ================= */
+.pt-t{flex:none;width:68px;height:68px;border-radius:8px;background:var(--soft);color:#A9AFBB;display:flex;align-items:center;justify-content:center;overflow:hidden}.pt-t img{width:100%;height:100%;object-fit:cover;display:block}.pt-t svg{width:26px;height:26px}
+.pt-g{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory}.pt-g figure{margin:0;flex:0 0 100%;scroll-snap-align:start}.pt-g figure:not(:only-child){flex-basis:88%}
+.pt-ph{height:230px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:14px;color:var(--ink-3)}.pt-ph img{width:100%;height:100%;object-fit:contain;display:block}
+#ptB .pt-ph{height:min(46vh,380px)}
+.pt-g figcaption{display:flex;align-items:center;gap:8px;margin-top:8px}.pt-g small{font-size:13.5px;color:var(--ink-3)}
+.pt-a,.pt-b{display:flex;gap:8px;margin-top:10px}.pt-b label{cursor:pointer;flex:1;height:46px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.pt-no{display:flex;align-items:center;gap:12px;padding:14px;border-radius:10px;background:var(--soft);font-size:14.5px;line-height:1.5;color:var(--ink-2)}.pt-no svg{flex:none;width:30px;height:30px;color:#A9AFBB}.pt-no p{margin:0}
+#kqP{margin-bottom:14px}
+/* 직원용 앱 → 퓨얼셀팀 (휴대폰은 홈 오른쪽 위, PC는 왼쪽 메뉴) */
+.wh{display:flex;align-items:center;justify-content:space-between;gap:12px}.wt{display:none;text-decoration:none;align-items:center;gap:7px;flex:none}.wt svg{width:19px;height:19px}
+@media(max-width:819px){ .wt{display:inline-flex}#teamLink{display:none!important} }
