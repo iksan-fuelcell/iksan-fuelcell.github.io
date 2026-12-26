@@ -1721,7 +1721,7 @@ function zipStore(files){
   var T=[], enc=new TextEncoder(), parts=[], cen=[], off=0;
   for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; T[n]=c>>>0; }
   function hd(a){ var b=[]; a.forEach(function(p){ for(var i=0;i<p[1];i++) b.push((p[0]>>>(8*i))&255); }); return new Uint8Array(b); }
-  files.forEach(function(f){ var nm=enc.encode(f[0]), d=enc.encode(f[1]), crc=0xFFFFFFFF; for(var i=0;i<d.length;i++) crc=T[(crc^d[i])&255]^(crc>>>8); crc=(crc^0xFFFFFFFF)>>>0;
+  files.forEach(function(f){ var nm=enc.encode(f[0]), d=typeof f[1]==='string'?enc.encode(f[1]):f[1], crc=0xFFFFFFFF; for(var i=0;i<d.length;i++) crc=T[(crc^d[i])&255]^(crc>>>8); crc=(crc^0xFFFFFFFF)>>>0;
     var com=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[crc,4],[d.length,4],[d.length,4],[nm.length,2],[0,2]];
     parts.push(hd([[0x04034b50,4]].concat(com)),nm,d); cen.push(hd([[0x02014b50,4],[20,2]].concat(com,[[0,2],[0,2],[0,2],[0,4],[off,4]])),nm); off+=30+nm.length+d.length; });
   var cs=cen.reduce(function(a,b){ return a+b.length; },0); parts=parts.concat(cen,[hd([[0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[cs,4],[off,4],[0,2]])]);
@@ -1845,11 +1845,62 @@ function hzDoneForm(x){
     hzSend(this,$('hE'),'doneHazard',{id:x.id,action:a,photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); hz=null; hzDetail(x.id); hzLoad(); });
   };
 }
-/* 엑셀: 2027 KPI 엑셀 [S2 잠재위험 발굴] 시트 C~O열과 같은 순서 */
+/* 엑셀 내려받기: 2027 KPI 엑셀 [S2 잠재위험 발굴] 시트와 칸 위치(C~O열)·너비·높이가 같고, 사진은 칸 안에 넣음 */
 function hzExport(){
-  var d=function(t){ return t?{date:t.slice(0,10)}:null; }, A=[['날짜','대상 공정','분류','발굴자','ISSUE (문제)','사진 (개선 전)','COUNTERMEASURE (대책)','사진 (개선 후)','개선담당자','개선 예정일','개선 완료일','현황','comment']];
-  hz.items.slice().reverse().forEach(function(x){ A.push([d(x.at),x.area,x.kind,x.who,x.issue+'\n위험: '+x.why,null,x.action,null,x.dwho,null,d(x.dat),x.done?'완료':'진행중',null]); });
-  saveBlob({blob:makeXlsx([['잠재위험',A,[12,11,11,11,46,13,40,13,12,12,12,10,20]]]),name:'잠재위험_'+ymd(new Date())+'.xlsx'});
+  var ms=[]; hz.items.forEach(function(x){ var m=x.at.slice(0,7); if(ms.indexOf(m)<0) ms.push(m); }); ms.sort().reverse();
+  var m=modal('<h2>엑셀 내려받기</h2><label class="f" for="hM">발굴한 달</label><select class="inp" id="hM">'+ms.map(function(v){ return '<option value="'+v+'">'+v.slice(0,4)+'년 '+(+v.slice(5))+'월</option>'; }).join('')+'<option value="">전체</option></select>'+
+    '<p class="kinfo" id="hN"></p><div class="xprog hidden" id="hPr"><div><i id="hBar"></i></div><span id="hPt"></span></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">내려받기</button></div>',{locked:true,nofocus:true});
+  var stop=false, pick=function(){ var v=$('hM').value; return hz.items.filter(function(x){ return !v||x.at.slice(0,7)===v; }).reverse(); };
+  var info=function(){ var L=pick(); $('hN').textContent='잠재위험 '+L.length+'건, 사진 '+L.reduce(function(a,x){ return a+x.n+x.dn; },0)+'장'; }; info();
+  $('hM').onchange=info; $('hX').onclick=function(){ stop=true; m.close(); };
+  $('hG').onclick=function(){
+    var btn=this, ym=$('hM').value, L=pick(), jobs=[], pics={}, done=0, bad=0, at=0;
+    L.forEach(function(x){ for(var k=0;k<2;k++) for(var i=0;i<(k?x.dn:x.n);i++) jobs.push([x.id,k,i]); });
+    btn.disabled=$('hM').disabled=true; $('hE').textContent=''; $('hPr').classList.remove('hidden');
+    var step=function(){ $('hBar').style.width=(jobs.length?Math.round(done/jobs.length*100):100)+'%'; $('hPt').textContent='사진 '+done+' / '+jobs.length; }; step();
+    var get=function(j,again){ return call('getHazardPhoto',token,j[0],j[1],j[2]).then(function(r){ if(!r.ok) throw new Error(r.message); return hzShrink(r.data); }).catch(function(e){ if(again&&!stop) return get(j,false); throw e; }); };
+    var work=function(){ if(stop||at>=jobs.length) return Promise.resolve(); var j=jobs[at++];
+      return get(j,true).then(function(p){ pics[j.join('_')]=p; },function(){ bad++; }).then(function(){ done++; if(!stop) step(); return work(); }); };
+    Promise.all([work(),work(),work(),work()]).then(function(){ if(stop) return;
+      if(jobs.length&&bad===jobs.length) throw new Error('사진을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.');
+      saveBlob({blob:hzXlsx(L,pics,ym),name:'잠재위험_'+(ym||'전체')+'.xlsx'}); m.close();
+      if(bad) alert('사진 '+bad+'장을 불러오지 못했습니다. 엑셀에 「사진 누락」으로 표시했으니 다시 내려받아 주십시오.'); else toast('엑셀을 내려받았습니다.');
+    }).catch(function(e){ if(stop) return; btn.disabled=$('hM').disabled=false; $('hPr').classList.add('hidden'); $('hE').textContent=e.message; });
+  };
+}
+function hzShrink(b64){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){ var d=drawTo(im,1000,0.8); canvasBlob(d).then(function(b){ return new Response(b).arrayBuffer(); }).then(function(a){ res({w:d.c.width,h:d.c.height,b:new Uint8Array(a)}); }).catch(rej); }; im.onerror=rej; im.src='data:image/jpeg;base64,'+b64; }); }
+function hzXlsx(L,pics,ym){
+  var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS='http://schemas.openxmlformats.org/', R=NS+'officeDocument/2006/relationships', DR=NS+'drawingml/2006/', PK=NS+'package/2006/';
+  var t=function(v){ return esc(String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')); }, media=[], anc='';
+  var cell=function(c,r,s,v){ return v==null||v===''?'<c r="'+c+r+'" s="'+s+'"/>':typeof v==='number'?'<c r="'+c+r+'" s="'+s+'"><v>'+v+'</v></c>':'<c r="'+c+r+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+t(v)+'</t></is></c>'; };
+  var day=function(d){ return d?Math.round((Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-Date.UTC(1899,11,30))/864e5):null; };
+  var lines=function(s){ return String(s).split('\n').reduce(function(a,l){ var w=0; for(var i=0;i<l.length;i++) w+=l.charCodeAt(i)>255?2:1.1; return a+Math.max(1,Math.ceil(w/32)); },0); };
+  /* 사진 칸(약 165×104픽셀) 안에 비율을 지켜, 가장 크게 보이는 줄 수로 배치 */
+  var put=function(x,k,c,r){ var n=k?x.dn:x.n, W=151, H=96, g=4, miss=0, best=-1, cols=1, bw, bh, P=[]; for(var q=0;q<n;q++) if(pics[[x.id,k,q].join('_')]) P.push(pics[[x.id,k,q].join('_')]);
+    for(var cc=1;cc<=n;cc++){ var rr=Math.ceil(n/cc), w1=(W-g*(cc-1))/cc, h1=(H-g*(rr-1))/rr, sum=P.reduce(function(a,p){ var z=Math.min(w1/p.w,h1/p.h); return a+p.w*p.h*z*z; },0); if(sum>best){ best=sum; cols=cc; bw=w1; bh=h1; } }
+    for(var i=0;i<n;i++){ var p=pics[[x.id,k,i].join('_')]; if(!p){ miss++; continue; }
+      var z=Math.min(bw/p.w,bh/p.h), w=p.w*z, h=p.h*z, l=7+(i%cols)*(bw+g)+(bw-w)/2, tp=4+Math.floor(i/cols)*(bh+g)+(bh-h)/2, id=media.push(p), e=function(v){ return Math.round(v*9525); };
+      anc+='<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>'+c+'</xdr:col><xdr:colOff>'+e(l)+'</xdr:colOff><xdr:row>'+(r-1)+'</xdr:row><xdr:rowOff>'+e(tp)+'</xdr:rowOff></xdr:from><xdr:to><xdr:col>'+c+'</xdr:col><xdr:colOff>'+e(l+w)+'</xdr:colOff><xdr:row>'+(r-1)+'</xdr:row><xdr:rowOff>'+e(tp+h)+'</xdr:rowOff></xdr:to>'+
+        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(id+1)+'" name="'+(k?'개선 후':'개선 전')+' '+x.id+'-'+(i+1)+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+id+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+e(w)+'" cy="'+e(h)+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>'; }
+    return miss?'사진 누락 '+miss+'장':null; };
+  var C='BCDEFGHIJKLMNO'.split(''), last=Math.max(5,L.length+4);
+  var rows='<row r="1" ht="8" customHeight="1"/><row r="2" ht="36" customHeight="1">'+cell('B',2,1,'잠재위험 발굴 활동 (Action Plan)')+'</row><row r="3" ht="20" customHeight="1">'+cell('B',3,2,(ym?ym.slice(0,4)+'년 '+(+ym.slice(5))+'월':'전체')+'  ·  발굴 '+L.length+'건, 개선 완료 '+L.filter(function(x){ return x.done; }).length+'건')+'</row><row r="4" ht="34" customHeight="1">'+
+    ['No.','날짜','대상\n공정','분류','발굴자','ISSUE (문제)','사진 (개선 전)','COUNTERMEASURE (대책)','사진 (개선 후)','개선담당자','개선\n예정일','개선\n완료일','현황','comment\n(지원)'].map(function(h,i){ return cell(C[i],4,i===6||i===8?4:3,h); }).join('')+'</row>';
+  L.forEach(function(x,i){ var r=i+5, issue=x.issue+'\n위험: '+x.why, v=[i+1,day(x.at),x.area,x.kind,x.who,issue,put(x,0,7,r),x.action,put(x,1,9,r),x.dwho,null,day(x.dat),x.done?'완료':'진행중',null], s=[5,6,7,7,7,8,9,8,9,7,6,6,7,8];
+    rows+='<row r="'+r+'" ht="'+Math.min(400,Math.max(78,Math.max(lines(issue),lines(x.action||''))*13+8))+'" customHeight="1">'+v.map(function(q,c){ return cell(C[c],r,s[c],q); }).join('')+'</row>'; });
+  var W=[2,5,11,9,9,9,30,22,30,22,11.4,11,11,8,14], fill=function(c){ return '<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/></patternFill></fill>'; }, font=function(z,c,b){ return '<font>'+(b?'<b/>':'')+'<sz val="'+z+'"/><color rgb="FF'+c+'"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font>'; };
+  var xf=function(f,l,b,n,h,w){ return '<xf xfId="0" fontId="'+f+'" fillId="'+l+'" borderId="'+b+'" numFmtId="'+n+'" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"'+(h?' horizontal="'+h+'"':'')+(w?' wrapText="1"':'')+'/></xf>'; }, side=function(n){ return '<'+n+' style="thin"><color rgb="FFE0E2E7"/></'+n+'>'; };
+  var styles='<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/></numFmts><fonts count="5">'+font(10,'15181E')+font(16,'15181E',1)+font(9,'666D7A')+font(10,'FFFFFF',1)+font(9,'15181E')+'</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fill('1B1F28')+fill('0E7A50')+fill('F5F6F8')+fill('FAFBFD')+'</fills><borders count="2"><border/><border>'+side('left')+side('right')+side('top')+side('bottom')+'</border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10">'+
+    '<xf xfId="0"/>'+xf(1,0,0,0)+xf(2,0,0,0)+xf(3,2,1,0,'center',1)+xf(3,3,1,0,'center',1)+xf(2,4,1,0,'center')+xf(4,0,1,164,'center')+xf(4,0,1,0,'center')+xf(4,0,1,0,'left',1)+xf(2,5,1,0,'center')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  var ov=function(p,c){ return '<Override PartName="/xl/'+p+'.xml" ContentType="application/vnd.openxmlformats-officedocument.'+c+'+xml"/>'; }, rel=function(a){ return X+'<Relationships xmlns="'+PK+'relationships">'+a.map(function(q,i){ return '<Relationship Id="rId'+(i+1)+'" Type="'+R+'/'+q[0]+'" Target="'+q[1]+'"/>'; }).join('')+'</Relationships>'; }, pic=media.length>0;
+  var f=[['[Content_Types].xml',X+'<Types xmlns="'+PK+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>'+ov('workbook','spreadsheetml.sheet.main')+ov('styles','spreadsheetml.styles')+ov('worksheets/sheet1','spreadsheetml.worksheet')+(pic?ov('drawings/drawing1','drawing'):'')+'</Types>'],
+    ['_rels/.rels',rel([['officeDocument','xl/workbook.xml']])],
+    ['xl/workbook.xml',X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets><sheet name="잠재위험 발굴" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'잠재위험 발굴\'!$4:$4</definedName></definedNames></workbook>'],
+    ['xl/_rels/workbook.xml.rels',rel([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']])],['xl/styles.xml',X+styles],
+    ['xl/worksheets/sheet1.xml',X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:O'+last+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+W.map(function(w,i){ return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join('')+'</cols><sheetData>'+rows+'</sheetData><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>'+(pic?'<drawing r:id="rId1"/>':'')+'</worksheet>']];
+  if(pic){ f.push(['xl/worksheets/_rels/sheet1.xml.rels',rel([['drawing','../drawings/drawing1.xml']])],['xl/drawings/drawing1.xml',X+'<xdr:wsDr xmlns:xdr="'+DR+'spreadsheetDrawing" xmlns:a="'+DR+'main" xmlns:r="'+R+'">'+anc+'</xdr:wsDr>'],['xl/drawings/_rels/drawing1.xml.rels',rel(media.map(function(p,i){ return ['image','../media/image'+(i+1)+'.jpeg']; }))]);
+    media.forEach(function(p,i){ f.push(['xl/media/image'+(i+1)+'.jpeg',p.b]); }); }
+  return new Blob([zipStore(f)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
 /* =====================================================================
