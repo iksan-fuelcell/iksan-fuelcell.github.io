@@ -1062,3 +1062,9 @@ button.kit:hover{border-color:var(--main)}
 .ku-h{font-size:15px;font-weight:700;margin:18px 0 6px}
 .ku-l{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:9px}.ku-l li{padding:10px 14px;border-top:1px solid var(--line);font-size:14.5px;line-height:1.55}.ku-l li:first-child{border-top:0}.ku-l b{display:block;font-weight:700}.ku-l span{color:var(--ink-2)}
 .ku-w{margin-top:14px;padding:13px 16px;border-radius:9px;background:#FDF0E3;color:#7A3E00;font-size:14.5px;line-height:1.55}.ku-w p{margin:2px 0 0}.ku-w label{display:flex;align-items:center;gap:8px;margin-top:9px;font-weight:700;color:var(--ink)}.ku-w input{width:20px;height:20px;accent-color:var(--main)}
+
+/* ================= 직원용 앱 다운로드 (퓨얼셀팀 홈) ================= */
+.fa{display:flex;align-items:center;gap:16px;padding:16px 20px;margin-bottom:12px}.fa img{border-radius:13px;flex:none;display:block}.fa-t{flex:1;min-width:0}.fa-t b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em}.fa-t span{font-size:14.5px;color:var(--ink-3)}
+.fa-b{display:flex;gap:8px;flex:none}.fa-b .btn{min-width:112px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+@media(max-width:560px){ .fa{flex-wrap:wrap;padding:16px;row-gap:14px}.fa-b{width:100%}.fa-b .btn{flex:1} }
+.istbody a:not(.btn){color:var(--ink);font-weight:700;text-underline-offset:3px}

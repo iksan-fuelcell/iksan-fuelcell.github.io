@@ -3,7 +3,7 @@
 같은 서버와 계정을 쓰는 화면이 두 개입니다.
 
 - **퓨얼셀팀** https://iksan-fuelcell.github.io (`index.html`): 공지·KPI·일정·칭찬·조직도·건의함·회원 관리. 게스트 로그인으로 둘러보기 가능
-- **퓨얼셀 현장** https://iksan-fuelcell.github.io/work.html (`work.html`): 직원 전용. 재고실사·잠재위험·자료실, 관리자는 사진 전달
+- **퓨얼셀 현장** https://iksan-fuelcell.github.io/work.html (`work.html`): 직원 전용. 재고실사·잠재위험·자료실, 관리자는 사진 전달. 직원은 퓨얼셀팀 홈의 [직원용 앱 → 다운로드]에서 설치
 
 디자인은 `app.css`, 동작은 `app.js` 를 함께 씁니다(`FIELD` 가 true 면 현장 앱). 고치면 두 html 의 `?v=` 숫자와 `sw.js` 의 `CACHE`·`SHELL` 숫자를 같이 올립니다.
 안드로이드 앱도 두 개입니다: `android/app` → `app/fuelcell-team.apk`, `android/field` → `app/fuelcell-field.apk` (서명키는 같음).

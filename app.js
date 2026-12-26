@@ -18,6 +18,13 @@ function refreshInstall(){
 }
 window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); installEvt=e; refreshInstall(); });
 window.addEventListener('appinstalled',function(){ installEvt=null; refreshInstall(); toast('앱이 설치되었습니다.'); });
+/* 안드로이드 앱 파일 받기 + 설치 순서 */
+function apkSteps(url,nm){
+  return '<a class="btn full" id="apkGo" href="'+url+'" download="'+nm+'.apk" style="height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none">'+nm+' 앱 다운로드</a>'+
+      '<ol class="isteps" style="margin-top:12px"><li>내려받은 <b>'+nm+'.apk</b> 를 누릅니다. (알림창 또는 “내 파일 → 다운로드”)</li>'+
+      '<li>“출처를 알 수 없는 앱” 창이 나오면 <b>설정 → 이 출처 허용</b>을 켜고 돌아와 <b>설치</b>를 누릅니다.</li>'+
+      '<li>“Play 프로텍트” 경고가 나오면 <b>자세히 → 무시하고 설치</b>를 누릅니다. (사내 제작 앱에 표시되는 안내입니다)</li></ol>';
+}
 function doInstall(){
   var url=location.origin+location.pathname, body;
   var andr=uaHas(/Android/i)&&!uaHas(/KAKAOTALK/i);
@@ -27,10 +34,7 @@ function doInstall(){
     ? '<ol class="isteps"><li>아래쪽 <b>메뉴 ☰</b> 를 누릅니다.</li><li><b>“현재 페이지 추가” → “홈 화면”</b>을 누르고 <b>추가</b>를 누릅니다.</li></ol>'
     : '<ol class="isteps"><li>크롬 오른쪽 위 <b>⋮ 메뉴</b>를 누릅니다.</li><li><b>“홈 화면에 추가”</b>를 누르고, 고르는 창이 나오면 <b>“바로가기 만들기”</b> → <b>추가</b>를 누릅니다.</li></ol>';
   if(andr){
-    body='<a class="btn full" id="apkGo" href="'+APK_URL+'" download="'+APP_NM+'.apk" style="height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none">안드로이드 앱 다운로드</a>'+
-      '<ol class="isteps" style="margin-top:12px"><li>내려받은 <b>'+APP_NM+'.apk</b> 를 누릅니다. (알림창 또는 “내 파일 → 다운로드”)</li>'+
-      '<li>“출처를 알 수 없는 앱” 창이 나오면 <b>설정 → 이 출처 허용</b>을 켜고 돌아와 <b>설치</b>를 누릅니다.</li>'+
-      '<li>“Play 프로텍트” 경고가 나오면 <b>자세히 → 무시하고 설치</b>를 누릅니다. (사내 제작 앱에 표시되는 안내입니다)</li></ol>'+
+    body=apkSteps(APK_URL,APP_NM)+
       '<details style="margin-top:12px"><summary class="muted" style="cursor:pointer">앱 파일 설치가 막혀 있으면 (회사폰 등)</summary>'+
       (installEvt?'<button class="btn ghost full" id="instGo" style="margin-top:10px">브라우저로 설치하기</button>':'')+
       '<p class="muted" style="margin:10px 0 6px">아래처럼 <b>홈 화면에 추가</b>해도 앱처럼 쓸 수 있습니다.</p>'+fb+'</details>';
@@ -54,6 +58,25 @@ function doInstall(){
   if($('openExt')) $('openExt').onclick=function(){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(url); };
 }
 if($('instLogin')) $('instLogin').onclick=doInstall;
+/* 퓨얼셀팀 앱 → 직원용 앱(퓨얼셀 현장) 다운로드 */
+function getFieldApp(){
+  var url=new URL('work.html',location.href).href, go2=url+'?install=1', ios=isIOS(), kakao=uaHas(/KAKAOTALK/i), alone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true, body;
+  if(!kakao&&!uaHas(/Android/i)&&!(ios&&alone)){ location.href=go2; return; }
+  if(kakao) body='<p>카카오톡 내 화면에서는 설치할 수 없습니다.</p><button class="btn full" id="openExt" style="margin-top:14px">다른 브라우저로 열기</button>';
+  else if(ios) body='<ol class="isteps"><li>아래 버튼으로 주소를 복사합니다.</li><li><b>사파리</b>를 열어 주소창에 붙여넣습니다.</li><li><b>공유 버튼</b> <span class="ikey">⬆︎</span> → <b>“홈 화면에 추가”</b> → <b>추가</b>를 누릅니다.</li></ol><button class="btn full" id="faCp" style="margin-top:14px">주소 복사</button><p class="muted" style="margin-top:8px;overflow-wrap:anywhere">'+esc(url)+'</p>';
+  else body=apkSteps('app/fuelcell-field.apk','퓨얼셀 현장')+'<p class="muted" style="margin-top:12px">앱 파일 설치가 막혀 있으면 <a href="'+esc(go2)+'">다른 방법으로 설치</a>합니다.</p>';
+  modal('<h2>직원용 앱 다운로드</h2><div class="istbody">'+body+'</div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+  if($('openExt')) $('openExt').onclick=function(){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(go2); };
+  if($('faCp')) $('faCp').onclick=function(){ try{ navigator.clipboard.writeText(url).then(function(){ toast('주소를 복사했습니다.'); },function(){ toast('아래 주소를 길게 눌러 복사해 주십시오.'); }); }catch(e){ toast('아래 주소를 길게 눌러 복사해 주십시오.'); } };
+}
+function fieldCard(){
+  return '<section class="card fa"><img src="field-192.png" alt="" width="56" height="56"><div class="fa-t"><b>직원용 앱</b><span>재고실사 · 잠재위험 · 자료실</span></div><div class="fa-b"><button class="btn" id="faGet">다운로드</button><a class="btn ghost" href="work.html">바로 열기</a></div></section>';
+}
+/* 직원용 앱 다운로드 버튼으로 들어온 경우: 설치 안내를 바로 표시 */
+if(FIELD&&/[?&]install=1/.test(location.search)){ try{ history.replaceState(null,'','work.html'+location.hash); }catch(e){}
+  setTimeout(function(){ if(isIOS()||uaHas(/Android|KAKAOTALK/i)) return doInstall();
+    var m=modal('<h2>퓨얼셀 현장 앱 설치</h2><p class="kinfo">설치하면 바탕화면에 아이콘이 생깁니다. 사번과 비밀번호는 퓨얼셀팀과 같습니다.</p><div class="acts"><button class="btn ghost" data-close>닫기</button><button class="btn" id="faDo">설치</button></div>');
+    $('faDo').onclick=function(){ m.close(); doInstall(); }; },300); }
 refreshInstall();
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(function(){});
 
@@ -205,7 +228,7 @@ function buildChrome(){
     mdl.el.querySelectorAll('[data-mm]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); mdl.close(); go(a.dataset.mm); }; }); };
   var who = u.guest ? '<div class="me"><i>손님</i><div><b>게스트</b><span>비회원</span></div></div><button id="loginLink">'+ICON.user+'<span>로그인</span></button>'
     : '<div class="me"><i>'+esc(String(u.name||'').slice(-2))+'</i><div><b>'+esc(u.name)+'님</b><span>'+esc(u.role)+'</span></div></div><button id="pwLink" title="내 정보" aria-label="내 정보">'+ICON.user+'<span>내 정보</span></button><button id="logoutLink">'+ICON.out+'<span>로그아웃</span></button>';
-  $('who').innerHTML=(!FIELD&&!u.guest?'<button id="fieldLink" title="현장 앱" aria-label="현장 앱">'+ICON.stock+'<span>현장 앱</span></button>':'')+(FIELD&&can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
+  $('who').innerHTML=(!FIELD&&!u.guest?'<button id="fieldLink" title="직원용 앱 열기" aria-label="직원용 앱 열기">'+ICON.stock+'<span>직원용 앱</span></button>':'')+(FIELD&&can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
     '<button id="instHead" class="hidden" title="앱 설치" aria-label="앱 설치">'+ICON.install+'<span>앱 설치</span></button>'+who;
   $('instHead').onclick=doInstall; refreshInstall();
   if($('xHead')) $('xHead').onclick=openXPanel;
@@ -280,6 +303,7 @@ function renderHome(){
   var inBottom=(MENU.length>5?MENU.slice(0,4):MENU).map(function(x){return x[0];});
   var quick=['schedule','org','praise','voice','notice','kpi'].filter(function(k){ return inBottom.indexOf(k)<0&&MENU.some(function(x){return x[0]===k;}); }).slice(0,5);
   if(quick.length) h+='<nav class="qk">'+quick.map(function(k){ var mm=MENU.filter(function(x){return x[0]===k;})[0]; return '<a href="#'+k+'">'+ICON[k]+'<span>'+mm[1]+'</span></a>'; }).join('')+'</nav>';
+  if(!D.user.guest) h+=fieldCard();
   h+='<div class="hgrid'+(D.notices&&D.events?'':' one')+'">';
   if(D.notices){
     var ns=sortedNotices();
@@ -303,7 +327,7 @@ function renderHome(){
   if(D.kpi) h+='<section class="card hc hk"><div class="hc-h"><b>'+(m+1)+'월 KPI 현황</b>'+(can('kpi')?'<a href="#kpi">더보기</a>':'')+'</div>'+kpiMiniHtml(m)+'</section>';
   h+='<section class="card hc about"><div class="hc-h"><b>담당 업무</b></div>'+(i['팀소개']?'<p class="esc-nl">'+esc(i['팀소개'])+'</p>':'')+'<div class="svcs">'+
     D.services.map(function(sv){ return '<div class="sv"><small>'+esc(sv.group||'')+'</small><b>'+esc(sv.title)+'</b><span>'+esc(sv.desc)+'</span></div>'; }).join('')+'</div></section>';
-  $('main').innerHTML=h;
+  $('main').innerHTML=h; if($('faGet')) $('faGet').onclick=getFieldApp;
   bindKpiNav();
 }
 /* ---------- 현장 앱 홈: 큰 버튼 ---------- */
