@@ -74,7 +74,7 @@ const ACTIONS = {
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
   getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
-  getStock: getStock, getStockResult: getStockResult, startStock: startStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
+  getStock: getStock, getStockResult: getStockResult, startStock: startStock, assignStock: assignStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
   getParts: getParts, getPartThumbs: getPartThumbs, getPartPhoto: getPartPhoto, addPartPhoto: addPartPhoto, okPartPhoto: okPartPhoto, deletePartPhoto: deletePartPhoto,
   recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
@@ -906,10 +906,12 @@ function deleteTransfer(token, id) {
  * [실사_번호] 탭: 그 실사의 품목 (위치마다 한 줄). 실사를 시작할 때 자동으로 만들어짐
  * [재고실사기록] 탭: 누가 언제 몇 개를 입력했는지 모두 남김
  * · 전산 수량·다른 사람이 센 수량은 관리자에게만 보냄 (직원 화면에는 서버에서부터 보내지 않음)
- * · 품번을 누르면 '실사중'으로 잠기고, CONFIG.STOCK_LOCK_MIN 분이 지나면 자동으로 풀림 */
-const SK = { N: 0, P: 1, NAME: 2, LOC: 3, SYS: 4, UNUSED: 5, QTY: 6, ST: 7, SABUN: 8, WHO: 9, AT: 10, MEMO: 11, PREV: 12, PREVWHO: 13, LOCK: 14 };
-const SKCOLS = 15;
-const SK_HEAD = ['번호', '품번', '품명', '위치', '전산수량', '(미사용)', '실사수량', '상태', '사번', '실사자', '실사시각', '메모', '이전수량', '이전실사자', '잠금시각'];
+ * · 직원에게는 일치 여부만 알려 줌 (본인이 센 줄만, 얼마나 다른지는 보내지 않음)
+ * · 담당을 지정한 실사는 직원에게 본인 담당 줄만 보냄. 지정이 하나도 없으면 모두에게 전체를 보냄
+ * · 세는 단위는 위치 한 줄. 줄을 누르면 '실사중'으로 잠기고, CONFIG.STOCK_LOCK_MIN 분이 지나면 자동으로 풀림 */
+const SK = { N: 0, P: 1, NAME: 2, LOC: 3, SYS: 4, UNUSED: 5, QTY: 6, ST: 7, SABUN: 8, WHO: 9, AT: 10, MEMO: 11, PREV: 12, PREVWHO: 13, LOCK: 14, ASG: 15, ASGWHO: 16, TRY: 17 };
+const SKCOLS = 18;
+const SK_HEAD = ['번호', '품번', '품명', '위치', '전산수량', '(미사용)', '실사수량', '상태', '사번', '실사자', '실사시각', '메모', '이전수량', '이전실사자', '잠금시각', '담당사번', '담당자', '입력횟수'];
 const SS_ = { ID: 0, TITLE: 1, MODE: 2, START: 3, BY: 4, STATUS: 5, END: 6, COUNT: 7 };
 function stockSheet_() { return ensureSheet_('재고실사', ['번호', '제목', '전산수량 방식(위치별/합계)', '시작', '시작한 사람', '상태', '종료', '줄 수']); }
 function stockLogSheet_() { return ensureSheet_('재고실사기록', ['시각', '실사번호', '품번', '위치', '수량', '사번', '이름', '메모', '구분']); }
@@ -938,16 +940,37 @@ function stockState_(r) {
 }
 /** 잠금을 풀었을 때 돌아갈 상태 */
 function stockBase_(r) { return qty_(r[SK.QTY]) != null ? '완료' : qty_(r[SK.PREV]) != null ? '재확인' : ''; }
-function stockVer_() { return (PropertiesService.getScriptProperties().getProperty('stock_ver') || '0') + '.' + Math.floor(Date.now() / 300000); }
+function stockVer_() { return 'b' + (PropertiesService.getScriptProperties().getProperty('stock_ver') || '0') + '.' + Math.floor(Date.now() / 300000); }
 function stockBump_() { PropertiesService.getScriptProperties().setProperty('stock_ver', Date.now().toString(36) + Math.floor(Math.random() * 1000)); }
-function stockItems_(sh, me, admin) {
-  return stockRows_(sh).map(r => {
+/** 줄마다 전산과 맞는지: 'ok' | 'diff' | 'part'(합계 방식에서 다른 위치가 아직 남음) */
+function stockCheck_(rows, mode) {
+  const g = {}, r6 = v => Math.round(v * 1e6) / 1e6;
+  if (mode === 'total') rows.forEach(r => { const k = 'k' + r[SK.P], x = g[k] = g[k] || { q: 0, s: 0, left: 0 }, q = qty_(r[SK.QTY]); if (q == null) x.left++; else x.q += q; x.s += qty_(r[SK.SYS]) || 0; });
+  return r => {
+    const q = qty_(r[SK.QTY]); if (q == null) return '';
+    if (mode !== 'total') return r6(q - (qty_(r[SK.SYS]) || 0)) === 0 ? 'ok' : 'diff';
+    const x = g['k' + r[SK.P]]; return x.left ? 'part' : r6(x.q - x.s) === 0 ? 'ok' : 'diff';
+  };
+}
+function stockAssigned_(rows) { return rows.some(r => String(r[SK.ASG] || '')); }
+function stockAsg_(r) { return String(r[SK.ASG] || '').toUpperCase(); }
+function stockItems_(rows, mode, me, admin) {
+  const chk = stockCheck_(rows, mode), only = !admin && stockAssigned_(rows), out = [];
+  rows.forEach(r => {
     const st = stockState_(r), mine = !!st && st !== '재확인' && String(r[SK.SABUN]).toUpperCase() === me;
+    if (only && !mine && stockAsg_(r) !== me) return;
     const o = { n: Number(r[SK.N]), p: String(r[SK.P]), nm: String(r[SK.NAME]), loc: String(r[SK.LOC]), st: st, who: st && st !== '재확인' ? String(r[SK.WHO]) : '', mine: mine };
-    if (mine || admin) { o.qty = qty_(r[SK.QTY]); o.memo = String(r[SK.MEMO] || ''); }
-    if (admin) { o.sys = qty_(r[SK.SYS]); o.at = String(r[SK.AT] || ''); o.prev = qty_(r[SK.PREV]); o.prevWho = String(r[SK.PREVWHO] || ''); }
-    return o;
+    if (mine || admin) { o.qty = qty_(r[SK.QTY]); o.memo = String(r[SK.MEMO] || ''); o.tries = Number(r[SK.TRY]) || 0; if (st === '완료') o.chk = chk(r); }
+    if (admin) { o.sys = qty_(r[SK.SYS]); o.at = String(r[SK.AT] || ''); o.prev = qty_(r[SK.PREV]); o.prevWho = String(r[SK.PREVWHO] || ''); o.asg = stockAsg_(r); o.asgWho = String(r[SK.ASGWHO] || ''); }
+    out.push(o);
   });
+  return out;
+}
+/** 실사를 맡길 수 있는 회원 (재고실사 권한이 있는 승인된 회원) */
+function stockStaff_() {
+  const roles = roles_();
+  return users_().filter(u => { const n = String(u.r[U.ROLE]).trim() || '직원'; return status_(u) === ST.OK && n !== '게스트' && roles[n] && roles[n].stock; })
+    .map(u => ({ s: u.sabun.toUpperCase(), n: String(u.r[U.NAME]) }));
 }
 
 /** 실사 화면 자료. ver 이 그대로면 품목을 다시 보내지 않음 (휴대폰이 자주 확인해도 가볍게) */
@@ -956,10 +979,10 @@ function getStock(token, ver) {
   const now = stockVer_();
   if (ver && ver === now) return { ok: true, same: true, ver: now };
   const admin = !!u.s.perms.stockAdmin, list = stockList_(), cur = list.find(x => x.open) || null;
-  const sh = cur && stockTab_(cur.id);
-  return { ok: true, ver: now, lockMin: CONFIG.STOCK_LOCK_MIN, maxRows: CONFIG.STOCK_MAX_ROWS,
-    cur: sh ? { id: cur.id, title: cur.title, mode: cur.mode, start: cur.start, by: cur.by } : null,
-    items: sh ? stockItems_(sh, me_(u.s), admin) : [],
+  const sh = cur && stockTab_(cur.id), rows = sh ? stockRows_(sh) : [];
+  return { ok: true, v: 2, ver: now, staff: admin ? stockStaff_() : undefined, me: admin ? me_(u.s) : undefined, lockMin: CONFIG.STOCK_LOCK_MIN, maxRows: CONFIG.STOCK_MAX_ROWS,
+    cur: sh ? { id: cur.id, title: cur.title, mode: cur.mode, start: cur.start, by: cur.by, asg: stockAssigned_(rows) } : null,
+    items: stockItems_(rows, cur && cur.mode, me_(u.s), admin),
     past: admin ? list.filter(x => !x.open).reverse().map(x => ({ id: x.id, title: x.title, start: x.start, end: x.end, count: x.count })) : [] };
 }
 /** 끝난 실사 결과 보기 (관리자) */
@@ -967,7 +990,7 @@ function getStockResult(token, id) {
   const u = stockUser_(token, true); if (u.bad) return u.bad;
   const x = stockList_().find(y => y.id === String(id)), sh = x && stockTab_(x.id);
   if (!sh) return { ok: false, message: '실사 자료를 찾을 수 없습니다.' };
-  return { ok: true, cur: { id: x.id, title: x.title, mode: x.mode, start: x.start, by: x.by, end: x.end }, items: stockItems_(sh, me_(u.s), true) };
+  return { ok: true, cur: { id: x.id, title: x.title, mode: x.mode, start: x.start, by: x.by, end: x.end }, items: stockItems_(stockRows_(sh), x.mode, me_(u.s), true) };
 }
 /** 실사 시작 (관리자): d = {title, mode:'loc'|'total', rows:[[품번,품명,위치,전산수량], …]} */
 function startStock(token, d) {
@@ -1003,45 +1026,61 @@ function startStock(token, d) {
     return { ok: true, id: id };
   } finally { lock.releaseLock(); }
 }
-/** 진행 중인 실사에서 품번 하나의 줄들을 찾아 fn 실행 (잠금 안에서) */
-function withStock_(token, id, p, admin, fn) {
+/** 담당 지정 (관리자): list = [[줄 번호, 사번], …]. 사번이 비어 있으면 지정 해제 */
+function assignStock(token, id, list) {
+  return withStock_(token, id, null, true, x => {
+    const staff = {}, want = {}; stockStaff_().forEach(u => { staff[u.s] = u.n; });
+    (Array.isArray(list) ? list : []).forEach(v => { if (Array.isArray(v)) want[Number(v[0])] = String(v[1] == null ? '' : v[1]).trim().toUpperCase(); });
+    if (Object.keys(want).some(n => want[n] && staff[want[n]] === undefined)) return { ok: false, message: '재고실사를 할 수 없는 회원이 있습니다. 새로고침한 뒤 다시 지정해 주십시오.' };
+    let n = 0;
+    x.all.forEach(r => { const s = want[Number(r[SK.N])]; if (s === undefined || s === stockAsg_(r)) return; r[SK.ASG] = s; r[SK.ASGWHO] = s ? staff[s] : ''; n++; });
+    if (n) {
+      x.sh.getRange(1, 1, 1, SKCOLS).setValues([SK_HEAD]);
+      x.sh.getRange(2, SK.ASG + 1, x.all.length, 2).setValues(x.all.map(r => [txt_(r[SK.ASG]), txt_(r[SK.ASGWHO])]));
+    }
+    return { ok: true, count: n, changed: n > 0 };
+  });
+}
+/** 진행 중인 실사에서 품번의 줄들(n 이 있으면 그 줄 하나)을 찾아 fn 실행 (잠금 안에서) */
+function withStock_(token, id, p, admin, fn, n) {
   const u = stockUser_(token, admin); if (u.bad) return u.bad;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const cur = stockList_().find(x => x.open), sh = cur && cur.id === String(id) && stockTab_(cur.id);
     if (!sh) return { ok: false, closed: true, message: '종료된 실사입니다.' };
     const all = stockRows_(sh), idx = [];
-    if (p != null) { all.forEach((r, i) => { if (String(r[SK.P]) === String(p)) idx.push(i); }); if (!idx.length) return { ok: false, message: '품번을 찾을 수 없습니다.' }; }
+    if (p != null) { all.forEach((r, i) => { if (String(r[SK.P]) === String(p) && (n == null || Number(r[SK.N]) === Number(n))) idx.push(i); }); if (!idx.length) return { ok: false, message: '품번을 찾을 수 없습니다.' }; }
     const res = fn({ s: u.s, me: me_(u.s), sh: sh, cur: cur, all: all, rows: idx.map(i => all[i]),
-      write: r => { const v = r.slice(SK.QTY); [SK.SABUN, SK.WHO, SK.AT, SK.MEMO, SK.PREVWHO].forEach(k => { v[k - SK.QTY] = txt_(v[k - SK.QTY]); }); sh.getRange(all.indexOf(r) + 2, SK.QTY + 1, 1, SKCOLS - SK.QTY).setValues([v]); } });
+      write: r => { const v = r.slice(SK.QTY); [SK.SABUN, SK.WHO, SK.AT, SK.MEMO, SK.PREVWHO, SK.ASG, SK.ASGWHO].forEach(k => { v[k - SK.QTY] = txt_(v[k - SK.QTY]); }); sh.getRange(all.indexOf(r) + 2, SK.QTY + 1, 1, SKCOLS - SK.QTY).setValues([v]); } });
     if (res.changed) stockBump_();
     delete res.changed;
     return res;
   } finally { lock.releaseLock(); }
 }
-/** 품번 누르기: '실사중'으로 잠금 */
-function claimStock(token, id, p) {
+/** 누르기: '실사중'으로 잠금 */
+function claimStock(token, id, p, n) {
   return withStock_(token, id, p, false, x => {
     const st = stockState_(x.rows[0]), who = String(x.rows[0][SK.WHO]), mine = String(x.rows[0][SK.SABUN]).toUpperCase() === x.me;
     if (st === '실사중' && !mine) return { ok: false, taken: true, message: who + '님이 실사 중인 품번입니다.' };
     if (st === '완료' && !mine) return { ok: false, taken: true, message: who + '님이 실사를 마친 품번입니다.' };
-    // 한 사람은 한 품번만 잡음: 전에 잡아 둔 다른 품번은 풀어 줌
-    x.all.filter(r => String(r[SK.P]) !== String(p) && String(r[SK.ST]) === '실사중' && String(r[SK.SABUN]).toUpperCase() === x.me).forEach(r => { unlock_(r); x.write(r); });
+    if (!mine && !x.s.perms.stockAdmin && stockAssigned_(x.all) && x.rows.some(r => stockAsg_(r) !== x.me)) return { ok: false, taken: true, message: '담당이 바뀐 품목입니다.' };
+    // 한 사람은 하나만 잡음: 전에 잡아 둔 다른 줄은 풀어 줌
+    x.all.filter(r => x.rows.indexOf(r) < 0 && String(r[SK.ST]) === '실사중' && String(r[SK.SABUN]).toUpperCase() === x.me).forEach(r => { unlock_(r); x.write(r); });
     x.rows.forEach(r => { r[SK.ST] = '실사중'; r[SK.SABUN] = x.me; r[SK.WHO] = x.s.name; r[SK.LOCK] = Date.now(); x.write(r); });
     return { ok: true, changed: true };
-  });
+  }, n);
 }
 function unlock_(r) { r[SK.ST] = stockBase_(r); r[SK.LOCK] = ''; if (r[SK.ST] !== '완료') { r[SK.SABUN] = ''; r[SK.WHO] = ''; } }
 /** 잠금 풀기: 본인 또는 관리자 */
-function releaseStock(token, id, p) {
+function releaseStock(token, id, p, n) {
   return withStock_(token, id, p, false, x => {
     if (String(x.rows[0][SK.ST]) !== '실사중') return { ok: true };
     if (String(x.rows[0][SK.SABUN]).toUpperCase() !== x.me && !x.s.perms.stockAdmin) return { ok: false, message: '다른 직원이 실사 중인 품번입니다.' };
     x.rows.forEach(r => { unlock_(r); x.write(r); });
     return { ok: true, changed: true };
-  });
+  }, n);
 }
-/** 수량 저장: d = {id, p, counts:[{n, qty}], memo, cid}. 모든 위치의 수량이 있어야 함 */
+/** 수량 저장: d = {id, p, n, counts:[{n, qty}], memo, cid}. n 이 있으면 그 위치 하나, 없으면 품번의 모든 위치 */
 function saveStock(token, d) {
   d = d || {};
   const cid = String(d.cid || '').slice(0, 40), cache = CacheService.getScriptCache();
@@ -1060,19 +1099,23 @@ function saveStock(token, d) {
       x.rows.forEach(r => { toRecheck_(r); x.write(r); });
       return { ok: true, dup: true, changed: true, message: '다른 직원이 입력한 수량과 달라 재확인으로 바뀌었습니다.' };
     }
-    x.rows.forEach(r => { r[SK.QTY] = val[Number(r[SK.N])]; r[SK.ST] = '완료'; r[SK.SABUN] = x.me; r[SK.WHO] = x.s.name; r[SK.AT] = at; r[SK.MEMO] = memo; r[SK.LOCK] = ''; x.write(r); });
-    return { ok: true, changed: true };
-  });
+    x.rows.forEach(r => { const old = qty_(r[SK.QTY]), v = val[Number(r[SK.N])];
+      if (old != null && old !== v) { r[SK.PREV] = old; r[SK.PREVWHO] = x.s.name; }   // 다시 세어 고친 경우 앞의 수량을 남김
+      r[SK.TRY] = (Number(r[SK.TRY]) || 0) + 1; r[SK.QTY] = v; r[SK.ST] = '완료'; r[SK.SABUN] = x.me; r[SK.WHO] = x.s.name; r[SK.AT] = at; r[SK.MEMO] = memo; r[SK.LOCK] = ''; x.write(r); });
+    return { ok: true, chk: stockCheck_(x.all, x.cur.mode)(x.rows[0]), changed: true };
+  }, d.n);
 }
 function toRecheck_(r) {
   if (qty_(r[SK.QTY]) != null) { r[SK.PREV] = r[SK.QTY]; r[SK.PREVWHO] = r[SK.WHO]; }
   r[SK.QTY] = ''; r[SK.ST] = '재확인'; r[SK.SABUN] = ''; r[SK.WHO] = ''; r[SK.AT] = ''; r[SK.LOCK] = '';
 }
-/** 재확인 요청 (관리자): 완료된 품번을 다시 세도록 돌림 */
+/** 재확인 요청 (관리자): 완료된 품번을 다시 세도록 돌림. 위치별 방식이면 다른 위치만 돌리고, 모두 맞으면 전부 돌림 */
 function recheckStock(token, id, list) {
   const want = {}; (Array.isArray(list) ? list : []).forEach(p => { want['k' + p] = 1; });
   return withStock_(token, id, null, true, x => {
-    const rows = x.all.filter(r => want['k' + r[SK.P]] && stockState_(r) === '완료' && String(r[SK.ST]) === '완료'), n = {};
+    const chk = stockCheck_(x.all, x.cur.mode), done = x.all.filter(r => want['k' + r[SK.P]] && String(r[SK.ST]) === '완료'), bad = {}, n = {};
+    if (x.cur.mode !== 'total') done.forEach(r => { if (chk(r) === 'diff') bad['k' + r[SK.P]] = 1; });
+    const rows = done.filter(r => !bad['k' + r[SK.P]] || chk(r) === 'diff');
     rows.forEach(r => { toRecheck_(r); x.write(r); n[r[SK.P]] = 1; });
     return { ok: true, count: Object.keys(n).length, changed: rows.length > 0 };
   });

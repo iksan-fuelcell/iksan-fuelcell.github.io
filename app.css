@@ -997,6 +997,12 @@ button.kit:hover{border-color:var(--main)}
 .kst{display:inline-block;font-size:13px;font-weight:700;border-radius:7px;padding:4px 9px;white-space:nowrap;text-align:center;line-height:1.35}
 .kst.go{background:var(--main);color:#fff}.kst.run{background:#D9DCE3;color:var(--ink-2)}.kst.G{background:var(--good-bg);color:var(--good)}.kst.Y{background:var(--warn-bg);color:var(--warn)}.kst.R{background:var(--bad-bg);color:var(--bad)}.kst.N{background:var(--none-bg);color:var(--none)}
 .kmore{margin:14px auto 0;display:flex}
+/* 위치 한 줄씩 실사: 위치를 크게, 일치 초록 / 다름 노랑 */
+.kl{display:block;font-size:15px;font-weight:800;color:var(--brand-ink);letter-spacing:-.01em;overflow-wrap:anywhere}.kn{display:block;margin-top:3px;font-size:14.5px;font-weight:700;color:var(--ink-2)}
+.kit.ok{background:#E9F7F0;border-color:#9AD5B8}.kit.df{background:#FFF6D6;border-color:#EBC445}.kit.ok .kst.G{background:var(--good);color:#fff}.kit.df .kst.Y{background:#F2C230;color:#3D2C00}
+/* 담당 지정 */
+.kasg h2{margin-bottom:4px}.kasg>.muted{line-height:1.6}.kppl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.kppl button{height:44px;padding:0 16px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:15px;font-weight:700;color:var(--ink-2)}.kppl button.on{background:var(--main);border-color:var(--main);color:#fff}
+.kasl{padding:0}.kar{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line)}.kar:first-child{border-top:0}.kar>div{flex:1;min-width:0}.kar b{display:block;font-size:15.5px;font-weight:800;overflow-wrap:anywhere}.kar small{display:block;font-size:13.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kar select{width:132px;flex:none;height:44px;font-size:14.5px;padding:0 10px}
 .kq{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.kq label{flex:1;min-width:0;font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .kq .inp{width:140px;flex:none;height:56px;font-size:22px;font-weight:800;text-align:right}
 .kinfo{margin:10px 0 0;font-size:14px;font-weight:600;color:var(--ink-3);min-height:21px}.kinfo.off{color:var(--warn)}

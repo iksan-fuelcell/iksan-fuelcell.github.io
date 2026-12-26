@@ -75,7 +75,7 @@ function openFieldApp(){
   $('faGet').onclick=function(){ m.close(); getFieldApp(); };
 }
 /* 직원용 앱 다운로드 버튼으로 들어온 경우: 설치 안내를 바로 표시 */
-if(FIELD&&/[?&]install=1/.test(location.search)){ try{ history.replaceState(null,'','work.html'+location.hash); }catch(e){}
+if(FIELD&&/[?&]install=1/.test(location.search)){ try{ history.replaceState(history.state,'','work.html'+location.hash); }catch(e){}
   setTimeout(function(){ if(isIOS()||uaHas(/Android|KAKAOTALK/i)) return doInstall();
     var m=modal('<h2>퓨얼셀 현장 앱 설치</h2><p class="kinfo">설치하면 바탕화면에 아이콘이 생깁니다. 사번과 비밀번호는 퓨얼셀팀과 같습니다.</p><div class="acts"><button class="btn ghost" data-close>닫기</button><button class="btn" id="faDo">설치</button></div>');
     $('faDo').onclick=function(){ m.close(); doInstall(); }; },300); }
@@ -148,14 +148,14 @@ function clearShell(){ try{ store().removeItem(SHELL_KEY); }catch(e){} }
 function enter(){
   var sh=null, mine=token; if(FIELD) try{ sh=JSON.parse(store().getItem(SHELL_KEY)||'null'); }catch(e){}
   var first=location.hash.slice(1)||'home';
-  if(sh&&sh.user&&sh.user.perms&&sh.config){ D={partial:true,user:sh.user,config:sh.config,info:sh.info||{},notices:null,events:null,library:null,praise:null,org:null,posts:null,kpi:null,stock:null,hazard:null,teamSize:0}; showApp(); go(first); }
-  else loading(true);
+  if(sh&&sh.user&&sh.user.perms&&sh.config){ D={partial:true,user:sh.user,config:sh.config,info:sh.info||{},notices:null,events:null,library:null,praise:null,org:null,posts:null,kpi:null,stock:null,hazard:null,teamSize:0}; bkNav=[]; showApp(); go(first,true); }
+  else { bkNav=[]; loading(true); }
   call('getSiteData',token,FIELD?'field':'team').then(function(r){
     if(token!==mine) return; loading(false);
     if(!r.ok&&r.mustChange){ D=null; clearShell(); showLogin(); openPwChange(true); return; }
     if(!r.ok){ if(r.expired!==true&&D) { toast('자료를 불러오지 못했습니다.'); return; } var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; clearShell(); showLogin('로그인이 만료되었습니다. 다시 로그인해 주십시오.'); return; }
     var was=D&&D.partial?route:null; D=compat(r); saveShell(); showApp();
-    if((was==='stock'||was==='parts'||was==='hazard')&&can(was)) markNav(); else go(was||first);
+    if((was==='stock'||was==='parts'||was==='hazard')&&can(was)) markNav(); else go(was||first,true);
     xBoot();
   }).catch(function(e){ if(token!==mine) return; loading(false); console.error(e);
     if(D&&D.partial){ D.failed=true; go(route); toast('인터넷 연결을 확인해 주십시오.'); } else showLogin('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주십시오.'); });
@@ -256,7 +256,7 @@ function markNav(){
   document.querySelectorAll('[data-r]').forEach(function(a){a.classList.toggle('on',a.dataset.r===mr);});
   if($('moreBtn')) $('moreBtn').classList.toggle('on',$('moreBtn').dataset.more.split(',').indexOf(mr)>=0);
 }
-function go(r){
+function go(r,back){
   var ids=MENU.map(function(m){return m[0];});
   var sub=''; if(r&&r.indexOf('kpi/')===0){ sub=r.slice(4); r='kpi'; }
   if(!FIELD&&(r==='stock'||r==='parts'||r==='hazard'||r==='library')){ location.href='work.html#'+r; return; }
@@ -265,8 +265,9 @@ function go(r){
   if(ids.indexOf(r)<0&&r!=='report') r=ids[0]||'none';
   if(r==='stock') stkPast=null;
   if(r==='hazard') hzOpen=null;
+  if(!back) bkPush(r);
   route=r; if(r==='kpi'&&sub) kpiCat=sub;
-  try{ history.replaceState(null,'','#'+r); }catch(e){}
+  bkUrl();
   markNav();
   document.body.classList.toggle('printmode',r==='report');
   if(D.partial&&['home','stock','parts','hazard','none'].indexOf(r)<0){ $('main').innerHTML='<div class="card empty" style="margin-top:20px">'+(D.failed?'불러오지 못했습니다. 인터넷 연결을 확인한 뒤 화면을 다시 열어 주십시오.':'불러오는 중…')+'</div>'; return; }
@@ -274,6 +275,58 @@ function go(r){
     none:function(){$('main').innerHTML='<div class="card empty" style="margin-top:20px">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>';}})[r]();
   window.scrollTo(0,0);
 }
+
+/* =====================================================================
+   뒤로가기: 열린 창 → 상세 화면 → 전에 보던 메뉴 → 홈 순서로 한 단계씩
+   · 화면 단계만큼 브라우저 기록을 미리 쌓아 두고, 뒤로가기가 눌리면 한 단계만 되돌림
+   · 기록은 사용자가 화면을 누를 때만 쌓음 (크롬은 누르지 않고 쌓은 기록을 건너뜀)
+   · 앱에서는 홈에서 한 번 더 눌러야 종료됨
+   ===================================================================== */
+var bkNav=[], bkD=(history.state&&history.state.d)||0, bkSkip=false;
+var bkApp=!!((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true||/^android-app:/.test(document.referrer)), bkSib=location.origin!=='null'&&document.referrer.indexOf(location.origin+'/')===0;   // 두 앱 사이를 오간 경우: 홈에서 뒤로 가면 전에 쓰던 앱으로
+function bkUrl(){ try{ history.replaceState({d:bkD},'','#'+route); }catch(e){} }
+function bkPush(r){
+  if(!D||!route||route==='none') return;
+  if(r===route) return;
+  if(r==='home'){ bkNav=[]; return; }
+  bkNav.push({r:route,c:kpiCat,y:window.scrollY}); if(bkNav.length>30) bkNav.shift();
+}
+function bkIn(){ return !!D&&!$('appView').classList.contains('hidden'); }
+/* 지금 화면에서 뒤로 갈 단계 목록 (맨 위가 먼저) */
+function bkSteps(){
+  var L=[], ms=document.querySelectorAll('.modal');
+  for(var i=ms.length-1;i>=0;i--) L.push({m:ms[i]});
+  if($('lv')) L.push({f:function(){ $('lvX').click(); }});
+  if(!bkIn()) return L;
+  if($('xPanel')&&xOpen) L.push({f:closeXPanel});
+  var b=route==='library'&&libOpen?$('lBack'):route==='hazard'&&hzOpen?$('hzBack'):route==='stock'&&stkPast?$('stkBack'):route==='stock'&&stkAdmin()&&stk&&stk.cur&&stkTab!=='board'?document.querySelector('[data-kt2=board]'):null;
+  if(b) L.push({f:function(){ b.click(); }});
+  bkNav.slice().reverse().forEach(function(){ L.push({f:bkPage}); });
+  if(!bkNav.length&&route!=='home'&&MENU.some(function(m){ return m[0]==='home'; })) L.push({f:bkPage});
+  return L;
+}
+function bkPage(){ var e=bkNav.pop()||{r:'home',c:kpiCat,y:0}; kpiCat=e.c; go(e.r,true); window.scrollTo(0,e.y); }
+function bkModal(m){
+  if(m.bkDirty&&!confirm('입력 중인 내용이 있습니다. 저장하지 않고 닫으시겠습니까?')) return;
+  var c=m.querySelector('[data-close]')||[].slice.call(m.querySelectorAll('.acts button')).filter(function(b){ return /^(취소|닫기)$/.test(b.textContent.trim()); })[0];
+  if(c) c.click(); else if(!m.querySelector('#cCancel')&&m.bkClose) m.bkClose();   // 최초 비밀번호 변경 창은 닫지 않음
+}
+/* 필요한 만큼 기록을 쌓음 */
+function bkSync(){
+  if(bkSkip) return; var need=bkSteps().length+(bkApp&&!bkSib?1:0);
+  try{ while(bkD<need){ bkD++; history.pushState({d:bkD},'',location.href); } }catch(e){}
+}
+document.addEventListener('click',function(){ setTimeout(bkSync,0); },true);
+document.addEventListener('input',function(e){ var m=e.target.closest('.modal'); if(m&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&!/search|checkbox|radio|file/.test(e.target.type)) m.bkDirty=true; });
+window.addEventListener('popstate',function(e){
+  var d=(e.state&&e.state.d)||0, back=d<bkD; bkD=d;
+  if(bkSkip){ bkSkip=false; if(bkIn()) bkUrl(); return; }
+  if(!back) return;
+  var s=bkSteps()[0];
+  if(s){ if(s.m) bkModal(s.m); else s.f(); if(bkIn()) bkUrl(); return; }
+  if(bkApp&&!bkSib){ toast('한 번 더 누르면 앱이 종료됩니다.'); if(bkD>0){ bkSkip=true; history.go(-bkD); } }
+  else history.go(-(bkD+1));   // 남은 기록을 건너뛰고 전에 보던 곳으로
+});
 
 /* =====================================================================
    KPI 평가 (ScoreCard 기준: 100% 이상 GREEN / 85~99% YELLOW / 84% 이하 RED)
@@ -645,6 +698,7 @@ function modal(inner,opts){
   var api={el:m,close:function(){m.remove();}};
   if(!(opts&&opts.locked)) m.addEventListener('click',function(e){ if(e.target===m) api.close(); });
   m.querySelectorAll('[data-close]').forEach(function(b){ b.onclick=api.close; });
+  m.bkClose=api.close; bkSync();
   var f=m.querySelector('input,textarea'); if(f&&!(opts&&opts.nofocus)) setTimeout(function(){f.focus();},50);
   return api;
 }
@@ -1414,7 +1468,7 @@ function loadShared(){
   caches.open('share-inbox').then(function(c){ return c.keys().then(function(keys){
     return Promise.all(keys.map(function(k){ return c.match(k).then(function(r){ return r.blob().then(function(b){ return new File([b],decodeURIComponent(r.headers.get('X-Name')||'사진.jpg'),{type:b.type}); }); }); }))
       .then(function(files){ keys.forEach(function(k){ c.delete(k); }); if(files.length){ addXFiles(files); toast(files.length+'개를 불러왔습니다. 받는 사람을 선택해 주십시오.'); } }); }); });
-  try{ history.replaceState(null,'',location.pathname+'#'+(route||'home')); }catch(e){}
+  try{ history.replaceState(history.state,'',location.pathname+'#'+(route||'home')); }catch(e){}
 }
 
 /* =====================================================================
@@ -1470,11 +1524,13 @@ function renderOrg(){
 
 /* =====================================================================
    재고실사
-   · 직원: 품번을 누르면 다른 직원에게는 '실사 중'으로 잠김 → 위치별 수량 입력 → 저장
+   · 직원: 담당으로 지정된 품목이 위치 순서로 나옴. 위치 한 줄씩 수량 입력 → 저장
+   · 저장한 품목은 전산과 맞으면 초록, 다르면 노랑. 맞는지만 서버가 알려 줌
+   · 서버가 새 버전(stk.v>=2)이 아니면 예전처럼 품번 단위로 동작
    · 저장은 휴대폰에 먼저 보관하고 뒤에서 전송 (인터넷이 끊겨도 입력이 사라지지 않음)
    · 전산 수량은 관리자에게만 옴 (서버가 직원에게는 보내지 않음)
    ===================================================================== */
-var stk=null, stkQ='', stkF='todo', stkTab='board', stkAF='all', stkMax=100, stkTimer=null, stkBusy=false, stkPast=null, stkDraft=null, stkSending=false, stkGen=0, STK_KEY='stk_queue';
+var stk=null, stkQ='', stkF='all', stkA={who:{},from:'',to:'',s:'',f:'all'}, stkTab='board', stkAF='all', stkMax=100, stkTimer=null, stkBusy=false, stkPast=null, stkDraft=null, stkSending=false, stkGen=0, STK_KEY='stk_queue';
 var STK_EX='품번\t품명\t위치\t전산수량\nSAMPLE-001\t(연습) 육각볼트 M8\tA-01-01\t120\nSAMPLE-001\t(연습) 육각볼트 M8\tB-02-03\t80\nSAMPLE-002\t(연습) 평와셔 M8\tA-01-02\t500\nSAMPLE-003\t(연습) 가스켓\tA-02-01\t36\nSAMPLE-004\t(연습) 호스 클램프\tA-03-02\t64\nSAMPLE-005\t(연습) 커넥터\tB-01-01\t45\nSAMPLE-006\t(연습) 브래킷\tC-01-04\t18';
 /* 화면 자료를 다음에 새로 받게 함 (그사이 오던 옛 응답은 버림) */
 function stkStale(){ if(stk) stk.ver=''; stkGen++; }
@@ -1484,22 +1540,40 @@ function stkSetQueue(q){ try{ q.length?store().setItem(STK_KEY,JSON.stringify(q)
 function stkMine(q){ return q.filter(function(x){ return x.user===D.user.name; }); }
 function cmpKo(a,b){ return String(a).localeCompare(String(b),'ko',{numeric:true}); }
 function n0(v){ return v==null?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:3}); }
+function r6(x){ return Math.round(x*1e6)/1e6; }
+function cmpLoc(a,b){ return (a?0:1)-(b?0:1)||cmpKo(a,b); }   // 위치가 없는 줄은 맨 뒤
+/* 아직 전송하지 못한 입력을 반영한 줄 목록 */
+function stkRows(items,cur){
+  var pend={};
+  if(stk&&cur&&stk.cur&&cur.id===stk.cur.id) stkMine(stkQueue()).forEach(function(q){ if(q.id===cur.id) q.counts.forEach(function(c){ pend[c.n]={q:q,qty:c.qty}; }); });
+  return items.map(function(r){ var x=pend[r.n]; if(!x||x.q.p!==r.p) return r; var o={}; for(var k in r) o[k]=r[k]; o.st='완료'; o.mine=true; o.who=D.user.name; o.memo=x.q.memo; o.qty=x.qty; o.chk=''; o.wait=true; return o; });
+}
 /* 품번별로 묶고 맞음·틀림 판정 */
 function stkGroups(items,cur){
-  var map={}, out=[], pend={};
-  if(stk&&cur&&stk.cur&&cur.id===stk.cur.id) stkMine(stkQueue()).forEach(function(q){ if(q.id===cur.id) pend['k'+q.p]=q; });
-  items.forEach(function(r){ var k='k'+r.p, g=map[k]; if(!g){ g=map[k]={p:r.p,nm:r.nm,rows:[],st:r.st,who:r.who,mine:r.mine,memo:r.memo||'',at:r.at||''}; out.push(g); } g.rows.push(r); });
+  var map={}, out=[], uniq=function(a){ return a.filter(function(x,i){ return x&&a.indexOf(x)===i; }); };
+  stkRows(items,cur).forEach(function(r){ var k='k'+r.p, g=map[k]; if(!g){ g=map[k]={p:r.p,nm:r.nm,rows:[]}; out.push(g); } g.rows.push(r); });
   out.forEach(function(g){
-    var q=pend['k'+g.p]; g.wait=!!q;
-    if(q){ g.st='완료'; g.mine=true; g.who=D.user.name; g.memo=q.memo; var v={}; q.counts.forEach(function(c){ v[c.n]=c.qty; }); g.rows=g.rows.map(function(r){ var o={}; for(var k in r) o[k]=r[k]; o.qty=v[r.n]; return o; }); }
-    g.rows.sort(function(a,b){ return cmpKo(a.loc,b.loc); });
-    var f=function(k){ return g.rows.reduce(function(a,r){ return a+(r[k]||0); },0); }, r6=function(x){ return Math.round(x*1e6)/1e6; };
-    g.sys=r6(f('sys')); g.done=g.st==='완료'; g.qty=g.done?r6(f('qty')):null; g.diff=g.done?r6(g.qty-g.sys):null;
+    g.rows.sort(function(a,b){ return cmpLoc(a.loc,b.loc); });
+    var f=function(k){ return g.rows.reduce(function(a,r){ return a+(r[k]||0); },0); }, has=function(st){ return g.rows.some(function(r){ return r.st===st; }); };
+    g.done=g.rows.every(function(r){ return r.st==='완료'; }); g.st=g.done?'완료':has('실사중')?'실사중':has('재확인')?'재확인':'';
+    g.wait=g.rows.some(function(r){ return r.wait; }); g.mine=g.rows.every(function(r){ return r.mine; });
+    g.who=uniq(g.rows.map(function(r){ return g.st==='실사중'&&r.st!=='실사중'?'':r.who; })).join(', '); g.asgWho=uniq(g.rows.map(function(r){ return r.asgWho; })).join(', ');
+    g.memo=uniq(g.rows.map(function(r){ return r.memo; })).join(' / '); g.at=g.rows.reduce(function(a,r){ return r.at>a?r.at:a; },''); g.tries=g.rows.reduce(function(a,r){ return Math.max(a,r.tries||0); },0);
+    g.sys=r6(f('sys')); g.qty=g.done?r6(f('qty')):null; g.diff=g.done?r6(g.qty-g.sys):null;
     g.res=!g.done?'todo':g.diff!==0?'diff':(cur.mode==='loc'&&g.rows.some(function(r){ return r6((r.qty||0)-(r.sys||0))!==0; }))?'loc':'ok';
-    var pv=g.rows.filter(function(r){ return r.prev!=null; }); g.prev=pv.length?r6(f('prev')):null; g.prevWho=pv.length?pv[0].prevWho:'';
+    var pv=g.rows.filter(function(r){ return r.prev!=null; }); g.prev=pv.length?r6(g.rows.reduce(function(a,r){ return a+(r.prev!=null?r.prev:r.qty||0); },0)):null; g.prevWho=uniq(pv.map(function(r){ return r.prevWho; })).join(', ');
   });
-  return out.sort(function(a,b){ return cmpKo(a.rows[0].loc,b.rows[0].loc)||cmpKo(a.p,b.p); });
+  return out.sort(function(a,b){ return cmpLoc(a.rows[0].loc,b.rows[0].loc)||cmpKo(a.p,b.p); });
 }
+/* 실사하기 화면에서 세는 단위: 위치 한 줄 (예전 서버면 품번) */
+function stkNew(){ return !!(stk&&stk.v>=2); }
+function stkUnits(){
+  var L=stkNew()?stkRows(stk.items,stk.cur).map(function(r){ return {p:r.p,nm:r.nm,n:r.n,rows:[r],st:r.st,who:r.who,mine:r.mine,memo:r.memo||'',done:r.st==='완료',wait:!!r.wait,chk:r.st==='완료'&&r.mine&&!r.wait?r.chk||'':'',tries:r.tries||0,asg:r.asg}; }):stkGroups(stk.items,stk.cur);
+  L.forEach(function(g){ g.k=g.n==null?g.p:g.p+'#'+g.n; });
+  if(stkAdmin()&&stkNew()){ var me=stk.me, mine=L.filter(function(g){ return g.asg&&g.asg===me; }); if(mine.length) L=mine; }   // 관리자도 본인 담당이 있으면 그것만
+  return L.sort(function(a,b){ return cmpLoc(a.rows[0].loc,b.rows[0].loc)||cmpKo(a.p,b.p); });
+}
+function stkBad(g){ return g.st==='재확인'||g.chk==='diff'; }
 function stkStats(G){
   var s={all:G.length,done:0,ok:0,loc:0,diff:0,todo:0,run:0,re:0,rate:null};
   G.forEach(function(g){ if(g.st==='실사중') s.run++; if(g.st==='재확인') s.re++; if(!g.done){ s.todo++; return; } s.done++; s[g.res]++; });
@@ -1535,8 +1609,8 @@ function stkFlush(){
     stkSetQueue(stkQueue().filter(function(x){ return x.cid!==q.cid; }));
     if(!r.ok) modal('<h2>저장되지 않았습니다</h2><p style="margin-top:10px;line-height:1.7">품번 <b>'+esc(q.p)+'</b><br>입력 수량 '+q.counts.map(function(c){ return n0(c.qty); }).join(' / ')+'<br>'+esc(r.message)+'</p><p class="muted" style="margin-top:6px">관리자에게 알려 주십시오.</p><div class="acts"><button class="btn" data-close>확인</button></div>');
     else{
-      if(stk) stk.items.forEach(function(i){ if(stk.cur&&stk.cur.id===q.id&&i.p===q.p&&!r.dup){ i.st='완료'; i.mine=true; i.who=D.user.name; i.memo=q.memo; q.counts.forEach(function(c){ if(c.n===i.n) i.qty=c.qty; }); } });
-      if(r.message) toast(r.message);
+      if(stk) stk.items.forEach(function(i){ if(stk.cur&&stk.cur.id===q.id&&i.p===q.p&&!r.dup) q.counts.forEach(function(c){ if(c.n===i.n){ i.st='완료'; i.mine=true; i.who=D.user.name; i.memo=q.memo; i.qty=c.qty; i.chk=r.chk||''; i.tries=(i.tries||0)+1; } }); });
+      if(r.message) toast(r.message); else if(r.chk==='diff') toast((q.loc?q.loc+' · ':'')+q.p+'  전산 수량과 다릅니다. 다시 확인해 주십시오.');
     }
     stkStale(); if(route==='stock'&&!stkPast) stkDraw();
     if(stkMine(stkQueue()).length) stkFlush(); else stkLoad(false);
@@ -1548,37 +1622,48 @@ function stkDraw(){
   var b=$('stkBody'); if(!b||!stk) return;
   var act=document.activeElement, foc=act&&act.id==='stkQ', pos=foc?act.selectionStart:0;
   if(!stk.cur){ stkAdmin()?stkStartForm(b):b.innerHTML='<div class="card empty">진행 중인 재고실사가 없습니다.</div>'; return; }
-  var G=stkGroups(stk.items,stk.cur), s=stkStats(G), wait=stkMine(stkQueue()).length, adm=stkAdmin(), w=s.all?s.done/s.all*100:0;
-  var h='<div class="card kprog"><div class="kt"><b>'+esc(stk.cur.title)+'</b><span>'+n0(s.done)+' / '+n0(s.all)+' 품번</span></div><div class="kbar"><i style="width:'+w+'%"></i></div>'+
-    '<div class="muted">남은 품번 '+n0(s.todo)+(s.run?' · 실사 중 '+s.run:'')+(s.re?' · 재확인 '+s.re:'')+'</div>'+
+  if(!stkPast&&act&&act.tagName==='SELECT'&&b.contains(act)) return;   // 담당을 고르는 중에는 다시 그리지 않음
+  var adm=stkAdmin(); if(!adm||(stkTab==='assign'&&!stkNew())) stkTab=adm?'board':'count';
+  var cnt=stkTab==='count', G=cnt?stkUnits():stkGroups(stk.items,stk.cur), s=stkStats(G), wait=stkMine(stkQueue()).length, w=s.all?s.done/s.all*100:0, nw=stkNew(), un=cnt&&nw?'품목':'품번', df=cnt?G.filter(function(g){ return g.chk==='diff'; }).length:0;
+  var h='<div class="card kprog"><div class="kt"><b>'+esc(stk.cur.title)+'</b><span>'+n0(s.done)+' / '+n0(s.all)+' '+un+'</span></div><div class="kbar"><i style="width:'+w+'%"></i></div>'+
+    '<div class="muted">'+(cnt&&nw&&stk.cur.asg&&!adm?'내 담당 · ':'')+'남은 '+un+' '+n0(s.todo)+(s.run?' · 실사 중 '+s.run:'')+(s.re?' · 재확인 '+s.re:'')+(df?' · 수량 다름 '+n0(df):'')+'</div>'+
     (wait?'<div class="kwait">전송 대기 '+wait+'건 · 휴대폰에 보관 중이며 연결되면 자동으로 전송됩니다.</div>':'')+(ptWait.length?'<div class="kwait">사진 '+ptWait.length+'장 전송 대기</div>':'')+'</div>';
-  if(adm) h+='<div class="seg" style="margin-bottom:12px"><button data-kt2="board" class="'+(stkTab==='board'?'on':'')+'">집계</button><button data-kt2="count" class="'+(stkTab==='count'?'on':'')+'">실사하기</button></div>';
-  h+=adm&&stkTab==='board'?stkBoard(G,s,false):stkCountHtml(G,s);
+  if(adm) h+='<div class="seg" style="margin-bottom:12px"><button data-kt2="board" class="'+(stkTab==='board'?'on':'')+'">집계</button>'+(nw?'<button data-kt2="assign" class="'+(stkTab==='assign'?'on':'')+'">담당 지정</button>':'')+'<button data-kt2="count" class="'+(stkTab==='count'?'on':'')+'">실사하기</button></div>';
+  h+=stkTab==='board'?stkBoard(G,s,false):stkTab==='assign'?stkAsgHtml():stkCountHtml(G,s);
   b.innerHTML=h;
   b.querySelectorAll('[data-kt2]').forEach(function(x){ x.onclick=function(){ stkTab=x.dataset.kt2; stkQ=''; stkMax=100; stkDraw(); }; });
-  if(adm&&stkTab==='board') stkBoardBind(G,s,stk.cur,false); else stkCountBind(G);
+  if(stkTab==='board') stkBoardBind(G,s,stk.cur,false); else if(stkTab==='assign') stkAsgBind(); else stkCountBind(G);
   if(foc&&$('stkQ')){ $('stkQ').focus(); try{ $('stkQ').setSelectionRange(pos,pos); }catch(e){} }
 }
 function stkHit(g){ if(!stkQ) return true; var q=stkQ.toLowerCase(); return (g.p+' '+g.nm+' '+g.rows.map(function(r){ return r.loc; }).join(' ')).toLowerCase().indexOf(q)>=0; }
 function stkSearchBind(redraw){ if($('stkQ')) $('stkQ').oninput=function(){ stkQ=this.value.trim(); stkMax=100; redraw(); }; }
 
 /* ---------- 실사하기 (직원) ---------- */
-function stkInF(g){ return stkF==='mine'?g.done&&g.mine:!g.done; }
+function stkInF(g){ return stkF==='mine'?g.done&&g.mine:stkF==='todo'?!g.done:stkF==='bad'?stkBad(g):!g.done||g.mine; }
 function stkCountHtml(G,s){
-  var mine=G.filter(function(g){ return g.done&&g.mine; }).length;
+  var c=function(f){ var o=stkF, n; stkF=f; n=G.filter(stkInF).length; stkF=o; return n; }, bad=c('bad');
   return '<div class="org-tools"><input id="stkQ" type="search" placeholder="품번, 품명, 위치 검색" value="'+esc(stkQ)+'"></div><div class="filters">'+
-    [['todo','실사할 품번',s.todo],['mine','내가 센 품번',mine]].map(function(f){ return '<button data-kf="'+f[0]+'" class="'+(stkF===f[0]?'on':'')+'">'+f[1]+' '+n0(f[2])+'</button>'; }).join('')+'</div><div id="stkList"></div>';
+    [['all','전체',c('all')],['todo','남은 품목',s.todo],['bad','다시 확인',bad],['mine','완료',c('mine')]].filter(function(f){ return f[0]!=='bad'||bad||stkF==='bad'; }).map(function(f){ return '<button data-kf="'+f[0]+'" class="'+(stkF===f[0]?'on':'')+'">'+f[1]+' '+n0(f[2])+'</button>'; }).join('')+'</div><div id="stkList"></div>';
+}
+function stkState(g){
+  if(g.st==='실사중') return g.mine?'<span class="kst go">이어서 입력</span>':'<span class="kst run">실사 중<br>'+esc(g.who)+'</span>';
+  if(g.st==='재확인') return '<span class="kst Y">재확인<br>요청</span>';
+  if(!g.done) return '<span class="kst go">수량 입력</span>';
+  if(g.wait) return '<span class="kst N">전송 대기</span>';
+  if(g.chk==='diff') return '<span class="kst Y">수량 다름<br>'+(g.tries>1?g.tries+'번 입력':'다시 확인')+'</span>';
+  if(g.chk==='part') return '<span class="kst N">입력 완료<br>다른 위치 남음</span>';
+  return '<span class="kst '+(g.chk==='ok'||!stkNew()?'G':'N')+'">'+(g.chk==='ok'?'일치':'완료<br>'+esc(g.who))+'</span>';
 }
 function stkCountBind(G){
+  var nw=stkNew();
   document.querySelectorAll('[data-kf]').forEach(function(b){ b.onclick=function(){ stkF=b.dataset.kf; stkMax=100; stkDraw(); }; });
   var list=function(){
-    var L=G.filter(function(g){ return stkInF(g)&&stkHit(g); }), re=function(g){ return g.st==='재확인'?0:1; }; L.sort(function(a,b){ return re(a)-re(b); });   // 재확인 요청을 맨 위로
-    $('stkList').innerHTML=!L.length?'<div class="card empty">'+(stkF==='todo'&&!stkQ?'남은 품번이 없습니다.':'해당하는 품번이 없습니다.')+'</div>':'<div class="klist">'+L.slice(0,stkMax).map(function(g){
-      var lock=!g.mine&&(g.st==='실사중'||g.done);
-      var st=g.st==='실사중'?(g.mine?'<span class="kst go">이어서 입력</span>':'<span class="kst run">실사 중<br>'+esc(g.who)+'</span>'):g.done?'<span class="kst G">완료<br>'+(g.wait?'전송 대기':esc(g.who))+'</span>':g.st==='재확인'?'<span class="kst Y">재확인</span>':'<span class="kst go">수량 입력</span>';
-      return '<button class="kit'+(lock?' lock':'')+'" data-kp="'+esc(g.p)+'"'+(lock?' aria-disabled="true"':'')+'>'+(can('parts')?ptThumb(g.p):'')+'<span class="ki"><b>'+esc(g.p)+'</b><small>'+esc(g.nm||'-')+'</small><span class="kloc">'+g.rows.map(function(r){ return '<i>'+esc(r.loc||'위치 없음')+(g.done&&g.mine?' · '+n0(r.qty):'')+'</i>'; }).join('')+'</span></span>'+st+'</button>'; }).join('')+'</div>'+(L.length>stkMax?'<button class="btn ghost kmore" id="stkMore">더 보기 ('+n0(L.length-stkMax)+')</button>':'');
-    document.querySelectorAll('[data-kp]').forEach(function(b){ b.onclick=function(e){ if(e.target.closest('.pt-t.on')&&partBy['k'+b.dataset.kp]){ ptOpen(partBy['k'+b.dataset.kp]); return; } var g=G.filter(function(x){ return x.p===b.dataset.kp; })[0];
-      if(b.classList.contains('lock')){ toast(g.who+(g.done?'님이 실사를 마친 품번입니다.':'님이 실사 중인 품번입니다.')); return; }
+    var L=G.filter(function(g){ return stkInF(g)&&stkHit(g); });   // 항상 위치 순서
+    $('stkList').innerHTML=!L.length?'<div class="card empty">'+(!G.length&&stk.cur.asg?'지정된 품목이 없습니다. 관리자에게 확인해 주십시오.':stkF==='todo'&&!stkQ?'남은 품목이 없습니다.':'해당하는 품목이 없습니다.')+'</div>':'<div class="klist">'+L.slice(0,stkMax).map(function(g){
+      var lock=!g.mine&&(g.st==='실사중'||g.done), r0=g.rows[0], loc='<span class="kloc">'+g.rows.map(function(r){ return '<i>'+esc(r.loc||'위치 없음')+(g.done&&g.mine?' · '+n0(r.qty):'')+'</i>'; }).join('')+'</span>';
+      return '<button class="kit'+(lock?' lock':g.chk==='ok'?' ok':stkBad(g)?' df':'')+'" data-kp="'+esc(g.p)+'" data-kk="'+esc(g.k)+'"'+(lock?' aria-disabled="true"':'')+'>'+(can('parts')?ptThumb(g.p):'')+'<span class="ki">'+(nw?'<span class="kl">'+esc(r0.loc||'위치 없음')+'</span>':'')+'<b>'+esc(g.p)+'</b><small>'+esc(g.nm||'-')+'</small>'+(nw?(g.done&&g.mine?'<span class="kn">입력 '+n0(r0.qty)+'</span>':''):loc)+'</span>'+stkState(g)+'</button>'; }).join('')+'</div>'+(L.length>stkMax?'<button class="btn ghost kmore" id="stkMore">더 보기 ('+n0(L.length-stkMax)+')</button>':'');
+    document.querySelectorAll('[data-kk]').forEach(function(b){ b.onclick=function(e){ if(e.target.closest('.pt-t.on')&&partBy['k'+b.dataset.kp]){ ptOpen(partBy['k'+b.dataset.kp]); return; } var g=G.filter(function(x){ return x.k===b.dataset.kk; })[0];
+      if(b.classList.contains('lock')){ toast(g.who+(g.done?'님이 실사를 마친 품목입니다.':'님이 실사 중인 품목입니다.')); return; }
       if(g.wait){ toast('전송이 끝난 뒤 수정할 수 있습니다.'); return; }
       stkOpen(g,L); }; });
     if($('stkMore')) $('stkMore').onclick=function(){ stkMax+=200; list(); };
@@ -1586,9 +1671,9 @@ function stkCountBind(G){
   var list0=list; list=function(){ list0(); ptFillTh(); }; list(); stkSearchBind(list);
 }
 function stkOpen(g,L){
-  var id=stk.cur.id, edit=g.done;
-  var md=modal('<h2>'+esc(g.p)+'</h2><p class="muted" style="margin:4px 0 12px;font-size:15px">'+esc(g.nm||'')+(g.st==='재확인'?' · 재확인 요청 품번':'')+'</p>'+(can('parts')?'<div id="kqP"></div>':'')+
-    g.rows.map(function(r,i){ return '<div class="kq"><label for="kq'+i+'">'+esc(r.loc||'위치 없음')+'</label><input class="inp" id="kq'+i+'" data-n="'+r.n+'" type="text" inputmode="decimal" autocomplete="off" placeholder="수량" value="'+(edit&&r.qty!=null?r.qty:'')+'"></div>'; }).join('')+
+  var id=stk.cur.id, edit=g.done, bad=g.chk==='diff', nw=stkNew();
+  var md=modal('<h2>'+esc(g.p)+'</h2><p class="muted" style="margin:4px 0 12px;font-size:15px">'+esc(g.nm||'')+(g.st==='재확인'?' · 재확인 요청 품목':'')+'</p>'+(bad?'<div class="kwait" style="margin:0 0 12px">'+(g.tries>1?g.tries+'번 입력했으나 전산 수량과 다릅니다. 다시 세어도 같으면 그대로 두고 메모에 이유를 적어 주십시오.':'전산 수량과 다릅니다. 다시 세어 입력해 주십시오.')+' 앞에 입력한 수량 '+n0(g.rows[0].qty)+'</div>':'')+(can('parts')?'<div id="kqP"></div>':'')+
+    g.rows.map(function(r,i){ return '<div class="kq"><label for="kq'+i+'">'+esc(r.loc||'위치 없음')+'</label><input class="inp" id="kq'+i+'" data-n="'+r.n+'" type="text" inputmode="decimal" autocomplete="off" placeholder="수량" value="'+(edit&&!bad&&r.qty!=null?r.qty:'')+'"></div>'; }).join('')+
     (g.rows.length>1?'<div class="kq"><label>합계</label><b id="kqSum" style="font-size:22px">-</b></div>':'')+
     '<label class="f" for="kqM">메모 (선택)</label><input class="inp" id="kqM" maxlength="200" placeholder="파손, 다른 위치에서 발견한 수량 등" value="'+esc(edit?g.memo:'')+'">'+
     '<p class="kinfo" id="kqI">다른 직원과 겹치지 않는지 확인하는 중…</p><div class="err" id="kqE"></div>'+
@@ -1599,9 +1684,9 @@ function stkOpen(g,L){
   function sum(){ if($('kqSum')){ var v=ins.map(function(i){ return num(i.value); }); $('kqSum').textContent=v.some(function(x){ return x!=null; })?n0(v.reduce(function(a,x){ return a+(x||0); },0)):'-'; } }
   function ready(msg,off){ $('kqS').disabled=false; if($('kqN')) $('kqN').disabled=false; $('kqI').textContent=msg; $('kqI').classList.toggle('off',!!off); }
   sum(); ins.forEach(function(i,k){ i.oninput=sum; i.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); if(ins[k+1]) ins[k+1].focus(); else i.blur(); } }; });
-  function setLocal(st){ stk.items.forEach(function(i){ if(i.p===g.p){ i.st=st; i.mine=!!st&&st!=='재확인'; i.who=i.mine?D.user.name:''; } }); }
-  function release(){ call('releaseStock',token,id,g.p).then(function(){ stkStale(); stkLoad(false); }).catch(function(){}); }
-  call('claimStock',token,id,g.p).then(function(r){
+  function setLocal(st){ stk.items.forEach(function(i){ if(i.p===g.p&&(g.n==null||i.n===g.n)){ i.st=st; i.mine=!!st&&st!=='재확인'; i.who=i.mine?D.user.name:''; } }); }
+  function release(){ call('releaseStock',token,id,g.p,g.n).then(function(){ stkStale(); stkLoad(false); }).catch(function(){}); }
+  call('claimStock',token,id,g.p,g.n).then(function(r){
     if(!alive){ if(r.ok&&alive===false&&!claimed) release(); return; }
     if(r.ok){ claimed=true; ready('다른 직원에게는 「실사 중」으로 표시됩니다.'); return; }
     if(/서버 오류/.test(r.message||'')){ ready('실사 중 표시를 하지 못했습니다. 입력한 수량은 저장됩니다.',true); return; }
@@ -1613,15 +1698,63 @@ function stkOpen(g,L){
     if(bad>=0){ $('kqE').textContent='모든 위치의 수량을 입력해 주십시오. 없으면 0을 입력합니다.'; ins[bad].focus(); return; }
     if(pb&&pb.busy()){ $('kqE').textContent='사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.'; return; }
     if(pb&&!edit&&!ptPics(g.p).length&&!confirm('등록된 사진이 없는 품번입니다. 사진 없이 저장하시겠습니까?')) return;
-    var q=stkQueue(); q.push({id:id,p:g.p,counts:c,memo:$('kqM').value.trim(),cid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),user:D.user.name});
+    var q=stkQueue(); q.push({id:id,p:g.p,n:g.n,loc:nw?g.rows[0].loc:'',counts:c,memo:$('kqM').value.trim(),cid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),user:D.user.name});
     if(!stkSetQueue(q)){ $('kqE').textContent='휴대폰 저장 공간이 부족합니다. 화면을 닫지 말고 관리자에게 알려 주십시오.'; return; }
     alive=null; md.close(); setLocal('완료'); stkFlush(); stkDraw();
     if(!next){ toast('저장했습니다.'); return; }
-    var i=L.indexOf(g), order=L.slice(i+1).concat(L.slice(0,i)), now=stkGroups(stk.items,stk.cur);
-    for(var k=0;k<order.length;k++){ var x=now.filter(function(y){ return y.p===order[k].p; })[0]; if(x&&!x.done&&(x.st!=='실사중'||x.mine)){ stkOpen(x,L.map(function(y){ return y===order[k]?x:y; })); return; } }
-    toast('저장했습니다. 남은 품번이 없습니다.');
+    var i=L.indexOf(g), order=L.slice(i+1).concat(L.slice(0,i)), now=stkUnits();
+    for(var k=0;k<order.length;k++){ var x=now.filter(function(y){ return y.k===order[k].k; })[0]; if(x&&!x.done&&(x.st!=='실사중'||x.mine)){ stkOpen(x,L.map(function(y){ return y===order[k]?x:y; })); return; } }
+    toast('저장했습니다. 남은 품목이 없습니다.');
   }
   $('kqS').onclick=function(){ save(false); }; if($('kqN')) $('kqN').onclick=function(){ save(true); };
+}
+
+/* ---------- 담당 지정 (관리자) ---------- */
+function stkAsgRows(){ return stkRows(stk.items,stk.cur).slice().sort(function(a,b){ return cmpLoc(a.loc,b.loc)||cmpKo(a.p,b.p); }); }
+function stkStaffNm(u){ return u.n+((stk.staff||[]).filter(function(x){ return x.n===u.n; }).length>1?' ('+u.s+')':''); }
+function stkOpts(sel,none){ return '<option value="">'+none+'</option>'+(stk.staff||[]).map(function(u){ return '<option value="'+esc(u.s)+'"'+(u.s===sel?' selected':'')+'>'+esc(stkStaffNm(u))+'</option>'; }).join(''); }
+/* 위치 순서를 지키며 비슷한 개수로 나눔. 같은 위치는 한 사람에게 */
+function stkSplit(rows,ppl){
+  var blocks=[], locs={}; rows.forEach(function(r){ locs[r.loc]=1; });
+  var byLoc=Object.keys(locs).length>=ppl.length; rows.forEach(function(r){ var b=blocks[blocks.length-1]; if(b&&byLoc&&r.loc&&b[0].loc===r.loc) b.push(r); else blocks.push([r]); });
+  var out=[], cum=0, k=0, inK=0; blocks.forEach(function(b,i){
+    var left=blocks.length-i, want=rows.length*(k+1)/ppl.length;
+    if(inK&&k<ppl.length-1&&(cum+b.length/2>want||left<=ppl.length-1-k)){ k++; inK=0; }
+    b.forEach(function(r){ out.push([r.n,ppl[k]]); }); cum+=b.length; inK++; });
+  return out;
+}
+function stkAsgHtml(){
+  var R=stkAsgRows(), by={}, none=0, locs=[], sel=function(id,v,first){ return '<select class="inp" id="'+id+'"><option value="">'+first+'</option>'+locs.map(function(l){ return '<option'+(l===v?' selected':'')+'>'+esc(l)+'</option>'; }).join('')+'</select>'; };
+  R.forEach(function(r){ if(r.loc&&locs.indexOf(r.loc)<0) locs.push(r.loc); if(!r.asg){ none++; return; } var x=by[r.asg]=by[r.asg]||{n:0,d:0,bad:0,a:r.loc,z:r.loc,who:r.asgWho}; x.n++; x.z=r.loc; if(r.st==='완료') x.d++; if(r.chk==='diff') x.bad++; });
+  var K=Object.keys(by).sort(function(a,b){ return cmpLoc(by[a].a,by[b].a); });
+  return '<div class="card kasg"><h2>똑같이 나누기</h2><p class="muted">실사할 직원을 선택하면 위치 순서대로 비슷한 개수씩 나눕니다.</p><div class="kppl">'+(stk.staff||[]).map(function(u){ return '<button data-pw="'+esc(u.s)+'" aria-pressed="'+!!stkA.who[u.s]+'" class="'+(stkA.who[u.s]?'on':'')+'">'+esc(stkStaffNm(u))+'</button>'; }).join('')+'</div><button class="btn" id="kaSplit">나누기</button></div>'+
+    '<div class="card kasg"><h2>위치로 지정</h2><p class="muted">시작 위치부터 끝 위치까지 한 사람에게 지정합니다.</p><div class="kmap"><label>시작 위치'+sel('kaF',stkA.from,'선택')+'</label><label>끝 위치'+sel('kaT',stkA.to,'선택')+'</label><label>담당<select class="inp" id="kaS">'+stkOpts(stkA.s,'선택')+'</select></label></div><button class="btn" id="kaR" style="margin-top:12px">지정</button></div>'+
+    '<div class="card kasg"><h2>지정 현황</h2>'+(K.length?K.map(function(k){ var x=by[k]; return '<div class="kpast"><div><b>'+esc(x.who)+'</b><small>'+esc(x.a||'위치 없음')+(x.z!==x.a?' ~ '+esc(x.z||'위치 없음'):'')+'</small></div><span>'+n0(x.d)+' / '+n0(x.n)+(x.bad?' <span class="kst Y">다름 '+n0(x.bad)+'</span>':'')+'</span></div>'; }).join('')+(none?'<div class="kwait">담당이 없는 품목 '+n0(none)+'개는 직원 화면에 나오지 않습니다.</div>':'')+'<button class="btn sm ghost danger" id="kaC" style="margin-top:12px">지정 모두 해제</button>':'<p class="muted">지정된 담당이 없습니다. 지정하기 전에는 모든 직원에게 전체 품목이 나옵니다.</p>')+'</div>'+
+    '<div class="org-tools"><input id="stkQ" type="search" placeholder="품번, 품명, 위치 검색" value="'+esc(stkQ)+'"></div><div class="filters">'+[['all','전체',R.length],['none','담당 없음',none]].map(function(f){ return '<button data-kaf="'+f[0]+'" class="'+(stkA.f===f[0]?'on':'')+'">'+f[1]+' '+n0(f[2])+'</button>'; }).join('')+'</div><div id="stkList"></div>';
+}
+function stkAsgSend(list,quiet){
+  if(!list.length){ toast('지정할 품목이 없습니다.'); return; }
+  if(!quiet) loading(true);
+  call('assignStock',token,stk.cur.id,list).then(function(r){ if(!quiet) loading(false); if(!r.ok) toast(r.message); else if(!quiet) toast('담당을 지정했습니다.'); stkStale(); stkLoad(true); }).catch(function(){ if(!quiet) loading(false); toast('처리하지 못했습니다. 다시 시도해 주십시오.'); stkStale(); stkLoad(true); });
+}
+function stkAsgBind(){
+  var R=stkAsgRows(), open=R.filter(function(r){ return r.st!=='완료'; });
+  document.querySelectorAll('[data-pw]').forEach(function(b){ b.onclick=function(){ var k=b.dataset.pw; stkA.who[k]=!stkA.who[k]; b.classList.toggle('on',stkA.who[k]); b.setAttribute('aria-pressed',stkA.who[k]); }; });
+  $('kaSplit').onclick=function(){ var P=(stk.staff||[]).map(function(u){ return u.s; }).filter(function(k){ return stkA.who[k]; }); if(!P.length){ toast('직원을 선택해 주십시오.'); return; }
+    if(open.some(function(r){ return r.asg; })&&!confirm('이미 지정한 담당을 새로 나눕니다. 실사를 마친 품목은 그대로 둡니다.')) return; stkAsgSend(stkSplit(open,P)); };
+  [['kaF','from'],['kaT','to'],['kaS','s']].forEach(function(x){ $(x[0]).onchange=function(){ stkA[x[1]]=this.value; this.blur(); }; });
+  $('kaR').onclick=function(){ if(!stkA.from||!stkA.to||!stkA.s){ toast('시작 위치, 끝 위치, 담당을 모두 선택해 주십시오.'); return; }
+    var a=stkA.from, z=stkA.to; if(cmpLoc(a,z)>0){ var t=a; a=z; z=t; }
+    stkAsgSend(open.filter(function(r){ return r.loc&&cmpLoc(r.loc,a)>=0&&cmpLoc(r.loc,z)<=0; }).map(function(r){ return [r.n,stkA.s]; })); };
+  if($('kaC')) $('kaC').onclick=function(){ if(confirm('담당 지정을 모두 해제하시겠습니까? 모든 직원에게 전체 품목이 나옵니다.')) stkAsgSend(R.filter(function(r){ return r.asg; }).map(function(r){ return [r.n,'']; })); };
+  document.querySelectorAll('[data-kaf]').forEach(function(b){ b.onclick=function(){ stkA.f=b.dataset.kaf; stkMax=100; stkDraw(); }; });
+  var list=function(){
+    var L=R.filter(function(r){ return (stkA.f==='all'||!r.asg)&&stkHit({p:r.p,nm:r.nm,rows:[r]}); });
+    $('stkList').innerHTML=!L.length?'<div class="card empty">해당하는 품목이 없습니다.</div>':'<div class="card kasl">'+L.slice(0,stkMax).map(function(r){ return '<div class="kar"><div><span class="kl">'+esc(r.loc||'위치 없음')+'</span><b>'+esc(r.p)+'</b><small>'+esc(r.nm)+'</small></div>'+(r.st==='완료'?'<span class="muted">완료 · '+esc(r.who)+'</span>':'<select class="inp" data-as="'+r.n+'" aria-label="담당">'+(r.asg&&!(stk.staff||[]).some(function(u){ return u.s===r.asg; })?'<option selected value="'+esc(r.asg)+'">'+esc(r.asgWho)+'</option>':'')+stkOpts(r.asg,'담당 없음')+'</select>')+'</div>'; }).join('')+'</div>'+(L.length>stkMax?'<button class="btn ghost kmore" id="stkMore">더 보기 ('+n0(L.length-stkMax)+')</button>':'');
+    if($('stkMore')) $('stkMore').onclick=function(){ stkMax+=200; list(); };
+    document.querySelectorAll('[data-as]').forEach(function(x){ x.onchange=function(){ var v=x.value, n=Number(x.dataset.as), u=(stk.staff||[]).filter(function(y){ return y.s===v; })[0]; x.blur(); stk.items.forEach(function(i){ if(i.n===n){ i.asg=v; i.asgWho=u?u.n:''; } }); stkAsgSend([[n,v]],true); stkDraw(); }; });
+  };
+  list(); stkSearchBind(list);
 }
 
 /* ---------- 집계 (관리자) ---------- */
@@ -1648,10 +1781,10 @@ function stkBoardBind(G,s,cur,past){
     var L=G.filter(function(g){ return stkHit(g)&&(stkAF==='all'||(stkAF==='run'?g.st==='실사중':stkAF==='re'?g.st==='재확인':g.res===stkAF)); });
     if(!L.length){ $('stkList').innerHTML='<div class="card empty">해당하는 품번이 없습니다.</div>'; return; }
     $('stkList').innerHTML='<div class="card ktbl"><table><thead><tr><th>품번 / 품명</th><th>위치</th><th class="r">전산</th><th class="r">실사</th><th class="r">차이</th><th>결과</th><th>실사자</th><th></th></tr></thead><tbody>'+L.slice(0,stkMax).map(function(g){
-      var many=g.rows.length>1, info=[g.done&&g.memo?'메모: '+g.memo:'',g.prev!=null?'이전 '+n0(g.prev)+' ('+g.prevWho+')':''].filter(Boolean).join(' · ');
-      return '<tr><td><b>'+esc(g.p)+'</b><small>'+esc(g.nm)+(info?'<br>'+esc(info):'')+'</small></td><td>'+(many?g.rows.length+'곳':esc(g.rows[0].loc||'-'))+'</td><td class="r" data-l="전산">'+n0(g.sys)+'</td><td class="r" data-l="실사">'+n0(g.qty)+'</td><td class="r'+(g.diff?' df':'')+'" data-l="차이">'+(g.done?sgn(g.diff):'-')+'</td><td>'+stkResChip(g)+'</td><td>'+esc(g.who||'')+(g.done&&g.at?'<small>'+esc(g.at.slice(5))+'</small>':'')+'</td><td class="r">'+
+      var many=g.rows.length>1, info=[g.done&&g.memo?'메모: '+g.memo:'',g.tries>1?g.tries+'번 입력':'',g.prev!=null?'이전 '+n0(g.prev)+' ('+g.prevWho+')':''].filter(Boolean).join(' · ');
+      return '<tr><td><b>'+esc(g.p)+'</b><small>'+esc(g.nm)+(info?'<br>'+esc(info):'')+'</small></td><td>'+(many?g.rows.length+'곳':esc(g.rows[0].loc||'-'))+'</td><td class="r" data-l="전산">'+n0(g.sys)+'</td><td class="r" data-l="실사">'+n0(g.qty)+'</td><td class="r'+(g.diff?' df':'')+'" data-l="차이">'+(g.done?sgn(g.diff):'-')+'</td><td>'+stkResChip(g)+'</td><td>'+(g.who?esc(g.who):g.asgWho?'<span class="muted">담당 '+esc(g.asgWho)+'</span>':'')+(g.done&&g.at?'<small>'+esc(g.at.slice(5))+'</small>':'')+'</td><td class="r">'+
         (past?'':g.done&&!g.wait?'<button class="btn sm ghost" data-kr="'+esc(g.p)+'">재확인</button>':g.st==='실사중'&&!g.mine?'<button class="btn sm ghost" data-ku="'+esc(g.p)+'">잠금 해제</button>':'')+'</td></tr>'+
-        (many?g.rows.map(function(r){ var d=g.done&&cur.mode==='loc'?Math.round(((r.qty||0)-(r.sys||0))*1e6)/1e6:null; return '<tr class="sub"><td></td><td>'+esc(r.loc||'-')+'</td><td class="r" data-l="전산">'+(cur.mode==='loc'?n0(r.sys):'')+'</td><td class="r" data-l="실사">'+(g.done?n0(r.qty):'-')+'</td><td class="r'+(d?' df':'')+'" data-l="차이">'+(d==null?'':sgn(d))+'</td><td></td><td></td><td></td></tr>'; }).join(''):''); }).join('')+'</tbody></table></div>'+(L.length>stkMax?'<button class="btn ghost kmore" id="stkMore">더 보기 ('+n0(L.length-stkMax)+')</button>':'');
+        (many?g.rows.map(function(r){ var rd=r.st==='완료', d=rd&&cur.mode==='loc'?r6((r.qty||0)-(r.sys||0)):null; return '<tr class="sub"><td></td><td>'+esc(r.loc||'-')+'</td><td class="r" data-l="전산">'+(cur.mode==='loc'?n0(r.sys):'')+'</td><td class="r" data-l="실사">'+(rd?n0(r.qty):'-')+'</td><td class="r'+(d?' df':'')+'" data-l="차이">'+(d==null?'':sgn(d))+'</td><td></td><td>'+(r.who?esc(r.who):r.asgWho?'<span class="muted">담당 '+esc(r.asgWho)+'</span>':'')+'</td><td></td></tr>'; }).join(''):''); }).join('')+'</tbody></table></div>'+(L.length>stkMax?'<button class="btn ghost kmore" id="stkMore">더 보기 ('+n0(L.length-stkMax)+')</button>':'');
     if($('stkMore')) $('stkMore').onclick=function(){ stkMax+=200; list(); };
     document.querySelectorAll('[data-kr]').forEach(function(b){ b.onclick=function(){ recheck([b.dataset.kr]); }; });
     document.querySelectorAll('[data-ku]').forEach(function(b){ b.onclick=function(){ if(!confirm('다른 직원이 입력 중일 수 있습니다. 잠금을 해제하시겠습니까?')) return; call('releaseStock',token,cur.id,b.dataset.ku).then(function(r){ if(!r.ok) toast(r.message); stkStale(); stkLoad(true); }).catch(function(){ toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); }; });
@@ -1706,7 +1839,7 @@ function stkStartForm(b){
     v.querySelectorAll('[data-sm]').forEach(function(s){ s.onchange=function(){ m[s.dataset.sm]=Number(s.value); d.mode=null; view(); }; });
     v.querySelectorAll('[name=skM]').forEach(function(r){ r.onchange=function(){ d.mode=r.value; }; });
     $('skGo').onclick=function(){ if(!d.title.trim()){ toast('제목을 입력해 주십시오.'); $('skT').focus(); return; }
-      loading(true); call('startStock',token,{title:d.title.trim(),mode:multi.length?d.mode:'loc',rows:out}).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } stkDraft=null; stkTab='board'; stkAF='all'; stkQ=''; stkStale(); toast('실사를 시작했습니다.'); stkLoad(true); }).catch(function(){ loading(false); toast('응답이 없습니다. 새로고침해서 실사가 시작되었는지 확인해 주십시오.'); }); };
+      loading(true); call('startStock',token,{title:d.title.trim(),mode:multi.length?d.mode:'loc',rows:out}).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } stkDraft=null; stkTab=stkNew()?'assign':'board'; stkA={who:{},from:'',to:'',s:'',f:'all'}; stkAF='all'; stkQ=''; stkStale(); toast(stkNew()?'실사를 시작했습니다. 담당을 지정해 주십시오.':'실사를 시작했습니다.'); stkLoad(true); }).catch(function(){ loading(false); toast('응답이 없습니다. 새로고침해서 실사가 시작되었는지 확인해 주십시오.'); }); };
   }
   view();
   function act(fn,id,after){ loading(true); call(fn,token,id).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } after(r); }).catch(function(){ loading(false); toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); }
@@ -1726,15 +1859,15 @@ function stkPastDraw(){
 /* ---------- 엑셀(.xlsx) 만들기 ---------- */
 function stkExport(G,s,cur){
   var res=function(g){ return g.st==='실사중'?'실사 중':g.st==='재확인'?'재확인':STK_RES[g.res][1]; };
-  var A=[['품번','품명','위치 수','전산 수량','실사 수량','차이','결과','실사자','실사 시각','메모','이전 수량','이전 실사자']], B=[['품번','품명','위치','전산 수량','실사 수량','차이','실사자']];
+  var A=[['품번','품명','위치 수','전산 수량','실사 수량','차이','결과','실사자','실사 시각','메모','이전 수량','이전 실사자']], B=[['품번','품명','위치','전산 수량','실사 수량','차이','실사자','담당','입력 횟수']];
   G.forEach(function(g){ A.push([g.p,g.nm,g.rows.length,g.sys,g.qty,g.diff,res(g),g.who,g.at,g.memo,g.prev,g.prevWho]);
-    g.rows.forEach(function(r){ var q=g.done?r.qty:null; B.push([g.p,g.nm,r.loc,cur.mode==='loc'?r.sys:null,q,cur.mode==='loc'&&q!=null?q-(r.sys||0):null,g.who]); }); });
+    g.rows.forEach(function(r){ var q=r.st==='완료'?r.qty:null; B.push([g.p,g.nm,r.loc,cur.mode==='loc'?r.sys:null,q,cur.mode==='loc'&&q!=null?r6(q-(r.sys||0)):null,r.who,r.asgWho||'',r.tries||null]); }); });
   var C=[['항목','값'],['실사 제목',cur.title],['시작',cur.start],['종료',cur.end||'진행 중'],['전체 품번',s.all],['실사 완료',s.done],['일치',s.ok],['위치 차이',s.loc],['차이',s.diff],['미실사',s.todo],['품목 일치율(%)',s.rate==null?null:Math.round(s.rate*100)/100]];
   // KPI 엑셀 [재고실사] 시트와 칸 순서가 같음: 그대로 복사해 값만 붙여넣기
-  var day=String(cur.end||cur.start).slice(0,10), mon=+day.slice(5,7), ppl={}; G.forEach(function(g){ if(g.done&&g.who) ppl[g.who]=1; });
+  var day=String(cur.end||cur.start).slice(0,10), mon=+day.slice(5,7), ppl={}; G.forEach(function(g){ if(g.done) g.rows.forEach(function(r){ if(r.who) ppl[r.who]=1; }); });
   var K=[['월','실사일','참여 인원','실사 품번','일치 품번'],[mon,{date:day},Object.keys(ppl).length+'명',s.done,s.ok+s.loc]], F=[['번호','월','품번','위치','전산','실물','차이','원인(메모)']];
   G.filter(function(g){ return g.done&&g.res==='diff'; }).forEach(function(g,i){ F.push([i+1,mon,g.p,g.rows.map(function(r){ return r.loc; }).join(', '),g.sys,g.qty,g.diff,g.memo]); });
-  var url=URL.createObjectURL(makeXlsx([['요약',C,[20,34]],['품번별 결과',A,[20,28,9,11,11,10,11,11,17,28,11,12]],['위치별 수량',B,[20,28,16,11,11,10,11]],['KPI 월별',K,[8,13,11,11,11]],['KPI 불일치',F,[8,8,20,24,10,10,10,30]]])), a=document.createElement('a');
+  var url=URL.createObjectURL(makeXlsx([['요약',C,[20,34]],['품번별 결과',A,[20,28,9,11,11,10,11,11,17,28,11,12]],['위치별 수량',B,[20,28,16,11,11,10,11,11,10]],['KPI 월별',K,[8,13,11,11,11]],['KPI 불일치',F,[8,8,20,24,10,10,10,30]]])), a=document.createElement('a');
   a.href=url; a.download=cur.title.replace(/[\\\/:*?"<>|]/g,' ')+'_결과.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },4000);
 }
 function makeXlsx(sheets){
