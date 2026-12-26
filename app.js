@@ -69,7 +69,7 @@ function getFieldApp(){
   if($('openExt')) $('openExt').onclick=function(){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(go2); };
   if($('faCp')) $('faCp').onclick=function(){ try{ navigator.clipboard.writeText(url).then(function(){ toast('주소를 복사했습니다.'); },function(){ toast('아래 주소를 길게 눌러 복사해 주십시오.'); }); }catch(e){ toast('아래 주소를 길게 눌러 복사해 주십시오.'); } };
 }
-/* 휴대폰 홈 아이콘 → 바로 열기 / 다운로드 선택 */
+/* 휴대폰 상단 아이콘 → 바로 열기 / 다운로드 선택 */
 function openFieldApp(){
   var m=modal('<h2>직원용 앱</h2><p class="kinfo">재고실사 · 자재 찾기 · 잠재위험 · 자료실</p><div class="acts"><button class="btn ghost" id="faGet">다운로드</button><a class="btn" id="faOpen" href="work.html">바로 열기</a></div>');
   $('faGet').onclick=function(){ m.close(); getFieldApp(); };
@@ -234,13 +234,13 @@ function buildChrome(){
     mdl.el.querySelectorAll('[data-mm]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); mdl.close(); go(a.dataset.mm); }; }); };
   var who = u.guest ? '<div class="me"><i>손님</i><div><b>게스트</b><span>비회원</span></div></div><button id="loginLink">'+ICON.user+'<span>로그인</span></button>'
     : '<div class="me"><i>'+esc(String(u.name||'').slice(-2))+'</i><div><b>'+esc(u.name)+'님</b><span>'+esc(u.role)+'</span></div></div><button id="pwLink" title="내 정보" aria-label="내 정보">'+ICON.user+'<span>내 정보</span></button><button id="logoutLink">'+ICON.out+'<span>로그아웃</span></button>';
-  $('who').innerHTML=(FIELD?'<button id="teamLink">'+ICON.home+'<span>퓨얼셀팀으로 이동</span></button>':'')+(!FIELD&&!u.guest?'<button id="fieldLink">'+ICON.stock+'<span>직원용 앱</span></button>':'')+(can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
+  $('who').innerHTML=(FIELD?'<button id="teamLink">'+ICON.home+'<span>퓨얼셀팀으로 이동</span></button>':'')+(!FIELD&&!u.guest?'<button id="fieldLink" title="직원용 앱" aria-label="직원용 앱">'+ICON.stock+'<span>직원용 앱</span></button>':'')+(can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
     (sheetUrl()?'<button id="sheetLink" title="구글 시트" aria-label="구글 시트"'+(FIELD?'':' class="pc"')+'>'+ICON.sheet+'<span>구글 시트</span></button>':'')+(FIELD?'':'<button id="instHead" class="hidden">'+ICON.install+'<span>앱 설치</span></button>')+who;
   if($('instHead')) $('instHead').onclick=doInstall; refreshInstall();
   if($('xHead')) $('xHead').onclick=openXPanel;
   if($('loginLink')) $('loginLink').onclick=logout;
   if($('sheetLink')) $('sheetLink').onclick=function(){ window.open(sheetUrl(),'_blank','noopener'); };
-  if($('fieldLink')) $('fieldLink').onclick=function(){ location.href='work.html'; };
+  if($('fieldLink')) $('fieldLink').onclick=function(){ if(window.matchMedia('(max-width:819px)').matches) openFieldApp(); else location.href='work.html'; };
   if($('teamLink')) $('teamLink').onclick=function(){ location.href='index.html'; };
   if($('logoutLink')) $('logoutLink').onclick=logout;
   if($('pwLink')) $('pwLink').onclick=openMyInfo;
@@ -307,11 +307,6 @@ function renderHome(){
       (safe!=null?'<div><span>무재해</span><b>'+safe.toLocaleString('ko-KR')+'<small>일</small></b></div>':'')+
       (D.kpi?'<div><span>'+(m+1)+'월 KPI 달성</span><b>'+s.G+'<small>/ '+total+'</small></b></div>':'')+
       '<div><span>인원</span><b>'+D.teamSize+'<small>명</small></b></div></div></section>';
-  // 휴대폰: 바로가기 아이콘
-  var inBottom=(MENU.length>5?MENU.slice(0,4):MENU).map(function(x){return x[0];});
-  var quick=['schedule','org','praise','voice','notice','kpi'].filter(function(k){ return inBottom.indexOf(k)<0&&MENU.some(function(x){return x[0]===k;}); }).slice(0,5);
-  var fa=D.user.guest?'':'<button type="button" id="faQk">'+ICON.stock+'<span>직원용 앱</span></button>';
-  if(quick.length||fa) h+='<nav class="qk">'+quick.map(function(k){ var mm=MENU.filter(function(x){return x[0]===k;})[0]; return '<a href="#'+k+'">'+ICON[k]+'<span>'+mm[1]+'</span></a>'; }).join('')+fa+'</nav>';
   h+='<div class="hgrid'+(D.notices&&D.events?'':' one')+'">';
   if(D.notices){
     var ns=sortedNotices();
@@ -335,7 +330,7 @@ function renderHome(){
   if(D.kpi) h+='<section class="card hc hk"><div class="hc-h"><b>'+(m+1)+'월 KPI 현황</b>'+(can('kpi')?'<a href="#kpi">더보기</a>':'')+'</div>'+kpiMiniHtml(m)+'</section>';
   h+='<section class="card hc about"><div class="hc-h"><b>담당 업무</b></div>'+(i['팀소개']?'<p class="esc-nl">'+esc(i['팀소개'])+'</p>':'')+'<div class="svcs">'+
     D.services.map(function(sv){ return '<div class="sv"><small>'+esc(sv.group||'')+'</small><b>'+esc(sv.title)+'</b><span>'+esc(sv.desc)+'</span></div>'; }).join('')+'</div></section>';
-  $('main').innerHTML=h; if($('faQk')) $('faQk').onclick=openFieldApp;
+  $('main').innerHTML=h;
   bindKpiNav();
 }
 /* ---------- 현장 앱 홈: 큰 버튼 ---------- */

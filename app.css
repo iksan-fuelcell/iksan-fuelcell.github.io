@@ -769,7 +769,6 @@ main{position:relative;max-width:1240px;margin:0 auto;padding:0 32px}
 .hs span{display:block;font-size:14px;font-weight:600;color:#C5CAD4;white-space:nowrap}
 .hs b{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.25;white-space:nowrap}
 .hs small{font-size:15px;font-weight:600;color:#C5CAD4;margin-left:4px;letter-spacing:0}
-.qk{display:none}
 .hgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}.hgrid.one{grid-template-columns:minmax(0,1fr)}.card.hk{margin-top:14px}
 .hc{margin:0;padding:20px 22px}
 .hc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
@@ -818,9 +817,6 @@ main{position:relative;max-width:1240px;margin:0 auto;padding:0 32px}
   .hero{margin:14px 0 12px;padding:24px 20px 18px;min-height:0;display:block}.hero .wv{left:0;width:100%;height:150px}
   .hero h1{font-size:25px}.hero p{font-size:14.5px;margin-top:4px}
   .hs{margin-top:54px;padding:13px 0}.hs div{flex:1;padding:0 4px 0 15px}.hs b{font-size:22px}.hs small{font-size:13px;margin-left:2px}.hs span{font-size:13px}
-  .qk{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 4px;margin-bottom:12px}
-  .qk a,.qk button{flex:1 1 0;min-width:0;padding:0;border:0;background:none;font-family:inherit;line-height:inherit;letter-spacing:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink-2);font-size:13.5px;font-weight:600}
-  .qk svg{width:25px;height:25px;color:var(--ink)}
   .hgrid{grid-template-columns:minmax(0,1fr);gap:12px}.hc{padding:18px 16px}.card.hk,.card.about{margin-top:12px}
   .km{grid-template-columns:minmax(0,1fr);gap:14px}.kmr-list{grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line)}
   .kmr{grid-template-columns:46px 1fr auto;align-items:center;border-left:0;border-bottom:1px solid var(--line);padding:12px 0!important}.kmr:last-child{border-bottom:0}.kmr .pil-d{grid-column:2;grid-row:1}
@@ -983,7 +979,7 @@ table.kt tbody th{background:#FAFBFC;color:var(--ink)}table.kt td.sel{background
 .pz-cnt .c-G{background:var(--good-bg)}.pz-pr .pz-ph i,.pz-prw span.r1{color:#fff;background:var(--brand-ink)}
 @media print{ #appView{padding:0!important} .topbar,.bottomnav,.fab{display:none!important} }
 @media(prefers-reduced-motion:reduce){ *{transition:none!important;animation-duration:.01s!important;scroll-behavior:auto!important} }
-.topnav svg,.who svg,.bottomnav svg,.qk svg{stroke-width:1.8}
+.topnav svg,.who svg,.bottomnav svg{stroke-width:1.8}
 .clip svg{width:15px;height:15px;vertical-align:-2px;margin-right:2px}.clip{font-style:normal;color:var(--ink-3);font-size:13.5px;margin-left:4px}
 .fdl svg{width:18px;height:18px}.xbtn svg{width:20px;height:20px}.xs-doc svg{width:30px;height:30px;color:var(--ink-3)}#lvDl svg{width:17px;height:17px}
 /* ================= 재고실사 ================= */
@@ -1063,7 +1059,7 @@ button.kit:hover{border-color:var(--main)}
 .ku-l{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:9px}.ku-l li{padding:10px 14px;border-top:1px solid var(--line);font-size:14.5px;line-height:1.55}.ku-l li:first-child{border-top:0}.ku-l b{display:block;font-weight:700}.ku-l span{color:var(--ink-2)}
 .ku-w{margin-top:14px;padding:13px 16px;border-radius:9px;background:#FDF0E3;color:#7A3E00;font-size:14.5px;line-height:1.55}.ku-w p{margin:2px 0 0}.ku-w label{display:flex;align-items:center;gap:8px;margin-top:9px;font-weight:700;color:var(--ink)}.ku-w input{width:20px;height:20px;accent-color:var(--main)}
 
-/* ================= 직원용 앱 (휴대폰 홈 아이콘) ================= */
+/* ================= 직원용 앱 (휴대폰 상단 아이콘) ================= */
 #faOpen{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .istbody a:not(.btn){color:var(--ink);font-weight:700;text-underline-offset:3px}
 #loginSlogan{text-wrap:balance;word-break:keep-all}
@@ -1079,7 +1075,7 @@ button.kit:hover{border-color:var(--main)}
 #kqP{margin-bottom:14px}
 /* 직원용 앱 → 퓨얼셀팀 (휴대폰은 홈 오른쪽 위, PC는 왼쪽 메뉴) */
 .wh{display:flex;align-items:center;justify-content:space-between;gap:12px}.wt{display:none;text-decoration:none;align-items:center;gap:7px;flex:none}.wt svg{width:19px;height:19px}
-@media(max-width:819px){ .wt{display:inline-flex}#teamLink,#fieldLink,#instHead{display:none!important} }
+@media(max-width:819px){ .wt{display:inline-flex}#teamLink,#instHead{display:none!important} }
 .pt-t.on{position:relative;cursor:zoom-in}.pt-t .zm{position:absolute;right:3px;bottom:3px;width:20px;height:20px;padding:3px;border-radius:6px;background:rgba(21,24,30,.72);color:#fff}
 @media(max-width:819px){ #sheetLink.pc{display:none!important} }
 .wt.on{display:inline-flex}
