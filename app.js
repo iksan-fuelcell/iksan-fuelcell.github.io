@@ -232,12 +232,13 @@ function buildChrome(){
     mdl.el.querySelectorAll('[data-mm]').forEach(function(a){ a.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); mdl.close(); go(a.dataset.mm); }; }); };
   var who = u.guest ? '<div class="me"><i>손님</i><div><b>게스트</b><span>비회원</span></div></div><button id="loginLink">'+ICON.user+'<span>로그인</span></button>'
     : '<div class="me"><i>'+esc(String(u.name||'').slice(-2))+'</i><div><b>'+esc(u.name)+'님</b><span>'+esc(u.role)+'</span></div></div><button id="pwLink" title="내 정보" aria-label="내 정보">'+ICON.user+'<span>내 정보</span></button><button id="logoutLink">'+ICON.out+'<span>로그아웃</span></button>';
-  $('who').innerHTML=(FIELD?'<button id="teamLink">'+ICON.home+'<span>퓨얼셀팀으로 이동</span></button>':'')+(FIELD&&can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
-    (sheetUrl()?'<button id="sheetLink">'+ICON.sheet+'<span>구글 시트</span></button>':'')+'<button id="instHead" class="hidden" title="앱 설치" aria-label="앱 설치">'+ICON.install+'<span>앱 설치</span></button>'+who;
-  $('instHead').onclick=doInstall; refreshInstall();
+  $('who').innerHTML=(FIELD?'<button id="teamLink">'+ICON.home+'<span>퓨얼셀팀으로 이동</span></button>':'')+(!FIELD&&!u.guest?'<button id="fieldLink">'+ICON.stock+'<span>직원용 앱</span></button>':'')+(can('transfer')?'<button id="xHead" title="사진 전달" aria-label="사진 전달">'+ICON.transfer+'<span>사진 전달</span><em class="xbadge hidden" id="xBadge"></em></button>':'')+
+    (sheetUrl()?'<button id="sheetLink" title="구글 시트" aria-label="구글 시트"'+(FIELD?'':' class="pc"')+'>'+ICON.sheet+'<span>구글 시트</span></button>':'')+(FIELD?'':'<button id="instHead" class="hidden">'+ICON.install+'<span>앱 설치</span></button>')+who;
+  if($('instHead')) $('instHead').onclick=doInstall; refreshInstall();
   if($('xHead')) $('xHead').onclick=openXPanel;
   if($('loginLink')) $('loginLink').onclick=logout;
   if($('sheetLink')) $('sheetLink').onclick=function(){ window.open(sheetUrl(),'_blank','noopener'); };
+  if($('fieldLink')) $('fieldLink').onclick=function(){ location.href='work.html'; };
   if($('teamLink')) $('teamLink').onclick=function(){ location.href='index.html'; };
   if($('logoutLink')) $('logoutLink').onclick=logout;
   if($('pwLink')) $('pwLink').onclick=openMyInfo;
@@ -256,7 +257,7 @@ function markNav(){
 function go(r){
   var ids=MENU.map(function(m){return m[0];});
   var sub=''; if(r&&r.indexOf('kpi/')===0){ sub=r.slice(4); r='kpi'; }
-  if(!FIELD&&(r==='stock'||r==='parts'||r==='hazard'||r==='library'||r==='transfer')){ location.href='work.html#'+r; return; }
+  if(!FIELD&&(r==='stock'||r==='parts'||r==='hazard'||r==='library')){ location.href='work.html#'+r; return; }
   if(r==='transfer'){ if(can('transfer')) setTimeout(openXPanel,0); r=(route&&route!=='transfer'&&route!=='none')?route:'home'; }
   if(r==='report'&&!can('report')) r='kpi';
   if(ids.indexOf(r)<0&&r!=='report') r=ids[0]||'none';
@@ -341,9 +342,7 @@ function renderFieldHome(){
   var tiles=b(can('stock'),'stock','stock','재고실사',D.stock?'진행 중 · '+esc(D.stock.title):'진행 중인 실사 확인',D.stock?' on':'')+
     b(can('parts'),'parts','parts','자재 찾기','품번 · 사진 · 위치')+
     b(can('hazard'),'hazard','hazard','잠재위험',z?'조치 필요 '+z+'건':'발굴 등록 · 조치 완료')+
-    b(can('library'),'library','library','자료실','표준작업서 · 교육자료')+
-    b(can('transfer'),'transfer','transfer','사진 전달','휴대폰 사진을 PC로','','wX')+
-    (sheetUrl()?'<a class="wb" href="'+esc(sheetUrl())+'" target="_blank" rel="noopener">'+ICON.sheet+'<b>구글 시트</b><span>입력 자료 확인 · 수정</span></a>':'');
+    b(can('library'),'library','library','자료실','표준작업서 · 교육자료');
   $('main').innerHTML='<div class="wh"><div><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><a class="btn ghost wt" href="index.html">'+ICON.home+'퓨얼셀팀</a></div>'+
     (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
     (tiles?'<div class="wt2">'+tiles+'</div>':'<div class="card empty">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>');
@@ -1237,7 +1236,6 @@ function xRememberBatch(b){ var a=xMine(); a.push(b); a=a.slice(-200); try{ stor
 /* 새로 받은 사진 수 (이 기기에서 보낸 것은 제외) → 아이콘 숫자 */
 function xUnread(){ var seen=Number((store()&&store().getItem(xKey()))||0), mine=xMine(); return X.items.filter(function(x){ return x.ts>seen&&mine.indexOf(x.batch)<0&&!(x.mine&&x.to!=='ME'); }).length; }
 function xUpdateBadge(){
-  if($('wX')&&X){ var wn=xUnread(); $('wX').textContent=wn?'새 사진 '+wn+'장':'휴대폰 사진을 PC로'; $('wX').classList.toggle('new',!!wn); }
   var el=$('xBadge'); if(!el||!X) return;
   var n=xUnread();
   el.textContent=n>99?'99+':n; el.classList.toggle('hidden',!n||xOpen);
