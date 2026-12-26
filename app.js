@@ -174,6 +174,7 @@ ICON.more='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 ICON.install='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
 ICON.transfer='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2.5"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2.5h5L16 6"/></svg>';
 ICON.stock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M8.5 10l1.3 1.3 2.2-2.4M14 10.5h2M8.5 15.5l1.3 1.3 2.2-2.4M14 16h2"/></svg>';
+ICON.upload='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>';
 ICON.hazard='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5M12 17.2v.6" stroke-linecap="round"/></svg>';
 ICON.lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 ICON.clip='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.8 4.8L9.5 17a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></svg>';
@@ -387,12 +388,14 @@ function renderKpi(){
   if(kpiCat!=='all'&&cats.indexOf(kpiCat)<0) kpiCat='all';
   var h='<div class="kpi-head"><h1>'+esc(yr)+'년 KPI</h1>'+
     '<div class="kpi-ctl"><div class="mstep"><button id="mPrev" aria-label="이전 달"'+(m?'':' disabled')+'>‹</button><select id="monthSel" aria-label="기준 월">'+[0,1,2,3,4,5,6,7,8,9,10,11].map(function(i){return '<option value="'+i+'"'+(i===m?' selected':'')+'>'+(i+1)+'월</option>';}).join('')+'</select><button id="mNext" aria-label="다음 달"'+(m<11?'':' disabled')+'>›</button></div>'+
+    (can('report')&&D.kpiUpload?'<button class="btn ghost rbtn" id="kuBtn" aria-label="KPI 엑셀 올리기">'+ICON.upload+'KPI 엑셀 올리기</button>':'')+
     (can('report')?'<a class="btn ghost rbtn" href="#report" aria-label="보고서 출력">'+ICON.print+'보고서 출력</a>':'')+'</div></div>';
   h+=kpiOverviewHtml(m);
   h+='<div class="seg kseg"><button data-cat="all" class="'+(kpiCat==='all'?'on':'')+'">전체</button>'+cats.map(function(c){ var lab=CAT[c]||[c,c]; return '<button data-cat="'+esc(c)+'" class="'+(kpiCat===c?'on':'')+'">'+esc(lab[1])+'</button>'; }).join('')+'</div>';
   h+=kxListHtml(kpiCat==='all'?cats:[kpiCat],m);
   h+='<div class="kfoot"><b class="t-G">달성</b> 100% 이상 · <b class="t-Y">개선 필요</b> 85~99% · <b class="t-R">미달</b> 84% 이하 (목표 대비)</div>';
   $('main').innerHTML=h;
+  if($('kuBtn')) $('kuBtn').onclick=kuOpen;
   $('monthSel').onchange=function(){kpiMonth=+this.value;renderKpi();};
   $('mPrev').onclick=function(){ kpiMonth=Math.max(0,m-1); renderKpi(); }; $('mNext').onclick=function(){ kpiMonth=Math.min(11,m+1); renderKpi(); };
   bindKpiNav(); drawCharts(); bindStrips();
@@ -485,7 +488,7 @@ function kpiTableHtml(k,m){
     rows.push({group:'',item:'목표',months:k.months.map(function(){return k.target;})});
     rows.push({group:'',item:'실적',months:k.months});
   }
-  var h='<div class="tscroll"><table class="kt"><thead><tr><th class="c1" colspan="2">구분</th>'+(hasPrev?'<th>2025년<br><small>실적</small></th>':'')+
+  var h='<div class="tscroll"><table class="kt"><thead><tr><th class="c1" colspan="2">구분</th>'+(hasPrev?'<th>'+(D.info['KPI연도']?+D.info['KPI연도']-1:2025)+'년<br><small>실적</small></th>':'')+
     [1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){return '<th'+(i-1===m?' class="sel"':'')+'>'+i+'월</th>';}).join('')+'</tr></thead><tbody>';
   var spans={}; rows.forEach(function(r){ spans[r.group]=(spans[r.group]||0)+1; });
   var seen={};
@@ -1901,6 +1904,74 @@ function hzXlsx(L,pics,ym){
   if(pic){ f.push(['xl/worksheets/_rels/sheet1.xml.rels',rel([['drawing','../drawings/drawing1.xml']])],['xl/drawings/drawing1.xml',X+'<xdr:wsDr xmlns:xdr="'+DR+'spreadsheetDrawing" xmlns:a="'+DR+'main" xmlns:r="'+R+'">'+anc+'</xdr:wsDr>'],['xl/drawings/_rels/drawing1.xml.rels',rel(media.map(function(p,i){ return ['image','../media/image'+(i+1)+'.jpeg']; }))]);
     media.forEach(function(p,i){ f.push(['xl/media/image'+(i+1)+'.jpeg',p.b]); }); }
   return new Blob([zipStore(f)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+/* =====================================================================
+   KPI 엑셀 올리기 (관리자): 엑셀의 [설정]·[KPI 계획]·[홈페이지]·[홈페이지_활동기록] 시트에서 값만 읽음
+   엑셀 파일은 이 화면 안에서만 열고 서버로 보내지 않음
+   ===================================================================== */
+var KU_BAD='이 파일을 열 수 없습니다. 암호나 문서 보안이 걸려 있으면 해제한 뒤, 엑셀 통합 문서(.xlsx)로 저장해 다시 선택해 주십시오.';
+function readXlsx(buf,want){
+  var dv=new DataView(buf), u8=new Uint8Array(buf), e=buf.byteLength-22, F={}, td=new TextDecoder();
+  if(buf.byteLength<22||dv.getUint32(0,true)!==0x04034b50) return Promise.reject(new Error(KU_BAD));
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) return Promise.reject(new Error(KU_BAD));
+  for(var p=dv.getUint32(e+16,true),n=dv.getUint16(e+10,true);n>0;n--){ var nl=dv.getUint16(p+28,true); F[td.decode(u8.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),s:dv.getUint32(p+20,true),o:dv.getUint32(p+42,true)}; p+=46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true); }
+  var xml=function(name){ var f=F[name]; if(!f) return Promise.resolve(null);
+    var a=f.o+30+dv.getUint16(f.o+26,true)+dv.getUint16(f.o+28,true), raw=u8.subarray(a,a+f.s);
+    if(f.m&&typeof DecompressionStream==='undefined') return Promise.reject(new Error('이 브라우저에서는 엑셀을 읽을 수 없습니다. PC의 크롬이나 엣지에서 다시 해 주십시오.'));
+    return (f.m?new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():Promise.resolve(td.decode(raw))).then(function(t){ return new DOMParser().parseFromString(t,'application/xml'); }); };
+  var tags=function(d,n){ return d?[].slice.call(d.getElementsByTagNameNS('*',n)):[]; }, text=function(el){ return tags(el,'t').filter(function(t){ return t.parentNode.localName!=='rPh'; }).map(function(t){ return t.textContent; }).join(''); };
+  return Promise.all([xml('xl/workbook.xml'),xml('xl/_rels/workbook.xml.rels'),xml('xl/sharedStrings.xml')]).then(function(r){
+    if(!r[0]) throw new Error(KU_BAD);
+    var rel={}, ss=tags(r[2],'si').map(text), out={}; tags(r[1],'Relationship').forEach(function(x){ rel[x.getAttribute('Id')]=x.getAttribute('Target').replace(/^\/?(xl\/)?/,'xl/'); });
+    return Promise.all(tags(r[0],'sheet').filter(function(x){ return want.indexOf(x.getAttribute('name'))>=0; }).map(function(x){ var id=[].slice.call(x.attributes).filter(function(a){ return a.localName==='id'&&a.name!=='sheetId'; })[0];
+      return xml(rel[id.value]).then(function(d){ var C={}; tags(d,'c').forEach(function(c){ var t=c.getAttribute('t'), v=tags(c,'v')[0], z=t==='inlineStr'?text(c):v?v.textContent:''; if(z==='') { if(tags(c,'f').length&&!v) C._nocalc=true; return; }
+        C[c.getAttribute('r')]=t==='s'?ss[+z]:t==='e'?{err:z}:t==='str'||t==='inlineStr'?z:+z; }); out[x.getAttribute('name')]=C; }); })).then(function(){ return out; });
+  });
+}
+/* 읽은 칸 → 서버로 보낼 모양 */
+function kuParse(W){
+  var H=W['홈페이지'], P=W['KPI 계획'], Z=W['설정'], T=W['홈페이지_활동기록'], errs=[], M='DEFGHIJKLMNO'.split('');
+  if(!H||!P||!Z) throw new Error('KPI 엑셀이 아닙니다. [홈페이지], [KPI 계획], [설정] 시트가 있는 파일을 선택해 주십시오.');
+  var year=+Z.C4, num=function(S,c,sn){ var v=S[c]; if(v==null||v===''||v==='-') return null; if(typeof v==='object'||isNaN(+v)){ errs.push('['+sn+'] '+c); return null; } return Math.round(+v*1e4)/1e4; }, s=function(v){ return v==null||typeof v==='object'?'':String(v).trim(); };
+  if(!(year>=2020&&year<=2100)) throw new Error('[설정] 시트의 연도(C4)를 확인해 주십시오.');
+  var plan={}; for(var r=6;r<60;r++){ var nm=s(P['C'+r]); if(nm) plan[nm]={t:num(P,'F'+r,'KPI 계획'),d:s(P['G'+r])}; }
+  var K=[], X=[], low=false;
+  for(r=6;r<400;r++){ var b=s(H['B'+r]), c=s(H['C'+r]); if(/KPI 상세표/.test(b)){ low=true; continue; } if(!b||!c||b==='지표') continue;
+    var ms=M.map(function(q){ return num(H,q+r,'홈페이지'); });
+    if(low) X.push({name:b,item:c,months:ms}); else { var pl=plan[c]||{t:null,d:''}; K.push({name:c,target:pl.t,desc:/^미정/.test(pl.d)?'목표 미정':pl.d,months:ms}); } }
+  if(!K.length||!X.length) throw new Error('[홈페이지] 시트의 내용을 읽지 못했습니다.');
+  if(errs.length) throw new Error('엑셀에 오류가 난 칸이 있습니다: '+errs.slice(0,5).join(', ')+(errs.length>5?' 외 '+(errs.length-5)+'칸':''));
+  if(!K.some(function(k){ return k.months.some(function(v){ return v!=null; }); })) throw new Error(H._nocalc?'엑셀 계산 결과가 저장되어 있지 않습니다. 엑셀에서 파일을 열어 저장한 뒤 다시 선택해 주십시오.':year+'년 실적이 아직 없습니다. '+year+'년 1월부터 올릴 수 있습니다.');
+  var A=null; if(T){ A=[]; for(r=5;r<=1200;r++){ var dt=s(T['B'+r]); if(!/^\d{4}-\d\d-\d\d$/.test(dt)||+dt.slice(0,4)!==year) continue; A.push('BCDEFGHIJKLM'.split('').map(function(q){ var v=T[q+r]; return v==null||typeof v==='object'?'':v; })); } }
+  return {year:year,kpis:K,detail:X,acts:A};
+}
+function kuOpen(){
+  var m=modal('<h2>KPI 엑셀 올리기</h2><p class="kinfo">엑셀에서 저장한 KPI 파일을 선택하면 바뀌는 숫자를 먼저 보여 드립니다. 엑셀 파일은 저장되지 않습니다.</p><label class="btn full ghost" id="kuL"><input type="file" id="kuF" accept=".xlsx,.xlsm" hidden><span>파일 선택</span></label><div id="kuB"></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>적용</button></div>',{locked:true,nofocus:true}), d=null, seq=0;
+  var go1=function(){ var y=$('kuY'); $('hG').disabled=!d||(y&&!y.checked); };
+  $('hX').onclick=m.close;
+  $('kuF').onchange=function(){ var f=this.files[0], me=++seq; this.value=''; if(!f) return; d=null; go1(); $('hE').textContent=''; $('kuB').innerHTML='<p class="kinfo">읽는 중…</p>'; $('kuL').querySelector('span').textContent=f.name;
+    new Response(f).arrayBuffer().then(function(b){ return readXlsx(b,['홈페이지','KPI 계획','설정','홈페이지_활동기록']); }).then(kuParse).then(function(x){ if(me!==seq||!$('kuB')) return; d=x; $('kuB').innerHTML=kuDiff(x); if($('kuY')) $('kuY').onchange=go1; go1(); })
+      .catch(function(e){ if(me!==seq||!$('kuB')) return; console.error(e); $('kuB').innerHTML=''; $('hE').textContent=/[가-힣]/.test(e.message)?e.message:KU_BAD; }); };
+  $('hG').onclick=function(){ var b=this, y=$('kuY'); b.disabled=true; $('kuF').disabled=true; b.textContent='적용 중…'; $('hE').textContent='';
+    var fail=function(t){ b.textContent='적용'; $('kuF').disabled=false; go1(); $('hE').textContent=t; };
+    d.confirmYear=!!(y&&y.checked);
+    call('saveKpi',token,d).then(function(r){ if(!r.ok){ fail(r.message); return; }
+      return call('getSiteData',token,'team').then(function(n){ if(n.ok) D=compat(n); }).catch(function(){}).then(function(){ kpiMonth=null; m.close(); toast(r.year+'년 KPI를 적용했습니다.'); if(route==='kpi') renderKpi(); }); })
+      .catch(function(){ fail('적용하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.'); }); };
+}
+function kuDiff(d){
+  var old=String(D.info['KPI연도']||''), ny=old!==String(d.year), by={}, f=function(v,u){ return v==null?'없음':fmtNum(v,u); }, L=[], gone=0; (D.kpi||[]).forEach(function(k){ by[k.name.trim()]=k; });
+  var same=function(a,b){ return a==null||b==null?a==null&&b==null:Math.abs(a-b)<0.00006; };
+  d.kpis.forEach(function(k){ var o=by[k.name], u=o?o.unit:'', ch=[]; if(!same(o?o.target:null,k.target)) ch.push('목표 '+f(o?o.target:null,u)+' → '+f(k.target,u));
+    k.months.forEach(function(v,i){ var p=o&&!ny?o.months[i]:null; if(same(p,v)) return; if(v==null) gone++; ch.push((i+1)+'월 '+(ny?f(v,u):f(p,u)+' → '+f(v,u))); }); if(ch.length) L.push('<li><b>'+esc(k.name)+'</b><span>'+esc(ch.join(' · '))+'</span></li>'); });
+  var dt=0, od={}; if(!ny) (D.kpi||[]).forEach(function(k){ (k.detail||[]).forEach(function(x){ od[k.name.trim()+'\n'+(x.group?x.group+'|':'')+x.item]=x.months; }); });
+  d.detail.forEach(function(x){ var o=od[x.name+'\n'+x.item]; x.months.forEach(function(v,i){ if(!same(o?o[i]:null,v)) dt++; }); });
+  return (ny?'<div class="ku-w"><b>'+esc(old)+'년 KPI를 '+d.year+'년으로 바꿉니다.</b><p>앱에는 '+d.year+'년만 보입니다. '+esc(old)+'년 숫자는 구글 시트에 따로 보관됩니다.</p><label><input type="checkbox" id="kuY"> 확인했습니다</label></div>':'')+
+    (gone?'<div class="ku-w"><b>지금 앱에 있는 숫자 '+gone+'개가 없어집니다.</b><p>예전에 저장한 엑셀 파일이 아닌지 확인해 주십시오.</p></div>':'')+
+    '<div class="ku-h">'+d.year+'년'+(ny?' 숫자':' 바뀌는 숫자')+'</div>'+(L.length?'<ul class="ku-l">'+L.join('')+'</ul>':'<p class="kinfo">'+(dt?'지표 숫자는 그대로입니다.':'바뀐 숫자가 없습니다.')+'</p>')+
+    '<p class="kinfo">상세표 '+(dt?dt+'칸 변경':'변경 없음')+(d.acts?' · 활동 기록 '+d.acts.length+'건':'')+'</p>';
 }
 
 /* =====================================================================

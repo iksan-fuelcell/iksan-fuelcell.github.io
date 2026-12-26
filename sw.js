@@ -1,8 +1,8 @@
 /* 퓨얼셀팀 앱 설치용 서비스 워커
    - 화면 파일(이 사이트)만 저장해 두고, 항상 최신 파일을 먼저 받아옵니다.
    - 데이터(구글 Apps Script)는 절대 저장하지 않습니다. (연락처 등 개인정보 보호) */
-var CACHE='fuelcell-v30';
-var SHELL=['./','index.html','work.html','app.css?v=30','app.js?v=30','config.js','logo.svg','mark.svg','icon-192.png','icon-512.png','manifest.webmanifest','field-192.png','manifest-field.webmanifest'];
+var CACHE='fuelcell-v31';
+var SHELL=['./','index.html','work.html','app.css?v=31','app.js?v=31','config.js','logo.svg','mark.svg','icon-192.png','icon-512.png','manifest.webmanifest','field-192.png','manifest-field.webmanifest'];
 self.addEventListener('install',function(e){ e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL);}).then(function(){return self.skipWaiting();})); });
 self.addEventListener('activate',function(e){ e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==CACHE;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();})); });
 self.addEventListener('fetch',function(e){
