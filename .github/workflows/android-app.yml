@@ -21,7 +21,7 @@ jobs:
         working-directory: android
       - name: publish unsigned apk
         run: |
-          mkdir out && cp android/app/build/outputs/apk/release/*.apk out/
+          mkdir out && cp android/app/build/outputs/apk/release/*.apk android/field/build/outputs/apk/release/*.apk out/
           ls -la out
           cd out && git init -q && git checkout -q -b apk-build && git add . \
             && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build ${GITHUB_SHA}" \
