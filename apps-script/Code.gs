@@ -34,7 +34,8 @@ const CONFIG = {
 
 /** 데이터를 읽는 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이) */
 const SHEET_ID = '10eVY9qtVZr7q74bdP6Ell9_Uy4ZLEew95MT0Xgia1Cc';
-function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
+let SS_CACHE = null;   // 한 번 실행하는 동안 시트를 여러 번 열지 않게
+function ss_() { return SS_CACHE || (SS_CACHE = SpreadsheetApp.openById(SHEET_ID)); }
 
 const SHEET = {
   INFO: '팀소개', SERVICE: '업무소개', ORG: '조직도', KPI: 'KPI', MONTHLY: '월간입력',
@@ -53,19 +54,20 @@ const PERMS = [
 const DEFAULT_PERMS = {
   '관리자': PERMS.map(p => p[0]),
   '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'transfer', 'post', 'writePraise', 'stock'],
-  '게스트': ['home', 'notice', 'kpi', 'schedule', 'praise', 'org', 'voice']
+  '게스트': ['home', 'kpi']
 };
-const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '로그인 없이 둘러보기 (모두 끄면 둘러보기 버튼이 사라짐)' };
+const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '홈페이지 방문자 (로그인 없음). 팀소개와 KPI만 공개 가능' };
 // 관리자만: 권한 탭에서 다른 역할에 O를 줘도 서버가 막음
 const ADMIN_ONLY = ['report', 'stockAdmin'];
-const GUEST_NEVER = ['transfer', 'post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users', 'stock', 'stockAdmin'];
+// 홈페이지 방문자(게스트)에게는 팀소개·KPI 말고는 어떤 것도 보내지 않음
+const GUEST_NEVER = PERMS.map(p => p[0]).filter(k => k !== 'home' && k !== 'kpi');
 const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 
 /* ===================== API 입구 ===================== */
 // 화면에서 호출할 수 있는 기능 목록 (이 목록에 없는 함수는 호출 불가)
 const ACTIONS = {
   getBrand: getBrand, login: login, logout: logout, signup: signup, changePassword: changePassword,
-  getSiteData: getSiteData, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
+  getSiteData: getSiteData, getKpi: getKpi, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
@@ -298,23 +300,24 @@ function changePassword(token, oldPw, newPw) {
 }
 
 /* ===================== 화면 데이터 ===================== */
-function getSiteData(token) {
+/** scope 'work' = 현장 앱: 팀 소개·KPI 는 빼고 보냄 (KPI 는 관리자가 메뉴를 열 때 getKpi 로 받음) */
+function getSiteData(token, scope) {
   const s = session_(token);
   if (!s) return { ok: false, expired: true };
   if (s.mustChange) return { ok: false, mustChange: true };
-  const p = s.perms, info = readInfo_();
+  const p = s.perms, info = readInfo_(), work = scope === 'work' && !s.guest;
   const out = {
     ok: true,
     user: { name: s.name, role: s.role, guest: !!s.guest, perms: p },
     config: { categories: CONFIG.CATEGORIES, statuses: CONFIG.STATUSES, libCategories: CONFIG.LIB_CATEGORIES, libMaxMb: CONFIG.LIB_MAX_MB,
       eventCategories: CONFIG.EVENT_CATEGORIES, praiseCategories: CONFIG.PRAISE_CATEGORIES, praisePerMonth: CONFIG.PRAISE_PER_MONTH },
     info: info,
-    services: p.home ? rows_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
-    teamSize: rows_(SHEET.ORG).filter(r => r[0] && r[1]).length,
+    services: p.home && !work ? rows_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
+    teamSize: work ? 0 : rows_(SHEET.ORG).filter(r => r[0] && r[1]).length,
     org: p.org ? rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
-    kpi: (p.kpi || p.home) ? readKpi_(p.kpi) : null,
-    activity: (p.kpi && !s.guest) ? readActivity_() : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
+    kpi: (p.kpi || p.home) && !work ? readKpi_(p.kpi) : null,
+    activity: (p.kpi && !s.guest && !work) ? readActivity_() : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
     notices: p.notice ? readNotices_() : null,
     events: p.schedule ? readEvents_() : null,
     library: p.library ? readLibrary_() : null,
@@ -325,6 +328,13 @@ function getSiteData(token) {
   if (p.stock && !s.guest) { const o = stockList_().find(x => x.open); out.stock = o ? { title: o.title } : null; }
   if (p.users) out.pendingUsers = users_().filter(u => status_(u) === ST.WAIT).length;
   return out;
+}
+
+function getKpi(token) {
+  const s = session_(token);
+  if (!s || s.mustChange) return { ok: false, expired: true, message: '다시 로그인해 주십시오.' };
+  if (s.guest || !s.perms.kpi) return { ok: false, message: 'KPI 권한이 없습니다.' };
+  return { ok: true, kpi: readKpi_(true), activity: readActivity_() };
 }
 
 function getPosts(token) {
@@ -460,7 +470,7 @@ function mailNotice_(title, body, author) {
     '<div style="border:1px solid #e3e6ef;border-top:0;padding:18px;border-radius:0 0 10px 10px">' +
     '<h2 style="margin:0 0 10px;font-size:18px">' + esc(title) + '</h2>' +
     '<div style="white-space:pre-wrap;line-height:1.6;color:#333">' + esc(body.length > 600 ? body.slice(0, 600) + '…' : body) + '</div>' +
-    '<p style="margin-top:18px"><a href="' + CONFIG.SITE_URL + '/#notice" style="background:#e8692a;color:#fff;padding:10px 16px;border-radius:20px;text-decoration:none;font-weight:700">홈페이지에서 보기</a></p>' +
+    '<p style="margin-top:18px"><a href="' + CONFIG.SITE_URL + '/work.html#notice" style="background:#1B1F28;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">공지 보기</a></p>' +
     '<p style="color:#999;font-size:12px">작성: ' + esc(author) + ' · 메일을 그만 받으려면 홈페이지 [내 정보]에서 끄세요.</p></div></div>';
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), bcc: to.join(','), subject: '[' + team + ' 공지] ' + title, htmlBody: html, name: team });
   return to.length;
@@ -1197,7 +1207,7 @@ function saveRoles(token, roles) {
     if (!name || names[name]) return { ok: false, message: '권한 이름이 비었거나 겹칩니다: ' + (name || '(빈칸)') };
     names[name] = r;
   }
-  if (!names['게스트']) return { ok: false, message: "'게스트' 권한 줄은 지울 수 없습니다. (모두 끄면 둘러보기가 꺼집니다)" };
+  if (!names['게스트']) return { ok: false, message: "'게스트' 권한 줄은 지울 수 없습니다. (모두 끄면 홈페이지가 비공개됩니다)" };
   const mine = names[s.role];
   if (!mine || !mine.perms || !mine.perms.users) return { ok: false, message: '내 권한(' + s.role + ')의 회원 관리를 끄면 다시 켤 수 없어서 저장하지 않았습니다.' };
   const used = users_().map(u => String(u.r[U.ROLE]).trim() || '직원').filter(n => !names[n]);

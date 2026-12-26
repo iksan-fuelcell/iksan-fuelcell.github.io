@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>익산 퓨얼셀팀 현장 앱</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="퓨얼셀팀">
+<script>var APP_MODE='work';</script>
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="app.css?v=28">
+</head>
+<body class="noprint-user">
+
+<!-- ======================= 첫 화면 ======================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="wg1" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#15181E"/><stop offset=".22" stop-color="#5E1A12"/><stop offset=".6" stop-color="#D8321E"/><stop offset="1" stop-color="#FF6A48"/></linearGradient>
+  <linearGradient id="wg2" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#15181E"/><stop offset=".6" stop-color="#8E2114"/><stop offset="1" stop-color="#C8341F"/></linearGradient>
+  <linearGradient id="wg3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#15181E"/><stop offset="1" stop-color="#4A2220"/></linearGradient>
+  <symbol id="waves" viewBox="0 0 1200 400" preserveAspectRatio="none">
+    <path d="M0 250C180 170 330 300 560 250C790 200 900 40 1200 70V400H0Z" fill="url(#wg3)"/>
+    <path d="M0 312C200 236 380 350 610 304C840 258 960 128 1200 142V400H0Z" fill="url(#wg2)"/>
+    <path d="M0 366C220 300 420 392 660 352C880 316 1000 224 1200 226V400H0Z" fill="url(#wg1)"/>
+  </symbol>
+</defs></svg>
+<section id="loginView">
+  <div class="lg-art" id="loginHero"><svg class="wv" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true"><use href="#waves"/></svg>
+    <div class="lg-t"><p id="loginTag"></p><h2 id="loginSlogan"></h2></div>
+  </div>
+  <div class="lg-form">
+    <div class="logo" id="loginLogo"><img src="logo.svg" alt="(주)광진티엘에스"></div>
+    <div class="team" id="loginTeam"></div>
+    <form id="loginForm" autocomplete="on">
+      <label class="f" for="sabun">사번</label>
+      <input class="inp" id="sabun" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="사번 입력" autocomplete="username">
+      <label class="f" for="pw">비밀번호</label>
+      <input class="inp" id="pw" type="password" placeholder="비밀번호 입력" autocomplete="current-password">
+      <label class="keep"><input type="checkbox" id="keep"> 로그인 상태 유지</label>
+      <button class="btn full" id="loginBtn" type="submit">로그인</button>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+    <a class="btn ghost" id="siteBtn" href="index.html?view=site">홈페이지 보기</a>
+    <div class="login-links"><div class="lk"><button type="button" id="signupBtn" class="hidden">회원가입</button><button class="instpill hidden" id="instLogin" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>앱 설치</button></div>계정 및 비밀번호 문의는 관리자에게 연락 바랍니다.</div>
+    <p class="copy">© <span id="cpY"></span> (주)광진티엘에스. All rights reserved.</p>
+  </div>
+</section>
+
+<!-- ======================= 본 화면 ======================= -->
+<section id="appView" class="hidden">
+  <header class="topbar"><div class="in">
+    <a class="mini" id="miniLogo" href="#home"></a>
+    <nav class="topnav" id="topnav"></nav>
+    <div class="who" id="who"></div>
+  </div></header>
+  <main id="main"></main>
+  <div class="footer" id="footer"></div>
+  <nav class="bottomnav" id="bottomnav"></nav>
+</section>
+
+<div id="tip" class="tip hidden"></div>
+<div id="loading" class="loading hidden">불러오는 중…</div>
+<script src="config.js"></script>
+<script src="app.js?v=28"></script>
+</body>
+</html>
