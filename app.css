@@ -1068,3 +1068,4 @@ button.kit:hover{border-color:var(--main)}
 .fa-b{display:flex;gap:8px;flex:none}.fa-b .btn{min-width:112px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 @media(max-width:560px){ .fa{flex-wrap:wrap;padding:16px;row-gap:14px}.fa-b{width:100%}.fa-b .btn{flex:1} }
 .istbody a:not(.btn){color:var(--ink);font-weight:700;text-underline-offset:3px}
+#loginSlogan{text-wrap:balance;word-break:keep-all}
