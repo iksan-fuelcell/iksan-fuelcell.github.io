@@ -1077,5 +1077,5 @@ button.kit:hover{border-color:var(--main)}
 .wh{display:flex;align-items:center;justify-content:space-between;gap:12px}.wt{display:none;text-decoration:none;align-items:center;gap:7px;flex:none}.wt svg{width:19px;height:19px}
 @media(max-width:819px){ .wt{display:inline-flex}#teamLink,#instHead{display:none!important} }
 .pt-t.on{position:relative;cursor:zoom-in}.pt-t .zm{position:absolute;right:3px;bottom:3px;width:20px;height:20px;padding:3px;border-radius:6px;background:rgba(21,24,30,.72);color:#fff}
-@media(max-width:819px){ #sheetLink.pc{display:none!important} }
+@media(max-width:389px){ .topbar .in{padding:0 6px 0 12px}.mini .full{height:22px}.who{gap:0}.who button{width:40px} }
 .wt.on{display:inline-flex}
