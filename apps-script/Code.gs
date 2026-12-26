@@ -4,7 +4,7 @@
  * [설치] 이 파일 전체를 Apps Script 의 Code.gs 에 붙여넣고 저장
  *        → 배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포
  *
- * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 월간입력, 공지사항, 일정, 자료실, 칭찬, 건의사항, 처리댓글, 사용자, 권한
+ * 시트 탭: 팀소개, 업무소개, 조직도, KPI, 월간입력, 공지사항, 일정, 자료실, 칭찬, 건의사항, 처리댓글, 사용자, 권한, 사진전달, 재고실사, 재고실사기록
  * (없는 탭은 처음 실행할 때 자동으로 만듭니다)
  *
  * [처음 한 번] 코드를 붙여넣은 뒤, 위쪽 함수 선택 칸에서 setup 을 고르고 ▶실행 을 누르세요.
@@ -27,7 +27,9 @@ const CONFIG = {
   PRAISE_PER_MONTH: 3,           // 한 사람이 한 달에 추천할 수 있는 수 (같은 사람은 한 달에 한 번)
   XFER_KEEP_DAYS: 7,             // 사진 전달함: 올린 사진을 며칠 뒤 자동 삭제할지
   XFER_MAX_MB: 20,               // 사진 전달함: 파일 1개 최대 크기(MB)
-  XFER_PER_DAY: 300              // 사진 전달함: 한 사람이 하루에 올릴 수 있는 파일 수
+  XFER_PER_DAY: 300,             // 사진 전달함: 한 사람이 하루에 올릴 수 있는 파일 수
+  STOCK_LOCK_MIN: 30,            // 재고실사: '실사중' 잠금이 자동으로 풀리는 시간(분)
+  STOCK_MAX_ROWS: 5000           // 재고실사: 한 번에 등록할 수 있는 줄 수
 };
 
 /** 데이터를 읽는 구글 시트 ID (시트 주소의 /d/ 와 /edit 사이) */
@@ -44,18 +46,19 @@ const PERMS = [
   ['home', '팀소개'], ['notice', '공지 보기'], ['kpi', 'KPI'], ['schedule', '일정 보기'], ['library', '자료실 보기'],
   ['praise', '칭찬 보기'], ['org', '조직도'], ['phone', '연락처'], ['voice', '건의함 보기'],
   ['transfer', '사진 전달'], ['post', '건의 작성'], ['writePraise', '칭찬 추천'], ['writeLibrary', '자료 올리기'],
-  ['writeNotice', '공지 작성'], ['writeSchedule', '일정 작성'], ['answer', '건의 답변'], ['report', 'KPI 출력'], ['users', '회원 관리']
+  ['writeNotice', '공지 작성'], ['writeSchedule', '일정 작성'], ['answer', '건의 답변'], ['report', 'KPI 출력'], ['users', '회원 관리'],
+  ['stock', '재고실사'], ['stockAdmin', '재고실사 관리']
 ];
 // 권한 탭에 칸이 없을 때 쓰는 기본값
 const DEFAULT_PERMS = {
   '관리자': PERMS.map(p => p[0]),
-  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'transfer', 'post', 'writePraise'],
+  '직원': ['home', 'notice', 'kpi', 'schedule', 'library', 'praise', 'org', 'phone', 'voice', 'transfer', 'post', 'writePraise', 'stock'],
   '게스트': ['home', 'notice', 'kpi', 'schedule', 'praise', 'org', 'voice']
 };
 const DEFAULT_DESC = { '관리자': '모든 기능', '직원': '우리 팀 직원', '게스트': '로그인 없이 둘러보기 (모두 끄면 둘러보기 버튼이 사라짐)' };
 // 관리자만: 권한 탭에서 다른 역할에 O를 줘도 서버가 막음
-const ADMIN_ONLY = ['report'];
-const GUEST_NEVER = ['transfer', 'post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users'];
+const ADMIN_ONLY = ['report', 'stockAdmin'];
+const GUEST_NEVER = ['transfer', 'post', 'writePraise', 'writeLibrary', 'writeNotice', 'writeSchedule', 'answer', 'report', 'users', 'stock', 'stockAdmin'];
 const ST = { OK: '승인', WAIT: '승인대기', STOP: '중지' };
 
 /* ===================== API 입구 ===================== */
@@ -67,6 +70,8 @@ const ACTIONS = {
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
   getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
+  getStock: getStock, getStockResult: getStockResult, startStock: startStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
+  recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
 
@@ -194,7 +199,7 @@ function setup() {
   const sh = roleSheet_(); ROLE_CACHE = null;
   const cur = roles_();
   writeRoles_(sh, Object.keys(cur).map(n => ({ name: n, desc: cur[n]._desc || DEFAULT_DESC[n] || '', perms: cur[n] })));
-  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_();
+  noticeSheet_(); eventSheet_(); librarySheet_(); praiseSheet_(); libFolder_(); xferSheet_(); xferFolder_(); stockSheet_(); stockLogSheet_();
   Logger.log('준비 완료. 메일 남은 발송량: ' + MailApp.getRemainingDailyQuota());
 }
 
@@ -317,6 +322,7 @@ function getSiteData(token) {
     me: s.guest ? null : { email: s.user.r[U.EMAIL] || '', mail: String(s.user.r[U.MAIL]).toUpperCase() !== 'N' && !!s.user.r[U.EMAIL] },
     posts: p.voice ? readPosts_(s) : null
   };
+  if (p.stock && !s.guest) { const o = stockList_().find(x => x.open); out.stock = o ? { title: o.title } : null; }
   if (p.users) out.pendingUsers = users_().filter(u => status_(u) === ST.WAIT).length;
   return out;
 }
@@ -813,6 +819,207 @@ function deleteTransfer(token, id) {
   try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
   xferSheet_().getRange(x.row, 11, 1, 2).setValues([['', 'N']]);
   return { ok: true };
+}
+
+/* ===================== 재고실사 =====================
+ * [재고실사] 탭: 실사 목록 (한 번 할 때마다 한 줄)
+ * [실사_번호] 탭: 그 실사의 품목 (위치마다 한 줄). 실사를 시작할 때 자동으로 만들어짐
+ * [재고실사기록] 탭: 누가 언제 몇 개를 입력했는지 모두 남김
+ * · 전산 수량·단가·다른 사람이 센 수량은 관리자에게만 보냄 (직원 화면에는 서버에서부터 보내지 않음)
+ * · 품번을 누르면 '실사중'으로 잠기고, CONFIG.STOCK_LOCK_MIN 분이 지나면 자동으로 풀림 */
+const SK = { N: 0, P: 1, NAME: 2, LOC: 3, SYS: 4, PRICE: 5, QTY: 6, ST: 7, SABUN: 8, WHO: 9, AT: 10, MEMO: 11, PREV: 12, PREVWHO: 13, LOCK: 14 };
+const SKCOLS = 15;
+const SK_HEAD = ['번호', '품번', '품명', '위치', '전산수량', '단가', '실사수량', '상태', '사번', '실사자', '실사시각', '메모', '이전수량', '이전실사자', '잠금시각'];
+const SS_ = { ID: 0, TITLE: 1, MODE: 2, START: 3, BY: 4, STATUS: 5, END: 6, COUNT: 7 };
+function stockSheet_() { return ensureSheet_('재고실사', ['번호', '제목', '전산수량 방식(위치별/합계)', '시작', '시작한 사람', '상태', '종료', '줄 수']); }
+function stockLogSheet_() { return ensureSheet_('재고실사기록', ['시각', '실사번호', '품번', '위치', '수량', '사번', '이름', '메모', '구분']); }
+function stockUser_(token, admin) {
+  const s = session_(token);
+  if (!s || s.mustChange) return { bad: { ok: false, expired: true, message: '다시 로그인해 주십시오.' } };
+  if (s.guest || !s.perms.stock || (admin && !s.perms.stockAdmin)) return { bad: { ok: false, message: admin ? '관리자만 이용할 수 있습니다.' : '재고실사 권한이 없습니다.' } };
+  return { s: s };
+}
+function txt_(v) { v = String(v == null ? '' : v); return v ? "'" + v : ''; }   // 00123, 1-2 같은 품번이 숫자·날짜로 바뀌지 않게 글자로 저장
+function qty_(v) { if (v === '' || v == null) return null; const n = Number(v); return isFinite(n) ? n : null; }
+function stamp_(d) { return Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
+function stockList_() {
+  const sh = stockSheet_();
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues().map((r, i) => ({ row: i + 2, id: String(r[0]), title: r[1], mode: r[2] === '합계' ? 'total' : 'loc',
+    start: r[3], by: r[4], open: r[5] === '진행중', end: r[6], count: Number(r[7]) || 0 })).filter(x => x.id);
+}
+function stockTab_(id) { return ss_().getSheetByName('실사_' + id); }
+function stockRows_(sh) { return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, SKCOLS).getValues(); }
+/** 지금 상태: 잠금 시간이 지난 '실사중'은 풀린 것으로 봄 */
+function stockState_(r) {
+  const st = String(r[SK.ST]);
+  if (st === '실사중' && Date.now() - Number(r[SK.LOCK] || 0) > CONFIG.STOCK_LOCK_MIN * 60000) return stockBase_(r);
+  return st;
+}
+/** 잠금을 풀었을 때 돌아갈 상태 */
+function stockBase_(r) { return qty_(r[SK.QTY]) != null ? '완료' : qty_(r[SK.PREV]) != null ? '재확인' : ''; }
+function stockVer_() { return (PropertiesService.getScriptProperties().getProperty('stock_ver') || '0') + '.' + Math.floor(Date.now() / 300000); }
+function stockBump_() { PropertiesService.getScriptProperties().setProperty('stock_ver', Date.now().toString(36) + Math.floor(Math.random() * 1000)); }
+function stockItems_(sh, me, admin) {
+  return stockRows_(sh).map(r => {
+    const st = stockState_(r), mine = !!st && st !== '재확인' && String(r[SK.SABUN]).toUpperCase() === me;
+    const o = { n: Number(r[SK.N]), p: String(r[SK.P]), nm: String(r[SK.NAME]), loc: String(r[SK.LOC]), st: st, who: st && st !== '재확인' ? String(r[SK.WHO]) : '', mine: mine };
+    if (mine || admin) { o.qty = qty_(r[SK.QTY]); o.memo = String(r[SK.MEMO] || ''); }
+    if (admin) { o.sys = qty_(r[SK.SYS]); o.price = qty_(r[SK.PRICE]); o.at = String(r[SK.AT] || ''); o.prev = qty_(r[SK.PREV]); o.prevWho = String(r[SK.PREVWHO] || ''); }
+    return o;
+  });
+}
+
+/** 실사 화면 자료. ver 이 그대로면 품목을 다시 보내지 않음 (휴대폰이 자주 확인해도 가볍게) */
+function getStock(token, ver) {
+  const u = stockUser_(token); if (u.bad) return u.bad;
+  const now = stockVer_();
+  if (ver && ver === now) return { ok: true, same: true, ver: now };
+  const admin = !!u.s.perms.stockAdmin, list = stockList_(), cur = list.find(x => x.open) || null;
+  const sh = cur && stockTab_(cur.id);
+  return { ok: true, ver: now, lockMin: CONFIG.STOCK_LOCK_MIN, maxRows: CONFIG.STOCK_MAX_ROWS,
+    cur: sh ? { id: cur.id, title: cur.title, mode: cur.mode, start: cur.start, by: cur.by } : null,
+    items: sh ? stockItems_(sh, me_(u.s), admin) : [],
+    past: admin ? list.filter(x => !x.open).reverse().map(x => ({ id: x.id, title: x.title, start: x.start, end: x.end, count: x.count })) : [] };
+}
+/** 끝난 실사 결과 보기 (관리자) */
+function getStockResult(token, id) {
+  const u = stockUser_(token, true); if (u.bad) return u.bad;
+  const x = stockList_().find(y => y.id === String(id)), sh = x && stockTab_(x.id);
+  if (!sh) return { ok: false, message: '실사 자료를 찾을 수 없습니다.' };
+  return { ok: true, cur: { id: x.id, title: x.title, mode: x.mode, start: x.start, by: x.by, end: x.end }, items: stockItems_(sh, me_(u.s), true) };
+}
+/** 실사 시작 (관리자): d = {title, mode:'loc'|'total', rows:[[품번,품명,위치,전산수량,단가], …]} */
+function startStock(token, d) {
+  const u = stockUser_(token, true); if (u.bad) return u.bad;
+  d = d || {};
+  const title = clean_(d.title, 60), total = d.mode === 'total', rows = (Array.isArray(d.rows) ? d.rows : []).filter(r => Array.isArray(r) && String(r[0] == null ? '' : r[0]).trim());
+  if (!title) return { ok: false, message: '실사 제목을 입력해 주십시오.' };
+  if (!rows.length) return { ok: false, message: '품목이 없습니다.' };
+  if (rows.length > CONFIG.STOCK_MAX_ROWS) return { ok: false, message: '한 번에 ' + CONFIG.STOCK_MAX_ROWS + '줄까지 등록할 수 있습니다.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const list = stockList_();
+    if (list.some(x => x.open)) return { ok: false, message: '진행 중인 실사가 있습니다. 먼저 종료해 주십시오.' };
+    const seen = {}, cut = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+    const out = rows.map((r, i) => {
+      const p = cut(r[0], 60); let sys = qty_(r[3]);
+      if (total) { if (seen[p] && sys != null) sys = null; else if (sys != null) seen[p] = 1; }   // 합계 방식: 품번마다 한 줄에만 전체 수량을 둠
+      const line = new Array(SKCOLS).fill('');
+      line[SK.N] = i + 1; line[SK.P] = txt_(p); line[SK.NAME] = txt_(cut(r[1], 100)); line[SK.LOC] = txt_(cut(r[2], 60));
+      line[SK.SYS] = sys == null ? '' : sys; line[SK.PRICE] = qty_(r[4]) == null ? '' : qty_(r[4]);
+      return line;
+    });
+    const props = PropertiesService.getScriptProperties(), id = String(list.reduce((a, x) => Math.max(a, Number(x.id) || 0), Number(props.getProperty('stock_seq')) || 0) + 1);
+    props.setProperty('stock_seq', id);   // 삭제한 실사의 번호는 다시 쓰지 않음
+    const old = stockTab_(id); if (old) old.setName('실사_' + id + '_이전_' + Date.now());
+    const sh = ss_().insertSheet('실사_' + id);
+    if (sh.getMaxRows() < out.length + 1) sh.insertRowsAfter(sh.getMaxRows(), out.length + 1 - sh.getMaxRows());
+    sh.getRange(1, 1, 1, SKCOLS).setValues([SK_HEAD]); sh.getRange(1, 1, 1, SKCOLS).setFontWeight('bold'); sh.setFrozenRows(1);
+    sh.getRange(2, 1, out.length, SKCOLS).setValues(out);
+    stockSheet_().appendRow([Number(id), title, total ? '합계' : '위치별', txt_(stamp_()), txt_(u.s.name), '진행중', '', out.length]);
+    stockBump_();
+    return { ok: true, id: id };
+  } finally { lock.releaseLock(); }
+}
+/** 진행 중인 실사에서 품번 하나의 줄들을 찾아 fn 실행 (잠금 안에서) */
+function withStock_(token, id, p, admin, fn) {
+  const u = stockUser_(token, admin); if (u.bad) return u.bad;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const cur = stockList_().find(x => x.open), sh = cur && cur.id === String(id) && stockTab_(cur.id);
+    if (!sh) return { ok: false, closed: true, message: '종료된 실사입니다.' };
+    const all = stockRows_(sh), idx = [];
+    if (p != null) { all.forEach((r, i) => { if (String(r[SK.P]) === String(p)) idx.push(i); }); if (!idx.length) return { ok: false, message: '품번을 찾을 수 없습니다.' }; }
+    const res = fn({ s: u.s, me: me_(u.s), sh: sh, cur: cur, all: all, rows: idx.map(i => all[i]),
+      write: r => { const v = r.slice(SK.QTY); [SK.SABUN, SK.WHO, SK.AT, SK.MEMO, SK.PREVWHO].forEach(k => { v[k - SK.QTY] = txt_(v[k - SK.QTY]); }); sh.getRange(all.indexOf(r) + 2, SK.QTY + 1, 1, SKCOLS - SK.QTY).setValues([v]); } });
+    if (res.changed) stockBump_();
+    delete res.changed;
+    return res;
+  } finally { lock.releaseLock(); }
+}
+/** 품번 누르기: '실사중'으로 잠금 */
+function claimStock(token, id, p) {
+  return withStock_(token, id, p, false, x => {
+    const st = stockState_(x.rows[0]), who = String(x.rows[0][SK.WHO]), mine = String(x.rows[0][SK.SABUN]).toUpperCase() === x.me;
+    if (st === '실사중' && !mine) return { ok: false, taken: true, message: who + '님이 실사 중인 품번입니다.' };
+    if (st === '완료' && !mine) return { ok: false, taken: true, message: who + '님이 실사를 마친 품번입니다.' };
+    // 한 사람은 한 품번만 잡음: 전에 잡아 둔 다른 품번은 풀어 줌
+    x.all.filter(r => String(r[SK.P]) !== String(p) && String(r[SK.ST]) === '실사중' && String(r[SK.SABUN]).toUpperCase() === x.me).forEach(r => { unlock_(r); x.write(r); });
+    x.rows.forEach(r => { r[SK.ST] = '실사중'; r[SK.SABUN] = x.me; r[SK.WHO] = x.s.name; r[SK.LOCK] = Date.now(); x.write(r); });
+    return { ok: true, changed: true };
+  });
+}
+function unlock_(r) { r[SK.ST] = stockBase_(r); r[SK.LOCK] = ''; if (r[SK.ST] !== '완료') { r[SK.SABUN] = ''; r[SK.WHO] = ''; } }
+/** 잠금 풀기: 본인 또는 관리자 */
+function releaseStock(token, id, p) {
+  return withStock_(token, id, p, false, x => {
+    if (String(x.rows[0][SK.ST]) !== '실사중') return { ok: true };
+    if (String(x.rows[0][SK.SABUN]).toUpperCase() !== x.me && !x.s.perms.stockAdmin) return { ok: false, message: '다른 직원이 실사 중인 품번입니다.' };
+    x.rows.forEach(r => { unlock_(r); x.write(r); });
+    return { ok: true, changed: true };
+  });
+}
+/** 수량 저장: d = {id, p, counts:[{n, qty}], memo, cid}. 모든 위치의 수량이 있어야 함 */
+function saveStock(token, d) {
+  d = d || {};
+  const cid = String(d.cid || '').slice(0, 40), cache = CacheService.getScriptCache();
+  return withStock_(token, d.id, String(d.p == null ? '' : d.p), false, x => {
+    if (cid && cache.get('stk_' + cid)) return { ok: true };   // 인터넷이 끊겨 같은 저장이 두 번 온 경우
+    const val = {}; (Array.isArray(d.counts) ? d.counts : []).forEach(c => { val[Number(c.n)] = qty_(c.qty); });
+    if (x.rows.some(r => { const q = val[Number(r[SK.N])]; return q == null || q < 0 || q > 1e9; })) return { ok: false, message: '모든 위치의 수량을 0 이상의 숫자로 입력해 주십시오.' };
+    const memo = String(d.memo == null ? '' : d.memo).trim().slice(0, 200), at = stamp_();
+    const st = stockState_(x.rows[0]), other = String(x.rows[0][SK.SABUN]).toUpperCase() !== x.me;
+    const dup = st === '완료' && other, recheck = !dup && x.rows.some(r => qty_(r[SK.PREV]) != null);
+    const log = stockLogSheet_();
+    x.rows.forEach(r => log.appendRow([txt_(at), Number(d.id), txt_(r[SK.P]), txt_(r[SK.LOC]), val[Number(r[SK.N])], txt_(x.me), txt_(x.s.name), txt_(memo), dup ? '중복 입력' : recheck ? '재확인' : '실사']));
+    if (cid) cache.put('stk_' + cid, '1', 21600);
+    if (dup) {   // 다른 사람이 먼저 마친 품번: 덮어쓰지 않고, 수량이 다르면 재확인으로 돌림
+      if (x.rows.every(r => qty_(r[SK.QTY]) === val[Number(r[SK.N])])) return { ok: true, dup: true, message: '다른 직원이 먼저 입력한 품번이며 수량이 같습니다.' };
+      x.rows.forEach(r => { toRecheck_(r); x.write(r); });
+      return { ok: true, dup: true, changed: true, message: '다른 직원이 입력한 수량과 달라 재확인으로 바뀌었습니다.' };
+    }
+    x.rows.forEach(r => { r[SK.QTY] = val[Number(r[SK.N])]; r[SK.ST] = '완료'; r[SK.SABUN] = x.me; r[SK.WHO] = x.s.name; r[SK.AT] = at; r[SK.MEMO] = memo; r[SK.LOCK] = ''; x.write(r); });
+    return { ok: true, changed: true };
+  });
+}
+function toRecheck_(r) {
+  if (qty_(r[SK.QTY]) != null) { r[SK.PREV] = r[SK.QTY]; r[SK.PREVWHO] = r[SK.WHO]; }
+  r[SK.QTY] = ''; r[SK.ST] = '재확인'; r[SK.SABUN] = ''; r[SK.WHO] = ''; r[SK.AT] = ''; r[SK.LOCK] = '';
+}
+/** 재확인 요청 (관리자): 완료된 품번을 다시 세도록 돌림 */
+function recheckStock(token, id, list) {
+  const want = {}; (Array.isArray(list) ? list : []).forEach(p => { want['k' + p] = 1; });
+  return withStock_(token, id, null, true, x => {
+    const rows = x.all.filter(r => want['k' + r[SK.P]] && stockState_(r) === '완료' && String(r[SK.ST]) === '완료'), n = {};
+    rows.forEach(r => { toRecheck_(r); x.write(r); n[r[SK.P]] = 1; });
+    return { ok: true, count: Object.keys(n).length, changed: rows.length > 0 };
+  });
+}
+/** 실사 종료 (관리자). 남은 잠금은 풀고 결과는 그대로 보관 */
+function endStock(token, id) {
+  return withStock_(token, id, null, true, x => {
+    x.all.filter(r => String(r[SK.ST]) === '실사중').forEach(r => { unlock_(r); x.write(r); });
+    stockSheet_().getRange(x.cur.row, SS_.STATUS + 1, 1, 2).setValues([['종료', txt_(stamp_())]]);
+    return { ok: true, changed: true };
+  });
+}
+/** 끝난 실사 다시 열기 / 삭제 (관리자) */
+function reopenStock(token, id) { return pastStock_(token, id, (x, list) => {
+  if (list.some(y => y.open)) return { ok: false, message: '진행 중인 실사가 있습니다. 먼저 종료해 주십시오.' };
+  stockSheet_().getRange(x.row, SS_.STATUS + 1, 1, 2).setValues([['진행중', '']]); return { ok: true }; }); }
+function deleteStock(token, id) { return pastStock_(token, id, x => {
+  const sh = stockTab_(x.id); if (sh) ss_().deleteSheet(sh);
+  stockSheet_().deleteRow(x.row); return { ok: true }; }); }
+function pastStock_(token, id, fn) {
+  const u = stockUser_(token, true); if (u.bad) return u.bad;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const list = stockList_(), x = list.find(y => y.id === String(id));
+    if (!x) return { ok: false, message: '실사 자료를 찾을 수 없습니다.' };
+    if (x.open) return { ok: false, message: '진행 중인 실사입니다. 먼저 종료해 주십시오.' };
+    const r = fn(x, list); if (r.ok) stockBump_(); return r;
+  } finally { lock.releaseLock(); }
 }
 
 /* ===================== 공통 도우미 (탭) ===================== */
