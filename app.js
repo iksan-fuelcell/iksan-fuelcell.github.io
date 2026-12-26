@@ -69,8 +69,10 @@ function getFieldApp(){
   if($('openExt')) $('openExt').onclick=function(){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(go2); };
   if($('faCp')) $('faCp').onclick=function(){ try{ navigator.clipboard.writeText(url).then(function(){ toast('주소를 복사했습니다.'); },function(){ toast('아래 주소를 길게 눌러 복사해 주십시오.'); }); }catch(e){ toast('아래 주소를 길게 눌러 복사해 주십시오.'); } };
 }
-function fieldCard(){
-  return '<section class="card fa"><img src="field-192.png" alt="" width="56" height="56"><div class="fa-t"><b>직원용 앱</b><span>재고실사 · 자재 찾기 · 잠재위험 · 자료실</span></div><div class="fa-b"><button class="btn" id="faGet">다운로드</button><a class="btn ghost" href="work.html">바로 열기</a></div></section>';
+/* 휴대폰 홈 아이콘 → 바로 열기 / 다운로드 선택 */
+function openFieldApp(){
+  var m=modal('<h2>직원용 앱</h2><p class="kinfo">재고실사 · 자재 찾기 · 잠재위험 · 자료실</p><div class="acts"><button class="btn ghost" id="faGet">다운로드</button><a class="btn" id="faOpen" href="work.html">바로 열기</a></div>');
+  $('faGet').onclick=function(){ m.close(); getFieldApp(); };
 }
 /* 직원용 앱 다운로드 버튼으로 들어온 경우: 설치 안내를 바로 표시 */
 if(FIELD&&/[?&]install=1/.test(location.search)){ try{ history.replaceState(null,'','work.html'+location.hash); }catch(e){}
@@ -308,8 +310,8 @@ function renderHome(){
   // 휴대폰: 바로가기 아이콘
   var inBottom=(MENU.length>5?MENU.slice(0,4):MENU).map(function(x){return x[0];});
   var quick=['schedule','org','praise','voice','notice','kpi'].filter(function(k){ return inBottom.indexOf(k)<0&&MENU.some(function(x){return x[0]===k;}); }).slice(0,5);
-  if(quick.length) h+='<nav class="qk">'+quick.map(function(k){ var mm=MENU.filter(function(x){return x[0]===k;})[0]; return '<a href="#'+k+'">'+ICON[k]+'<span>'+mm[1]+'</span></a>'; }).join('')+'</nav>';
-  if(!D.user.guest) h+=fieldCard();
+  var fa=D.user.guest?'':'<button type="button" id="faQk">'+ICON.stock+'<span>직원용 앱</span></button>';
+  if(quick.length||fa) h+='<nav class="qk">'+quick.map(function(k){ var mm=MENU.filter(function(x){return x[0]===k;})[0]; return '<a href="#'+k+'">'+ICON[k]+'<span>'+mm[1]+'</span></a>'; }).join('')+fa+'</nav>';
   h+='<div class="hgrid'+(D.notices&&D.events?'':' one')+'">';
   if(D.notices){
     var ns=sortedNotices();
@@ -333,7 +335,7 @@ function renderHome(){
   if(D.kpi) h+='<section class="card hc hk"><div class="hc-h"><b>'+(m+1)+'월 KPI 현황</b>'+(can('kpi')?'<a href="#kpi">더보기</a>':'')+'</div>'+kpiMiniHtml(m)+'</section>';
   h+='<section class="card hc about"><div class="hc-h"><b>담당 업무</b></div>'+(i['팀소개']?'<p class="esc-nl">'+esc(i['팀소개'])+'</p>':'')+'<div class="svcs">'+
     D.services.map(function(sv){ return '<div class="sv"><small>'+esc(sv.group||'')+'</small><b>'+esc(sv.title)+'</b><span>'+esc(sv.desc)+'</span></div>'; }).join('')+'</div></section>';
-  $('main').innerHTML=h; if($('faGet')) $('faGet').onclick=getFieldApp;
+  $('main').innerHTML=h; if($('faQk')) $('faQk').onclick=openFieldApp;
   bindKpiNav();
 }
 /* ---------- 현장 앱 홈: 큰 버튼 ---------- */
