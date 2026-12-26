@@ -1733,7 +1733,11 @@ function stkExport(G,s,cur){
   G.forEach(function(g){ A.push([g.p,g.nm,g.rows.length,g.sys,g.qty,g.diff,res(g),g.who,g.at,g.memo,g.prev,g.prevWho]);
     g.rows.forEach(function(r){ var q=g.done?r.qty:null; B.push([g.p,g.nm,r.loc,cur.mode==='loc'?r.sys:null,q,cur.mode==='loc'&&q!=null?q-(r.sys||0):null,g.who]); }); });
   var C=[['항목','값'],['실사 제목',cur.title],['시작',cur.start],['종료',cur.end||'진행 중'],['전체 품번',s.all],['실사 완료',s.done],['일치',s.ok],['위치 차이',s.loc],['차이',s.diff],['미실사',s.todo],['품목 일치율(%)',s.rate==null?null:Math.round(s.rate*100)/100]];
-  var url=URL.createObjectURL(makeXlsx([['요약',C,[20,34]],['품번별 결과',A,[20,28,9,11,11,10,11,11,17,28,11,12]],['위치별 수량',B,[20,28,16,11,11,10,11]]])), a=document.createElement('a');
+  // KPI 엑셀 [재고실사] 시트와 칸 순서가 같음: 그대로 복사해 값만 붙여넣기
+  var day=String(cur.end||cur.start).slice(0,10), mon=+day.slice(5,7), ppl={}; G.forEach(function(g){ if(g.done&&g.who) ppl[g.who]=1; });
+  var K=[['월','실사일','참여 인원','실사 품번','일치 품번'],[mon,{date:day},Object.keys(ppl).length+'명',s.done,s.ok+s.loc]], F=[['번호','월','품번','위치','전산','실물','차이','원인(메모)']];
+  G.filter(function(g){ return g.done&&g.res==='diff'; }).forEach(function(g,i){ F.push([i+1,mon,g.p,g.rows.map(function(r){ return r.loc; }).join(', '),g.sys,g.qty,g.diff,g.memo]); });
+  var url=URL.createObjectURL(makeXlsx([['요약',C,[20,34]],['품번별 결과',A,[20,28,9,11,11,10,11,11,17,28,11,12]],['위치별 수량',B,[20,28,16,11,11,10,11]],['KPI 월별',K,[8,13,11,11,11]],['KPI 불일치',F,[8,8,20,24,10,10,10,30]]])), a=document.createElement('a');
   a.href=url; a.download=cur.title.replace(/[\\\/:*?"<>|]/g,' ')+'_결과.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },4000);
 }
 function makeXlsx(sheets){
@@ -1788,7 +1792,7 @@ function ptPhoto(i){ if(!ptFull[i]) ptFull[i]=call('getPartPhoto',token,i).then(
 /* 찍은 사진 보관 → 전송 */
 function ptAdd(p,f){
   return loadImg(f).then(function(L){ var side=200, q=0.6, th; do{ th=drawTo(L.im,side,q).c.toDataURL('image/jpeg',q); side-=30; q-=0.05; } while(th.length>8000&&side>=80);
-    return canvasBlob(drawTo(L.im,1280,0.78)).then(function(b){ URL.revokeObjectURL(L.u); return blobB64(b); }).then(function(d){
+    return canvasBlob(drawTo(L.im,1024,0.7)).then(function(b){ URL.revokeObjectURL(L.u); return blobB64(b); }).then(function(d){
       var x={cid:newCid(),p:p,user:D.user.name,data:d,thumb:th};
       ptTh[x.cid]=th; ptFull[x.cid]=Promise.resolve('data:image/jpeg;base64,'+d); ptWait.push({cid:x.cid,p:p,user:x.user});
       return ptDb(function(s){ s.put(x); }).catch(function(){ ptMem.push(x); }).then(function(){ ptFlush(); }); }); });
