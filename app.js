@@ -1644,8 +1644,8 @@ function stkStats(G){
   if(s.done) s.rate=(s.ok+s.loc)/s.done*100;
   return s;
 }
-/* 100%가 아닌데 반올림으로 100%로 보이지 않게 내림 */
-function pct1(v){ return v==null?'-':(Math.floor(v*10+1e-6)/10).toFixed(1)+'%'; }
+/* 엑셀과 같게 반올림. 100%가 아닌데 100%로 보이지는 않게 함 */
+function pct1(v){ return v==null?'-':(v<100?Math.min(99.9,Math.round(v*10)/10):v).toFixed(1)+'%'; }
 
 function renderStock(){
   $('main').innerHTML='<div class="page-h"><h1>재고실사</h1></div><div id="stkBody"><div class="empty">불러오는 중…</div></div>';
@@ -2545,7 +2545,7 @@ function kfForm(){
 function kfInfo(W){
   var h=''; ['H','S','M'].forEach(function(t){ var A=W.add[t].filter(function(q){ return !q.up; }), up=W.add[t].length-A.length, by={}; A.forEach(function(q){ var k=+q.x.at.slice(5,7); by[k]=(by[k]||0)+1; });
     h+='<li><b>'+HZN[t]+' '+A.length+'건</b><span>'+(Object.keys(by).map(function(k){ return k+'월 '+by[k]+'건'; }).concat(up?['지난번에 넣은 '+up+'건에 조치 결과 추가']:[]).join(' · ')||'새로 넣을 기록이 없습니다.')+'</span></li>'; });
-  if(W.K&&stkAdmin()){ h+='<li><b>재고실사 '+W.stk.length+'건</b>'+(W.stk.map(function(q){ var x=q.x, L=W.stkBy[q.m]; return '<span>'+q.m+'월 · 일치율 '+x.rate.toFixed(1)+'% · 불일치 '+x.bad.length+'품번'+(x.todo?' · 미실사 '+x.todo+'품번':'')+'</span>'+(L.length>1?'<label class="kf-p">'+q.m+'월에 끝난 실사가 '+L.length+'건입니다. 넣을 실사를 선택해 주십시오.<select class="inp" data-km="'+q.m+'">'+L.map(function(y){ return '<option value="'+esc(y.id)+'"'+(y===x?' selected':'')+'>'+esc(y.title+' ('+y.day.slice(5).replace('-','/')+', '+n0(y.n)+'품번)')+'</option>'; }).join('')+'</select></label>':''); }).join('')||'<span>새로 넣을 결과가 없습니다.</span>')+(W.stkHad.length?'<span>'+W.stkHad.join(', ')+'월은 엑셀에 이미 적혀 있어 넣지 않습니다.</span>':'')+(W.running?'<span>진행 중인 실사는 종료한 뒤 넣을 수 있습니다.</span>':'')+'</li>'; }
+  if(W.K&&stkAdmin()){ h+='<li><b>재고실사 '+W.stk.length+'건</b>'+(W.stk.map(function(q){ var x=q.x, L=W.stkBy[q.m]; return '<span>'+q.m+'월 · 일치율 '+pct1(x.rate)+' · 불일치 '+x.bad.length+'품번'+(x.todo?' · 미실사 '+x.todo+'품번':'')+'</span>'+(L.length>1?'<label class="kf-p">'+q.m+'월에 끝난 실사가 '+L.length+'건입니다. 넣을 실사를 선택해 주십시오.<select class="inp" data-km="'+q.m+'">'+L.map(function(y){ return '<option value="'+esc(y.id)+'"'+(y===x?' selected':'')+'>'+esc(y.title+' ('+y.day.slice(5).replace('-','/')+', '+n0(y.n)+'품번)')+'</option>'; }).join('')+'</select></label>':''); }).join('')||'<span>새로 넣을 결과가 없습니다.</span>')+(W.stkHad.length?'<span>'+W.stkHad.join(', ')+'월은 엑셀에 이미 적혀 있어 넣지 않습니다.</span>':'')+(W.running?'<span>진행 중인 실사는 종료한 뒤 넣을 수 있습니다.</span>':'')+'</li>'; }
   var full=W.full, no=[W.had?'이미 엑셀에 있는 기록 '+W.had+'건':'',W.wait?'조치가 끝나지 않은 기록 '+W.wait+'건':'',W.other?W.year+'년이 아닌 기록 '+W.other+'건':''].filter(Boolean);
   return '<div class="ku-h">'+W.year+'년 엑셀에 새로 넣을 기록</div><ul class="ku-l">'+h+'</ul>'+(no.length?'<p class="kinfo">넣지 않음: '+no.join(', ')+'</p>':'')+(full?'<div class="ku-w"><b>빈칸이 모자라 '+full+'건을 넣지 못합니다.</b><p>엑셀에서 쓰지 않는 칸을 비운 뒤 다시 선택해 주십시오.</p></div>':'')+(W.stkCut?'<div class="ku-w"><b>불일치 품번 '+W.stkCut+'개는 목록 칸이 모자라 넣지 못합니다.</b><p>일치율은 맞게 계산됩니다. 나머지 품번은 실사 결과에서 확인해 주십시오.</p></div>':'');
 }
