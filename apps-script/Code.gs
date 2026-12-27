@@ -81,16 +81,59 @@ const ACTIONS = {
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
 
+/* ===================== 자료 기억하기 =====================
+ * 첫 화면 자료를 시트에서 매번 읽지 않도록 MEMO_SEC 초 동안 구글 캐시에 둠 (사용자 탭은 기억하지 않고 매번 확인)
+ * · 앱에서 등록·수정·삭제하면 바로 새로 읽음 (MEMO_KEEP 에 없는 기능은 모두 '바꾸는 기능'으로 봄)
+ * · 시트를 직접 고치면 onEdit 가 새로 읽게 함. 줄 삭제처럼 onEdit 가 모르는 변경은 늦어도 MEMO_SEC 초 뒤 반영 */
+const MEMO_SEC = 300, MEMO_CHUNK = 30000, MEMO_MAX = 12;
+const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'deleteTransfer',
+  'getStock', 'getStockResult', 'claimStock', 'releaseStock', 'saveStock', 'assignStock', 'recheckStock', 'getHazards', 'getHazard', 'getHazardPhoto',
+  'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers'];
+let MEMO = null, MEMO_OFF = true;   // doPost 의 읽기 기능에서만 켬
+function memoKeys_(gen) { const k = []; for (let i = 0; i < MEMO_MAX; i++) k.push('memo_' + gen + '_' + i); return k; }
+function memoLoad_() {
+  const gen = PropertiesService.getScriptProperties().getProperty('memo_gen') || '0', keys = memoKeys_(gen);
+  MEMO = { gen: gen, d: {}, dirty: false };
+  try {
+    const got = CacheService.getScriptCache().getAll(keys), first = got[keys[0]]; if (!first) return;
+    const h = first.split('|', 2), n = Number(h[1]), pre = h[0] + '|' + h[1] + '|'; let t = '';   // 두 사람이 동시에 저장해 조각이 섞였으면 버림
+    for (let i = 0; i < n; i++) { const c = got[keys[i]]; if (!c || c.indexOf(pre) !== 0) return; t += c.slice(pre.length); }
+    MEMO.d = JSON.parse(t);
+  } catch (e) { MEMO.d = {}; }
+}
+function memo_(key, fn) {
+  if (MEMO_OFF) return fn();
+  if (!MEMO) memoLoad_();
+  const x = MEMO.d[key]; if (x && Date.now() - x.t < MEMO_SEC * 1000) return x.v;
+  const v = fn(); MEMO.d[key] = { t: Date.now(), v: v }; MEMO.dirty = true; return v;
+}
+function memoSave_() {
+  if (!MEMO || !MEMO.dirty) return;
+  try {
+    const t = JSON.stringify(MEMO.d), n = Math.ceil(t.length / MEMO_CHUNK); if (n > MEMO_MAX) return;
+    const pre = Utilities.getUuid().slice(0, 8) + '|' + n + '|', keys = memoKeys_(MEMO.gen), o = {};
+    for (let i = 0; i < n; i++) o[keys[i]] = pre + t.slice(i * MEMO_CHUNK, (i + 1) * MEMO_CHUNK);
+    CacheService.getScriptCache().putAll(o, MEMO_SEC);
+  } catch (e) {}
+}
+function memoBump_() { PropertiesService.getScriptProperties().setProperty('memo_gen', Date.now().toString(36) + Math.floor(Math.random() * 1000)); }
+/** 시트를 손으로 고치면 구글이 자동으로 부르는 함수 (이름을 바꾸면 안 됨) */
+function onEdit() { try { memoBump_(); } catch (e) {} }
+
 function doPost(e) {
-  let out;
+  let out, change = false;
+  MEMO = null; MEMO_OFF = true; ROLE_CACHE = null;
   try {
     const req = JSON.parse(e.postData.contents);
     const fn = ACTIONS[req.action];
     if (!fn) throw new Error('알 수 없는 요청');
+    change = MEMO_KEEP.indexOf(req.action) < 0; MEMO_OFF = change;
     out = fn.apply(null, Array.isArray(req.args) ? req.args : []);
+    if (!change) memoSave_();
   } catch (err) {
     out = { ok: false, message: '서버 오류: ' + err.message };
   }
+  if (change) { try { SpreadsheetApp.flush(); memoBump_(); } catch (err) {} }   // 시트에 다 쓴 다음 새로 읽게 함
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -143,12 +186,16 @@ function userSheet_() {
   }
   return sh;
 }
+let USERS_SEEN = [];
 function users_() {
+  const v = sheet_(SHEET.USER).getDataRange().getDisplayValues(), h = v[0] || [];
+  if (h[4] === '상태' && h[8] === '이메일' && h.length >= UCOLS)   // 머리글이 맞으면 한 번에 읽음
+    return (USERS_SEEN = v.slice(1).map((r, i) => ({ row: i + 2, r: r.slice(0, UCOLS), sabun: String(r[U.SABUN]).trim() })).filter(u => u.sabun));
   const sh = userSheet_();
   if (sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, UCOLS).getDisplayValues()
+  return (USERS_SEEN = sh.getRange(2, 1, sh.getLastRow() - 1, UCOLS).getDisplayValues()
     .map((r, i) => ({ row: i + 2, r: r, sabun: String(r[U.SABUN]).trim() }))
-    .filter(u => u.sabun);
+    .filter(u => u.sabun));
 }
 function findUser_(sabun) { sabun = String(sabun || '').trim().toUpperCase(); return users_().find(u => String(u.sabun).toUpperCase() === sabun) || null; }
 function status_(u) { return String(u.r[U.STATUS]).trim() || ST.OK; }
@@ -174,8 +221,8 @@ function writeRoles_(sh, roles) {
 }
 let ROLE_CACHE = null;
 /** 권한 탭을 머리글 이름으로 읽음 (칸 순서가 바뀌거나 새 칸이 없어도 동작) */
-function roles_() {
-  if (ROLE_CACHE) return ROLE_CACHE;
+function roles_() { return ROLE_CACHE || (ROLE_CACHE = memo_('roles', readRoles_)); }
+function readRoles_() {
   const sh = roleSheet_(), out = {};
   const v = sh.getDataRange().getDisplayValues();
   const head = v[0].map(x => String(x).trim());
@@ -191,7 +238,7 @@ function roles_() {
     });
     out[name] = p;
   });
-  return (ROLE_CACHE = out);
+  return out;
 }
 function perms_(role) {
   const r = roles_()[role] || {}, p = {};
@@ -201,6 +248,7 @@ function perms_(role) {
 
 /** 처음 한 번 실행: 탭 만들기·머리글 정리·권한 허용(드라이브, 메일) */
 function setup() {
+  memoBump_();
   userSheet_();
   const sh = roleSheet_(); ROLE_CACHE = null;
   const cur = roles_();
@@ -316,24 +364,24 @@ function getSiteData(token, scope) {
     config: { categories: CONFIG.CATEGORIES, statuses: CONFIG.STATUSES, libCategories: CONFIG.LIB_CATEGORIES, libMaxMb: CONFIG.LIB_MAX_MB,
       eventCategories: CONFIG.EVENT_CATEGORIES, praiseCategories: CONFIG.PRAISE_CATEGORIES, praisePerMonth: CONFIG.PRAISE_PER_MONTH },
     info: info,
-    services: p.home && !work ? rows_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
-    teamSize: work ? 0 : rows_(SHEET.ORG).filter(r => r[0] && r[1]).length,
-    org: p.org && !work ? rows_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
+    services: p.home && !work ? rowsM_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
+    teamSize: work ? 0 : rowsM_(SHEET.ORG).filter(r => r[0] && r[1]).length,
+    org: p.org && !work ? rowsM_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
-    kpi: (p.kpi || p.home) && !work ? readKpi_(p.kpi) : null,
-    activity: (p.kpi && !s.guest && !work) ? readActivity_() : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
-    notices: p.notice && !work ? readNotices_() : null,
-    events: p.schedule && !work ? readEvents_() : null,
-    library: p.library && scope !== 'team' ? readLibrary_() : null,
+    kpi: (p.kpi || p.home) && !work ? memo_(p.kpi ? 'kpi' : 'kpi0', () => readKpi_(p.kpi)) : null,
+    activity: (p.kpi && !s.guest && !work) ? memo_('act', readActivity_) : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
+    notices: p.notice && !work ? memo_('notice', readNotices_) : null,
+    events: p.schedule && !work ? memo_('event', readEvents_) : null,
+    library: p.library && scope !== 'team' ? memo_('lib', readLibrary_) : null,
     praise: p.praise && !work ? readPraise_(s) : null,
     me: s.guest ? null : { email: s.user.r[U.EMAIL] || '', mail: String(s.user.r[U.MAIL]).toUpperCase() !== 'N' && !!s.user.r[U.EMAIL] },
     posts: p.voice && !work ? readPosts_(s) : null
   };
-  if (p.stock && !s.guest && scope !== 'team') { const o = stockList_().find(x => x.open); out.stock = o ? { title: o.title } : null; }
-  if (p.hazard && work) out.hazard = { open: hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length };
+  if (p.stock && !s.guest && scope !== 'team') { out.stock = memo_('stock', () => { const o = stockList_().find(x => x.open); return o ? { title: o.title } : null; }); }
+  if (p.hazard && work) out.hazard = { open: memo_('hazard', () => hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length) };
   if (p.report) out.kpiUpload = true;   // 화면에서 'KPI 엑셀 올리기' 버튼을 보여도 되는지
   if (p.users) out.sheetUrl = ss_().getUrl();   // 구글 시트 바로가기: 회원 관리 권한이 있는 관리자에게만
-  if (p.users) out.pendingUsers = users_().filter(u => status_(u) === ST.WAIT).length;
+  if (p.users) out.pendingUsers = USERS_SEEN.filter(u => status_(u) === ST.WAIT).length;
   return out;
 }
 
@@ -358,9 +406,10 @@ function readActivity_() {
   }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.type).slice(-1500);
 }
 
+function rowsM_(name) { return memo_('r_' + name, () => rows_(name)); }
 function readInfo_() {
   const o = {};
-  rows_(SHEET.INFO).forEach(r => { if (r[0]) o[String(r[0]).trim()] = r[1]; });
+  rowsM_(SHEET.INFO).forEach(r => { if (r[0]) o[String(r[0]).trim()] = r[1]; });
   return o;
 }
 
@@ -759,7 +808,7 @@ function praiseRows_() {
 function readPraise_(s) {
   const month = month_(), admin = s.perms.users;
   const myKey = (!s.guest && s.sabun) ? voterKey_(s.sabun, month) : '';
-  const rows = praiseRows_();
+  const rows = memo_('praise', praiseRows_);
   const mine = rows.filter(x => myKey && x.r[2] === month && x.r[7] === myKey);
   return {
     month: month,
@@ -767,7 +816,7 @@ function readPraise_(s) {
       id: x.r[0], date: String(x.r[1]).slice(0, 10), month: x.r[2], name: x.r[3], target: x.r[4], category: x.r[5], text: x.r[6],
       hidden: String(x.r[8]).toUpperCase() === 'N' })).reverse(),
     myCount: mine.length, myTargets: mine.map(x => x.r[4]),
-    targets: s.perms.writePraise ? rows_(SHEET.ORG).filter(r => r[0] && r[1]).map(r => ({ id: String(r[0]), name: r[1], title: r[2], part: r[3] || '팀장' })) : []
+    targets: s.perms.writePraise ? rowsM_(SHEET.ORG).filter(r => r[0] && r[1]).map(r => ({ id: String(r[0]), name: r[1], title: r[2], part: r[3] || '팀장' })) : []
   };
 }
 function addPraise(token, d) {
@@ -1424,7 +1473,8 @@ function findRowById_(sh, id) {
 }
 
 /* ===================== 건의함 ===================== */
-function readPosts_(s) {
+function readPosts_(s) { return memo_('post', readPostsAll_).filter(p => p.visible || s.perms.answer); }
+function readPostsAll_() {
   const tz = ss_().getSpreadsheetTimeZone();
   const fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd HH:mm') : String(v);
   const comments = {};
@@ -1439,7 +1489,6 @@ function readPosts_(s) {
       body: String(r[4]), status: String(r[5]) || '접수', visible: String(r[6]) !== 'N',
       updated: fmt(r[7]), comments: comments[String(r[0])] || []
     }))
-    .filter(p => p.visible || s.perms.answer)
     .reverse();
 }
 
