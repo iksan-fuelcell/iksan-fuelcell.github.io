@@ -88,6 +88,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
 var API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || '';
 function call(fn){
   var args=[].slice.call(arguments,1);
+  if(window.SAMPLE) return SAMPLE.call(fn,args);   // 예시 화면(sample.html): 서버에 연결하지 않음
   if(!API_URL) return Promise.reject(new Error('config.js 의 API_URL 이 비어 있습니다.'));
   return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:fn,args:args})})
     .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
@@ -100,9 +101,9 @@ var kxOpen=null, kxTab='chart';
 var TOKEN_KEY='team_site_token', token=null, D=null, route='home', kpiMonth=null, kpiCat='all', noticeOpen=null, adminTab='users', adminData=null, postFilter='전체', openPost=null;
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function store(){try{return window.localStorage;}catch(e){return null;}}
+function store(){ if(window.SAMPLE) return SAMPLE.store; try{return window.localStorage;}catch(e){return null;}}
 /* '로그인 상태 유지'를 안 골라도 새로고침에는 로그인이 유지되도록 (창/탭을 닫으면 사라짐) */
-function sstore(){try{return window.sessionStorage;}catch(e){return null;}}
+function sstore(){ if(window.SAMPLE) return SAMPLE.sstore; try{return window.sessionStorage;}catch(e){return null;}}
 function loading(on){$('loading').classList.toggle('hidden',!on);}
 function toast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove();},2200);}
 function fmtNum(v,unit){ if(v==null) return '-'; var d=(unit==='%'||Math.abs(v)<10&&v%1)?1:0; return Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:v%1?d:0}); }
@@ -1964,7 +1965,7 @@ function zipStore(files){
    · 찍은 사진은 휴대폰에 먼저 보관하고 뒤에서 전송 (인터넷이 끊겨도 사라지지 않음)
    ===================================================================== */
 var parts=null, partBy={}, ptQ='', ptF='all', ptMax=60, ptTh={}, ptFull={}, ptWait=[], ptMem=[], ptSending=false, ptBusy=null, ptCur=null;
-function ptDb(fn){ return new Promise(function(res,rej){ var o=indexedDB.open('fuelcell_parts',1); o.onupgradeneeded=function(){ o.result.createObjectStore('q',{keyPath:'cid'}); }; o.onerror=function(){ rej(o.error); };
+function ptDb(fn){ return new Promise(function(res,rej){ var o=indexedDB.open(window.SAMPLE?SAMPLE.db:'fuelcell_parts',1); o.onupgradeneeded=function(){ o.result.createObjectStore('q',{keyPath:'cid'}); }; o.onerror=function(){ rej(o.error); };
   o.onsuccess=function(){ var t=o.result.transaction('q','readwrite'), r=fn(t.objectStore('q')); t.oncomplete=function(){ o.result.close(); res(r&&r.result); }; t.onerror=t.onabort=function(){ o.result.close(); rej(t.error); }; }; }); }
 function ptQueue(){ return ptDb(function(s){ return s.getAll(); }).catch(function(){ return []; }).then(function(l){ return l.concat(ptMem).filter(function(x){ return D&&x.user===D.user.name; }); }); }
 function ptLoad(){

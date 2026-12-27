@@ -1151,3 +1151,7 @@ button.kit:hover{border-color:var(--main)}
 @media(max-width:700px){ .mps:has(.lim){grid-template-columns:1fr 1fr}.mp.lim{grid-column:1/3;grid-template-columns:minmax(0,1fr) auto}.mp.lim .mp-b,.mp.lim small{grid-column:1/3} }
 .ku-l li span+span{display:block;margin-top:4px}.kf-p{display:block;margin-top:10px;font-size:14px;color:var(--ink-2);line-height:1.5}.kf-p select{margin-top:6px;font-weight:600}
 #kfB .ku-l{max-height:none}
+#smBar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#D93A22;color:#fff;font-size:14px;line-height:1.4}#smBar b{display:block;font-size:15px}
+.sm-r{display:flex;flex:none;padding:3px;border-radius:9px;background:rgba(0,0,0,.22)}.sm-r button{border:0;border-radius:7px;min-height:38px;padding:0 14px;background:none;color:#fff;font:inherit;font-weight:700;cursor:pointer}.sm-r .on{background:#fff;color:#1B1F28}
+@media print{#smBar{display:none}}
+@media(min-width:820px){#smBar{padding-left:calc(var(--side) + 32px);padding-right:32px}}

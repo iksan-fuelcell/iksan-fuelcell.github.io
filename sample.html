@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>직원용 앱 예시 화면</title></head>
+<body style="font-family:sans-serif;padding:24px">예시 화면을 불러오는 중…
+<script>
+/* 직원용 앱(work.html)을 그대로 쓰되, 서버 주소(config.js) 대신 가짜 자료(sample.js)를 연결함. 실제 시트에는 연결되지 않음 */
+fetch('work.html').then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(t){
+  var app=(t.match(/<script src="(app\.js[^"]*)"><\/script>/)||[])[1], v=(app||'').split('?')[1]||'';
+  var h=t.replace(/<script src="config\.js"><\/script>/,'<script>var SAMPLE={app:"'+app+'"};<\/script><script src="sample.js?'+v+'"><\/script>').replace(/<script src="app\.js[^"]*"><\/script>/,'').replace(/<link rel="manifest"[^>]*>/,'');
+  if(!app||h.indexOf('config.js')>=0) throw 0;
+  document.open(); document.write(h); document.close();
+}).catch(function(){ document.body.textContent='예시 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주십시오.'; });
+</script></body></html>
