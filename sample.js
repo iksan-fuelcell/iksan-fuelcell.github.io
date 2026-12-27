@@ -69,6 +69,11 @@
     add(4,{area:'공장동',kind:'환경',issue:'(예시) 배관에서 물이 떨어져 바닥이 젖음',why:'지나가다 미끄러질 수 있음'},'leak','연결부를 고치고 받침대를 설치함');
     add(2,{type:'S',area:'물류창고',kind:'정리',issue:'(예시) 통로에 자재가 놓여 있음',why:'임시로 둘 자리가 없음'},'aisle');
     add(1,{area:'물류창고',kind:'설비',issue:'(예시) 지게차가 부딪혀 랙 기둥이 휨',why:'랙이 무너질 수 있음'},'hit');
+    ['1호기','2호기','3호기'].forEach(function(n,i){ run('saveFork',T.admin,{name:n,memo:['2.5톤 전동 / 물류창고','2.5톤 전동 / 물류창고','3톤 디젤 / 공장동'][i]}); });
+    var fi=run('getForks',T.staff).items, fl=function(){ return sheets['지게차점검'].g; };
+    var chk=function(day,f,k,who,tm){ run('addForkCheck',T[who],k==='off'?{fork:f,off:true}:{fork:f,items:fi.map(function(t,i){ return [t,k==='bad'&&i===6?0:1]; }),note:k==='bad'?'(예시) 후진 경보음이 울리지 않음':'',photos:k==='bad'?g('fork0'):[]}); var q=fl()[fl().length-1]; q[1]=day; q[2]=tm; if(k==='bad'){ run('fixForkCheck',T.other,{id:q[0],note:'(예시) 경보기를 교체하고 소리를 확인함',photos:g('fork1')}); q[11]=day+' 09:20'; } };
+    for(var a=1;a<today;a++){ var da=month+('0'+a).slice(-2), w=new Date(da+'T00:00:00Z').getUTCDay(); if(w===0||w===6) continue; chk(da,'1','ok','staff','07:4'+a%10); chk(da,'2',a===today-3||(today<5&&a===1)?'bad':'ok','other','07:5'+a%10); chk(da,'3',a%4===0?'off':'ok','other','07:5'+a%10); }
+    run('addForkCheck',T.other,{fork:'1',items:fi.map(function(t){ return [t,1]; })});
     var K=[['육각볼트 M8','bolt'],['평와셔 M8','washer'],['가스켓','gasket'],['호스 클램프','clamp'],['커넥터','conn'],['고정 브래킷','bracket'],['고무 호스','hose'],['필터','filter']];
     var rows=K.concat(K).map(function(k,i){ return ['EX-'+(1001+i),'(예시) '+k[0]+(i>7?' (B형)':''),'ABCD'[i>>2]+'-0'+(1+(i&3))+'-01',i<8?[120,500,36,64,45,18,22,30][i]:10]; }); rows.push(['EX-1001','(예시) 육각볼트 M8','D-05-02',10]);
     var cnt=function(id,i,v,who,memo){ run('saveStock',T[who],{id:id,p:rows[i][0],n:i+1,counts:[{n:i+1,qty:v}],memo:memo||''}); };
@@ -88,7 +93,7 @@
     b.querySelectorAll('[data-as]').forEach(function(q){ q.onclick=function(){ as(q.dataset.as); }; }); mark(); }
   function mark(){ document.querySelectorAll('#smBar [data-as]').forEach(function(q){ q.classList.toggle('on',q.dataset.as===role); q.setAttribute('aria-pressed',q.dataset.as===role); }); }
   function as(r){ document.querySelectorAll('.modal').forEach(function(m){ m.remove(); }); window.logout(); role=r; setTimeout(function(){ token=login(r); S.sstore.setItem(TOKEN_KEY,token); enter(); window.scrollTo(0,0); },120); mark(); }
-  function guide(){ modal('<h2>직원용 앱 예시</h2><ol class="kf-o"><li><b>재고실사</b>: 남은 품목은 모두 10개로 정해 두었습니다. 10을 넣으면 초록색, 다른 수를 넣으면 노란색으로 바뀝니다.</li><li><b>현장 등록</b>: 사진을 찍어 등록하면 이번 달 건수가 늘어납니다.</li><li>위쪽의 <b>관리자</b>를 누르면 방금 넣은 내용을 관리자 화면으로 볼 수 있습니다.</li></ol><p class="kinfo">새로고침하면 처음 상태로 돌아갑니다.</p><div class="acts"><button class="btn" data-close>시작</button></div>'); }
+  function guide(){ modal('<h2>직원용 앱 예시</h2><ol class="kf-o"><li><b>재고실사</b>: 남은 품목은 모두 10개로 정해 두었습니다. 10을 넣으면 초록색, 다른 수를 넣으면 노란색으로 바뀝니다.</li><li><b>지게차</b>: 2호기를 눌러 항목마다 정상 또는 이상을 고릅니다. <b>월별 기록</b>에서 지난 점검을 볼 수 있습니다.</li><li><b>현장 등록</b>: 사진을 찍어 등록하면 이번 달 건수가 늘어납니다.</li><li>위쪽의 <b>관리자</b>를 누르면 방금 넣은 내용을 관리자 화면으로 볼 수 있습니다.</li></ol><p class="kinfo">새로고침하면 처음 상태로 돌아갑니다.</p><div class="acts"><button class="btn" data-close>시작</button></div>'); }
 
   var imgs=['fork','leak','hit','tool','aisle','label'].reduce(function(a,n){ return a.concat(n+'0',n+'1'); },[]).concat(['bolt','washer','gasket','clamp','conn','bracket','hose','filter'].map(function(n){ return 'p_'+n; }));
   Promise.all([fetch('apps-script/Code.gs').then(function(r){ if(!r.ok) throw new Error('Code.gs'); return r.text(); })].concat(imgs.map(pic))).then(function(L){
