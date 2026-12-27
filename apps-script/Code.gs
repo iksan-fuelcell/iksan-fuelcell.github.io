@@ -460,7 +460,9 @@ function saveKpi(token, d) {
   if (!kpis.length || kpis.length > 60 || !detail.length || detail.length > 300 || (acts && acts.length > 1000)) return bad('엑셀 내용을 확인해 주십시오.');
   const nums = a => Array.isArray(a) && a.length === 12 && a.every(v => v === null || (typeof v === 'number' && isFinite(v)));
   if (!kpis.every(k => k && k.name && nums(k.months) && (k.target === null || (typeof k.target === 'number' && isFinite(k.target)))) || !detail.every(k => k && k.name && k.item && nums(k.months))) return bad('엑셀에 숫자가 아닌 값이 있습니다.');
-  if (!kpis.some(k => k.months.some(v => v !== null))) return bad('엑셀에 실적이 없습니다.');
+  const form2 = d.form === 2;   // 2027년 새 틀: 지표 구성(분야·이름·단위·기준)까지 엑셀을 따름
+  if (form2 && !(kpis.every(k => k.cat && k.unit && (k.dir === '↓' || k.dir === '↑')) && kpis.length === new Set(kpis.map(k => String(k.name).trim())).size)) return bad('엑셀의 [목표] 시트를 확인해 주십시오.');
+  if (!form2 && !kpis.some(k => k.months.some(v => v !== null))) return bad('엑셀에 실적이 없습니다.');
   const cell = v => v === null ? '' : v, key = v => String(v).trim();
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -469,13 +471,15 @@ function saveKpi(token, d) {
     if (head < 0) return bad('구글 시트 [월간입력] 탭에서 KPI 상세표 줄을 찾을 수 없습니다.');
     const by = {}; kpis.forEach(k => { by[key(k.name)] = k; });
     const names = kv.slice(1).map(r => key(r[1])).filter(x => x), miss = names.filter(n => !by[n]), extra = Object.keys(by).filter(n => names.indexOf(n) < 0);
-    if (miss.length || extra.length) return bad('엑셀과 앱의 지표 이름이 다릅니다: ' + miss.concat(extra).join(', '));
-    if (detail.some(x => names.indexOf(key(x.name)) < 0)) return bad('KPI 상세표의 지표 이름이 앱과 다릅니다.');
+    if (!form2 && (miss.length || extra.length)) return bad('엑셀과 앱의 지표 이름이 다릅니다: ' + miss.concat(extra).join(', '));
+    if (detail.some(x => (form2 ? Object.keys(by) : names).indexOf(key(x.name)) < 0)) return bad('KPI 상세표의 지표 이름이 앱과 다릅니다.');
     const info = sheet_(SHEET.INFO), iv = info.getDataRange().getValues(), yi = iv.findIndex(r => key(r[0]) === 'KPI연도'), oldYear = yi < 0 ? '' : key(iv[yi][1]), change = oldYear !== String(year);
     if (change && !d.confirmYear) return { ok: false, needYear: true, oldYear: oldYear, message: '앱에는 ' + oldYear + '년 KPI가 있습니다. 연도 변경을 확인해 주십시오.' };
     if (change && oldYear) {   // 이전 연도 보관 (이미 있으면 처음 보관한 것을 그대로 둠)
       [[ms, SHEET.MONTHLY], [ks, SHEET.KPI]].forEach(x => { const n = x[1] + '_' + oldYear + '년'; if (!ss_().getSheetByName(n)) kpiKeep_(x[0], n); });
     }
+    if (form2 && !change && (miss.length || extra.length)) [[ms, SHEET.MONTHLY], [ks, SHEET.KPI]].forEach(x => { const n = x[1] + '_' + year + '년_이전 틀'; if (!ss_().getSheetByName(n)) kpiKeep_(x[0], n); });
+    if (form2) kpiForm2_(ks, ms, kv.length, mv.length, head, kpis, detail, year); else {
     // 위쪽 요약: [월간입력]의 같은 이름 줄. [KPI] 탭은 수식이면 자동으로 바뀌고, 수식이 아니면 직접 씀
     for (let i = 1; i < head; i++) { const k = by[key(mv[i][1])]; if (k) ms.getRange(i + 1, 3, 1, 12).setValues([k.months.map(cell)]); }
     for (let i = 1; i < kv.length; i++) {
@@ -492,6 +496,7 @@ function saveKpi(token, d) {
     ms.getRange(start, 1, rows.length, 15).setValues(rows);
     if (have > rows.length) ms.getRange(start + rows.length, 1, have - rows.length, 15).clearContent();
     ms.getRange(head + 1, 15).setValue((year - 1) + '년 실적');
+    }
     if (yi < 0) info.appendRow(['KPI연도', year]); else info.getRange(yi + 1, 2).setValue(year);
     // 활동기록: 올린 연도 줄만 바꾸고 다른 연도는 그대로 둠
     if (acts) {
@@ -509,6 +514,19 @@ function saveKpi(token, d) {
   } finally { lock.releaseLock(); }
 }
 /** 탭을 값만 남겨 복사 (수식이 새 숫자를 따라가지 않게) */
+/** 새 틀: [KPI]·[월간입력] 내용을 엑셀대로 새로 씀. 'KPI 상세표' 줄은 서식이 맞도록 되도록 제자리에 둠 */
+function kpiForm2_(ks, ms, kn, mn, head, kpis, detail, year) {
+  const cell = v => v === null ? '' : v, room = (sh, n) => { if (sh.getMaxRows() < n) sh.insertRowsAfter(sh.getMaxRows(), n - sh.getMaxRows()); };
+  const kr = kpis.map(k => [clean_(k.cat, 20), clean_(k.name, 60), clean_(k.unit, 10), k.dir, cell(k.target), clean_(k.desc || '', 200)].concat(k.months.map(cell)));
+  room(ks, kr.length + 1); if (kn > 1) ks.getRange(2, 1, kn - 1, 18).clearContent();
+  ks.getRange(2, 1, kr.length, 18).setValues(kr);
+  const h = Math.max(head, kr.length + 2), mon = []; for (let i = 1; i <= 12; i++) mon.push(i + '월');
+  const top = kpis.map(k => [clean_(k.cat, 20), clean_(k.name, 60)].concat(k.months.map(cell), ['']));
+  const low = [['KPI 상세표', '구분|항목'].concat(mon, [(year - 1) + '년 실적'])].concat(detail.map(x => [clean_(x.name, 60), clean_(x.item, 80)].concat(x.months.map(cell), [''])));
+  room(ms, h + low.length); if (mn > 1) ms.getRange(2, 1, mn - 1, 15).clearContent();
+  ms.getRange(2, 1, top.length, 15).setValues(top);
+  ms.getRange(h + 1, 1, low.length, 15).setValues(low);
+}
 function kpiKeep_(sh, name) {
   const v = sh.getDataRange().getValues(), c = sh.copyTo(ss_()).setName(name);
   c.getRange(1, 1, v.length, v[0].length).setValues(v);
