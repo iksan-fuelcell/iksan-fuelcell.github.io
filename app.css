@@ -1145,3 +1145,7 @@ button.kit:hover{border-color:var(--main)}
 #hK.hz-s:has(button:nth-child(6)){display:grid;grid-template-columns:repeat(3,1fr)}
 .kf-o{margin:10px 0 0;padding-left:22px;line-height:1.6;color:var(--ink-2)}.kf-o li{margin-bottom:8px}.kf-o b{color:var(--ink)}
 #kfL,#kuL{margin-top:14px}
+/* 현장 등록: 오불출·납입이상 */
+.mps:has(.lim){grid-template-columns:repeat(3,1fr)}.mp.bad .mp-b i{background:#D7263D}.mp.bad small span:first-child{color:#B3172E;font-weight:700}
+.hz-q{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px}
+@media(max-width:700px){ .mps:has(.lim){grid-template-columns:1fr 1fr}.mp.lim{grid-column:1/3;grid-template-columns:minmax(0,1fr) auto}.mp.lim .mp-b,.mp.lim small{grid-column:1/3} }

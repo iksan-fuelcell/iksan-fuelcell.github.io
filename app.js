@@ -71,7 +71,7 @@ function getFieldApp(){
 }
 /* 휴대폰 상단 아이콘 → 바로 열기 / 다운로드 선택 */
 function openFieldApp(){
-  var m=modal('<h2>직원용 앱</h2><p class="kinfo">재고실사 · 자재 찾기 · 잠재위험 · 3정5S · 자료실</p><div class="acts"><button class="btn ghost" id="faGet">다운로드</button><a class="btn" id="faOpen" href="work.html">바로 열기</a></div>');
+  var m=modal('<h2>직원용 앱</h2><p class="kinfo">재고실사 · 자재 찾기 · 현장 등록 · 자료실</p><div class="acts"><button class="btn ghost" id="faGet">다운로드</button><a class="btn" id="faOpen" href="work.html">바로 열기</a></div>');
   $('faGet').onclick=function(){ m.close(); getFieldApp(); };
 }
 /* 직원용 앱 다운로드 버튼으로 들어온 경우: 설치 안내를 바로 표시 */
@@ -228,7 +228,7 @@ ICON.link='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 ICON.image='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4 4"/></svg>';
 ICON.doc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>';
 var CHEV_L='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3L5 8l5 5"/></svg>', CHEV_R='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg>', DOW=['일','월','화','수','목','금','토'];
-var ALL_MENU=FIELD?[['home','홈','home'],['stock','재고실사','stock'],['parts','자재 찾기','parts'],['hazard','위험·3정5S','hazard'],['library','자료실','library']]
+var ALL_MENU=FIELD?[['home','홈','home'],['stock','재고실사','stock'],['parts','자재 찾기','parts'],['hazard','현장 등록','hazard'],['library','자료실','library']]
   :[['home','홈','home'],['notice','공지','notice'],['kpi','KPI','kpi'],['schedule','일정','schedule'],['praise','칭찬','praise'],['org','조직도','org'],['voice','건의함','voice'],['admin','관리','users']];
 var MENU=[];
 function sheetUrl(){ var u=isAdmin()&&D.sheetUrl||''; return /^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)?u:''; }
@@ -411,7 +411,7 @@ function renderFieldHome(){
   var b=function(on,r,ic,t,sub,cls,id){ return on?'<a class="wb'+(cls||'')+'" href="#'+r+'">'+ICON[ic]+'<b>'+t+'</b><span'+(id?' id="'+id+'"':'')+'>'+sub+'</span></a>':''; }, z=D.hazard?D.hazard.open:null;
   var tiles=b(can('stock'),'stock','stock','재고실사',D.stock?'진행 중 · '+esc(D.stock.title):'진행 중인 실사 확인',D.stock?' on':'')+
     b(can('parts'),'parts','parts','자재 찾기','품번 · 사진 · 위치')+
-    b(can('hazard'),'hazard','hazard','잠재위험 · 3정5S',D.month?'이번 달 '+['H','S'].map(function(t){ var x=D.month[t]; return HZN[t]+' '+x.done+(x.target==null?'건':'/'+x.target); }).join(' · '):z?'조치 필요 '+z+'건':'발굴 등록 · 조치 완료')+
+    b(can('hazard'),'hazard','hazard','현장 등록',D.month?hzTs(D.month).map(function(t){ var x=D.month[t]; return t==='M'?'오불출 '+(x.done+x.open)+'건':HZN[t]+' '+x.done+(x.target==null?'건':'/'+x.target); }).join(' · '):z?'조치 필요 '+z+'건':'잠재위험 · 3정5S · 오불출')+
     b(can('library'),'library','library','자료실','표준작업서 · 교육자료');
   $('main').innerHTML='<div class="wh"><div><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><a class="btn ghost wt" href="index.html">'+ICON.home+'퓨얼셀팀</a></div>'+
     (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
@@ -2049,40 +2049,49 @@ function ptOpen(x){
 }
 
 /* =====================================================================
-   잠재위험·3정5S (현장 앱): 발굴 등록 → 조치 완료 등록
+   현장 등록 (현장 앱): 잠재위험·3정5S·오불출 등록 → 조치 완료 등록
    · 작성자와 날짜는 로그인 정보로 서버가 기록
    · 사진은 휴대폰에서 줄여서 보냄 (긴 쪽 1600px)
    ===================================================================== */
 var hz=null, hzF='open', hzOpen=null, hzMax=40, hzT='H', hzDraft={}, hzPhotoCache={};
 var HZ_TABS=[['open','조치 필요'],['done','조치 완료'],['all','전체']];
-var HZN={H:'잠재위험',S:'3정5S'};
+var HZN={H:'잠재위험',S:'3정5S',M:'오불출·납입이상'};
+/* 종류마다 다른 말. t~v 는 KPI 엑셀 양식의 제목과 칸 이름 */
+var HZX={
+  H:{t:'잠재위험 발굴·조치',u:'발굴 ',b:['조치 전','조치 후'],c:['위험 내용 · 원인','조치 내용 · 결과'],w:'위험: ',
+    pic:'사진',area:'공정',kind:'분류',issue:'무엇이 문제인가',ie:'예: 3번 랙 앞 바닥에 기름이 흘러 있음',why:'왜 위험한가',we:'예: 지게차와 작업자가 미끄러질 수 있음',act:'어떻게 조치했는가',ae:'예: 기름 제거 후 미끄럼 방지 테이프 부착',ap:'조치 후 사진'},
+  S:{t:'3정5S 활동',u:'등록 ',b:['활동 전','활동 후'],c:['문제점 · 원인','활동 내용 · 결과'],w:'원인: ',r:['해당 항목','유지 관리 방법'],v:function(x){ return [x.kind,x.keep]; },
+    pic:'활동 전 사진',area:'장소',kind:'해당 항목',issue:'무엇이 문제인가',ie:'예: 공구함에 공구가 섞여 있어 찾는 데 시간이 걸림',why:'원인 (선택)',we:'예: 공구마다 정해진 자리가 없음',act:'어떻게 바꾸었는가',ae:'예: 공구 모양대로 자리를 만들고 번호를 붙임',ap:'조치 후 사진'},
+  M:{t:'오불출·납입이상',u:'발생 ',b:['발생 상태','대책 적용 후'],c:['발생 내용 · 원인','즉시 조치 · 재발 방지 대책'],w:'원인: ',r:['품번 / 수량','통보처 / 통보일'],v:function(x){ return [x.part+' / '+x.qty+'개',x.noti]; },
+    pic:'발생 사진',area:'장소',kind:'구분',issue:'무슨 일이 있었는가',ie:'예: 비슷한 품번을 잘못 불출함',why:'원인 (모르면 나중에 입력)',we:'예: 끝자리만 다른 품번이 나란히 있음',act:'즉시 조치와 재발 방지 대책',ae:'예: 바른 자재로 교체함. 라벨에 색 띠를 붙이고 자리를 떨어뜨림',ap:'대책 적용 후 사진'}};
+function hzTs(M){ return ['H','S','M'].filter(function(t){ return M[t]; }); }
 /* 이번 달 진행 상황 칸 (현장 앱: 종류 고르기를 겸함, 팀 앱 홈: 바로가기) */
 function monLeft(ym){ var d=new Date(); if(ymd(d).slice(0,7)!==ym) return ''; var n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate(); return n?n+'일 남음':'오늘 마감'; }
 function monHtml(M,on){
-  return ['H','S'].map(function(t){ var x=M[t], T=x.target, ok=T!=null&&x.done>=T, need=T==null?'':ok?'목표 달성':(T-x.done)+'건 더 필요';
-    var a='<b>'+HZN[t]+'</b><span class="mp-v"><strong>'+x.done+'</strong>'+(T==null?'건':' / '+T+'건')+'</span>'+(T?'<span class="mp-b"><i style="width:'+Math.min(100,Math.round(x.done/T*100))+'%"></i></span>':'')+'<small>'+[need,x.open?'조치 중 '+x.open+'건':''].filter(Boolean).map(function(q){ return '<span>'+q+'</span>'; }).join('')+'</small>';
-    return on?'<button type="button" class="mp'+(ok?' ok':'')+(on===t?' on':'')+'" data-ht="'+t+'" aria-pressed="'+(on===t)+'">'+a+'</button>':'<a class="mp'+(ok?' ok':'')+'" href="work.html#hazard">'+a+'</a>'; }).join(''); }
+  return hzTs(M).map(function(t){ var x=M[t], T=x.target, lim=t==='M', n=lim?x.done+x.open:x.done, ok=T!=null&&(lim?n<=T:n>=T), need=T==null?'':lim?(ok?'목표 이내':'목표보다 '+(n-T)+'건 많음'):ok?'목표 달성':(T-n)+'건 더 필요', cls=(ok?' ok':lim&&T!=null?' bad':'')+(lim?' lim':'');
+    var a='<b>'+HZN[t]+'</b><span class="mp-v"><strong>'+n+'</strong>'+(T==null?'건':lim?'건 / '+T+'건 이하':' / '+T+'건')+'</span>'+(T?'<span class="mp-b"><i style="width:'+Math.min(100,Math.round(n/T*100))+'%"></i></span>':'')+'<small>'+[need,x.open?'조치 중 '+x.open+'건':''].filter(Boolean).map(function(q){ return '<span>'+q+'</span>'; }).join('')+'</small>';
+    return on?'<button type="button" class="mp'+cls+(on===t?' on':'')+'" data-ht="'+t+'" aria-pressed="'+(on===t)+'">'+a+'</button>':'<a class="mp'+cls+'" href="work.html#hazard">'+a+'</a>'; }).join(''); }
 function hzChip(x){ return x.done?'<span class="kst G">조치 완료</span>':'<span class="kst R">조치 필요</span>'; }
 function hzImg(t,alt){ return t?'<img src="'+t+'" alt="'+esc(alt)+'" loading="lazy">':'<span class="hz-no">'+ICON.image+'</span>'; }
 function renderHazard(){
   if(hzOpen) return hzDetail(hzOpen);
-  if(hz) hzList(); else $('main').innerHTML='<div class="page-h"><h1>잠재위험 · 3정5S</h1></div><div class="card empty">불러오는 중…</div>';
+  if(hz) hzList(); else $('main').innerHTML='<div class="page-h"><h1>현장 등록</h1></div><div class="card empty">불러오는 중…</div>';
   hzLoad();
 }
 function hzLoad(){
   return call('getHazards',token).then(function(r){ if(!D) return;
     if(!r.ok){ toast(r.message); return; }
     hz=r; D.hazard={open:r.items.filter(function(x){ return !x.done; }).length}; if(r.month) D.month=r.month; if(route==='hazard'&&!hzOpen) hzList();
-  }).catch(function(){ if(route!=='hazard'||hzOpen) return; if(!hz) $('main').innerHTML='<div class="page-h"><h1>잠재위험 · 3정5S</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; else toast('인터넷 연결을 확인해 주십시오.'); });
+  }).catch(function(){ if(route!=='hazard'||hzOpen) return; if(!hz) $('main').innerHTML='<div class="page-h"><h1>현장 등록</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; else toast('인터넷 연결을 확인해 주십시오.'); });
 }
 function hzList(){
   if(!hz.month) hzT='H';   // 서버가 아직 예전 버전일 때
   var all=hz.items.filter(function(x){ return (x.type||'H')===hzT; }), open=all.filter(function(x){ return !x.done; });
   var n={open:open.length,done:all.length-open.length,all:all.length}, L=hzF==='all'?all:hzF==='open'?open:all.filter(function(x){ return x.done; });
-  var h='<div class="page-h"><h1>잠재위험 · 3정5S</h1></div>'+(hz.month?'<div class="mp-h"><b>'+(+hz.month.ym.slice(5))+'월 진행 상황</b><span>'+monLeft(hz.month.ym)+'</span></div><div class="mps">'+monHtml(hz.month,hzT)+'</div>':'')+
+  var h='<div class="page-h"><h1>현장 등록</h1></div>'+(hz.month?'<div class="mp-h"><b>'+(+hz.month.ym.slice(5))+'월 진행 상황</b><span>'+monLeft(hz.month.ym)+'</span></div><div class="mps">'+monHtml(hz.month,hzT)+'</div>':'')+
     '<div class="filters">'+HZ_TABS.map(function(f){ return '<button data-hf="'+f[0]+'" class="'+(hzF===f[0]?'on':'')+'">'+f[1]+' '+n[f[0]]+'</button>'; }).join('')+(can('users')&&all.length?'<button id="hzX">엑셀 내려받기</button>':'')+(can('report')&&all.length?'<button id="hzK">KPI 엑셀 채우기</button>':'')+'</div>';
   if(!L.length) h+='<div class="card empty">'+(hzF==='open'?'조치가 필요한 '+HZN[hzT]+' 건이 없습니다.':'등록된 '+HZN[hzT]+' 건이 없습니다.')+'</div>';
-  else h+='<div class="hz-l">'+L.slice(0,hzMax).map(function(x){ return '<button class="hz-i" data-hz="'+esc(x.id)+'"><span class="hz-p">'+hzImg(x.pics[0],'발굴 사진')+(x.done?hzImg(x.dpics[0],'조치 사진'):'')+'</span><span class="hz-b"><span class="hz-m">'+hzChip(x)+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i></span><b>'+esc(x.issue)+'</b><small>'+esc(x.who)+' · '+esc(x.at.slice(0,10))+'</small></span></button>'; }).join('')+'</div>'+(L.length>hzMax?'<button class="btn ghost kmore" id="hzMore">더 보기 ('+(L.length-hzMax)+')</button>':'');
+  else h+='<div class="hz-l">'+L.slice(0,hzMax).map(function(x){ return '<button class="hz-i" data-hz="'+esc(x.id)+'"><span class="hz-p">'+hzImg(x.pics[0],'발굴 사진')+(x.done?hzImg(x.dpics[0],'조치 사진'):'')+'</span><span class="hz-b"><span class="hz-m">'+hzChip(x)+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i></span><b>'+esc(x.issue)+'</b><small>'+(x.part?esc(x.part)+' · ':'')+esc(x.who)+' · '+esc(x.at.slice(0,10))+'</small></span></button>'; }).join('')+'</div>'+(L.length>hzMax?'<button class="btn ghost kmore" id="hzMore">더 보기 ('+(L.length-hzMax)+')</button>':'');
   h+='<button class="btn fab" id="hzNew">'+HZN[hzT]+' 등록</button>';
   $('main').innerHTML=h;
   document.querySelectorAll('[data-ht]').forEach(function(b){ b.onclick=function(){ hzT=b.dataset.ht; hzMax=40; hzList(); }; });
@@ -2098,9 +2107,9 @@ function hzDetail(id){
   var draw=function(x,full){
     var pics=function(k,n,th){ var h=''; for(var i=0;i<n;i++) h+='<button class="hz-ph" data-hp="'+k+'" data-hi="'+i+'">'+hzImg(th[i],'사진 '+(i+1))+'</button>'; return '<div class="hz-g">'+h+'</div>'; };
     var row=function(l,v){ return '<div class="hz-r"><span>'+l+'</span><p class="esc-nl">'+esc(v)+'</p></div>'; };
-    var h='<div class="page-h"><a href="#hazard" id="hzBack" class="back">‹ 목록</a></div><div class="card hz-d"><div class="hz-m">'+hzChip(x)+(x.type==='S'?'<i>3정5S</i>':'')+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i><em>No.'+esc(x.id)+'</em></div>'+
-      pics(0,x.n,x.pics)+row('문제',x.issue)+(x.why?row(x.type==='S'?'원인':'위험한 이유',x.why):'')+row('작성자',x.who)+row('작성일',x.at)+'</div>';
-    if(x.done) h+='<div class="card hz-d"><h2>조치 결과</h2>'+pics(1,x.dn,x.dpics)+row(x.type==='S'?'활동 내용':'조치 내용',x.action)+(x.keep?row('유지 관리',x.keep):'')+row('조치자',x.dwho)+row('완료일',x.dat)+'</div>';
+    var h='<div class="page-h"><a href="#hazard" id="hzBack" class="back">‹ 목록</a></div><div class="card hz-d"><div class="hz-m">'+hzChip(x)+(x.type&&x.type!=='H'&&x.type!=='M'?'<i>3정5S</i>':'')+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i><em>No.'+esc(x.id)+'</em></div>'+
+      pics(0,x.n,x.pics)+(x.part?row('품번 / 수량',x.part+' / '+x.qty+'개'):'')+row(x.type==='M'?'발생 내용':'문제',x.issue)+(x.why?row(x.type==='S'||x.type==='M'?'원인':'위험한 이유',x.why):'')+row('작성자',x.who)+row('작성일',x.at)+'</div>';
+    if(x.done) h+='<div class="card hz-d"><h2>조치 결과</h2>'+pics(1,x.dn,x.dpics)+row(x.type==='S'?'활동 내용':x.type==='M'?'조치와 대책':'조치 내용',x.action)+(x.keep?row('유지 관리',x.keep):'')+(x.noti?row('통보처',x.noti):'')+row('조치자',x.dwho)+row('완료일',x.dat)+'</div>';
     else h+='<button class="btn full" id="hzDone">조치 완료 등록</button>';
     if(x.canReopen||x.canDel) h+='<div class="hz-a">'+(x.canReopen?'<button class="btn sm ghost" id="hzRe">완료 취소</button>':'')+(x.canDel?'<button class="btn sm ghost danger" id="hzDel">삭제</button>':'')+'</div>';
     $('main').innerHTML=h;
@@ -2148,39 +2157,42 @@ function hzSend(btn,err,fn,d,done){
     .catch(function(){ btn.disabled=false; btn.textContent=t; err.textContent='등록하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오. 입력한 내용은 그대로 있습니다.'; });
 }
 function hzForm(){
-  var T=hzT, S=T==='S', d=hzDraft[T]||(hzDraft[T]={type:T,area:'',kind:'',issue:'',why:'',pics:[],cid:newCid()}), max=hz.maxPics;
+  var T=hzT, V=HZX[T], S=T==='S', Q=T==='M', d=hzDraft[T]||(hzDraft[T]={type:T,area:'',kind:'',issue:'',why:'',part:'',qty:'',pics:[],cid:newCid()}), max=hz.maxPics;
   var seg=function(id,list,v){ return '<div class="hz-s" id="'+id+'">'+list.map(function(x){ return '<button type="button" data-v="'+esc(x)+'" class="'+(v===x?'on':'')+'">'+esc(x)+'</button>'; }).join('')+'</div>'; };
-  var m=modal('<h2>'+HZN[T]+' 등록</h2><label class="f">'+(S?'활동 전 사진':'사진')+' (최대 '+max+'장)</label><div id="hP"></div><label class="f">'+(S?'장소':'공정')+'</label>'+seg('hA',hz.areas,d.area)+'<label class="f">'+(S?'해당 항목':'분류')+'</label>'+seg('hK',S?hz.s5kinds:hz.kinds,d.kind)+
-    '<label class="f" for="hI">무엇이 문제인가</label><textarea class="inp" id="hI" maxlength="1000" placeholder="'+(S?'예: 공구함에 공구가 섞여 있어 찾는 데 시간이 걸림':'예: 3번 랙 앞 바닥에 기름이 흘러 있음')+'">'+esc(d.issue)+'</textarea>'+
-    '<label class="f" for="hW">'+(S?'원인 (선택)':'왜 위험한가')+'</label><textarea class="inp" id="hW" maxlength="1000" placeholder="'+(S?'예: 공구마다 정해진 자리가 없음':'예: 지게차와 작업자가 미끄러질 수 있음')+'">'+esc(d.why)+'</textarea>'+
+  var m=modal('<h2>'+HZN[T]+' 등록</h2><label class="f">'+V.pic+' (최대 '+max+'장)</label><div id="hP"></div>'+(Q?'<label class="f">'+V.kind+'</label>'+seg('hK',hz.mkinds,d.kind)+'<div class="hz-q"><div><label class="f" for="hN1">품번</label><input class="inp" id="hN1" list="hNl" maxlength="60" autocomplete="off" autocapitalize="characters" value="'+esc(d.part)+'"><datalist id="hNl"></datalist></div><div><label class="f" for="hN2">수량</label><input class="inp" id="hN2" type="number" inputmode="numeric" min="1" value="'+esc(d.qty)+'"></div></div>':'')+'<label class="f">'+V.area+'</label>'+seg('hA',hz.areas,d.area)+(Q?'':'<label class="f">'+V.kind+'</label>'+seg('hK',S?hz.s5kinds:hz.kinds,d.kind))+
+    '<label class="f" for="hI">'+V.issue+'</label><textarea class="inp" id="hI" maxlength="1000" placeholder="'+V.ie+'">'+esc(d.issue)+'</textarea>'+
+    '<label class="f" for="hW">'+V.why+'</label><textarea class="inp" id="hW" maxlength="1000" placeholder="'+V.we+'">'+esc(d.why)+'</textarea>'+
     '<p class="kinfo">작성자 '+esc(D.user.name)+' · 날짜는 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">등록</button></div>',{locked:true,nofocus:true});
   var pk=hzPicker($('hP'),d.pics,max);
   [['hA','area'],['hK','kind']].forEach(function(s){ $(s[0]).querySelectorAll('button').forEach(function(b){ b.onclick=function(){ d[s[1]]=b.dataset.v; $(s[0]).querySelectorAll('button').forEach(function(c){ c.classList.toggle('on',c===b); }); }; }); });
   $('hI').oninput=function(){ d.issue=this.value; }; $('hW').oninput=function(){ d.why=this.value; };
+  if(Q){ $('hN2').oninput=function(){ d.qty=this.value; };   // 품번: 자재 목록에 있으면 입력하는 대로 골라 줌
+    var sug=function(){ var v=$('hN1')&&$('hN1').value.trim().toUpperCase(); if(!v||!parts) return; $('hNl').innerHTML=parts.items.filter(function(x){ return String(x.p).toUpperCase().indexOf(v)>=0; }).slice(0,20).map(function(x){ return '<option value="'+esc(x.p)+'">'+esc(x.nm)+'</option>'; }).join(''); };
+    $('hN1').oninput=function(){ d.part=this.value; sug(); }; if(can('parts')&&!parts) ptLoad().then(sug).catch(function(){}); }
   $('hX').onclick=m.close;
   $('hG').onclick=function(){
-    var e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!d.pics.length?'사진을 1장 이상 올려 주십시오.':!d.area?(S?'장소를':'공정을')+' 선택해 주십시오.':!d.kind?(S?'해당 항목을':'분류를')+' 선택해 주십시오.':!d.issue.trim()?'무엇이 문제인지 입력해 주십시오.':!S&&!d.why.trim()?'왜 위험한지 입력해 주십시오.':'';
+    var e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!d.pics.length?'사진을 1장 이상 올려 주십시오.':Q&&!d.kind?'구분을 선택해 주십시오.':Q&&!d.part.trim()?'품번을 입력해 주십시오.':Q&&!(+d.qty>0)?'수량을 입력해 주십시오.':!d.area?(T==='H'?'공정을':'장소를')+' 선택해 주십시오.':!d.kind?(S?'해당 항목을':'분류를')+' 선택해 주십시오.':!d.issue.trim()?(Q?'무슨 일이 있었는지':'무엇이 문제인지')+' 입력해 주십시오.':T==='H'&&!d.why.trim()?'왜 위험한지 입력해 주십시오.':'';
     if(e){ $('hE').textContent=e; return; }
-    hzSend(this,$('hE'),'addHazard',{type:T,area:d.area,kind:d.kind,issue:d.issue,why:d.why,photos:d.pics,cid:d.cid},function(){ delete hzDraft[T]; m.close(); hzF='open'; toast(HZN[T]+' 등록을 마쳤습니다. 조치 후 사진을 올리면 이번 달 건수에 포함됩니다.'); hzLoad(); });
+    hzSend(this,$('hE'),'addHazard',{type:T,area:d.area,kind:d.kind,issue:d.issue,why:d.why,part:d.part,qty:d.qty,photos:d.pics,cid:d.cid},function(){ delete hzDraft[T]; m.close(); hzF='open'; toast(HZN[T]+' 등록을 마쳤습니다. '+(Q?'조치가 끝나면 대책과 사진을 올려 주십시오.':'조치 후 사진을 올리면 이번 달 건수에 포함됩니다.')); hzLoad(); });
   };
 }
 function hzDoneForm(x){
-  var S=x.type==='S', pics=[], cid=newCid(), max=(hz&&hz.maxPics)||4;
-  var m=modal('<h2>조치 완료 등록</h2><p class="muted" style="margin-top:4px">'+esc(x.issue)+'</p><label class="f">조치 후 사진 (최대 '+max+'장)</label><div id="hP"></div><label class="f" for="hC">'+(S?'어떻게 바꾸었는가':'어떻게 조치했는가')+'</label><textarea class="inp" id="hC" maxlength="1000" placeholder="'+(S?'예: 공구 모양대로 자리를 만들고 번호를 붙임':'예: 기름 제거 후 미끄럼 방지 테이프 부착')+'"></textarea>'+(S?'<label class="f" for="hU">유지 관리 방법 (선택)</label><input class="inp" id="hU" maxlength="300" placeholder="예: 매일 퇴근 전 빈자리 확인">':'')+
+  var V=HZX[x.type||'H'], S=x.type==='S', Q=x.type==='M', pics=[], cid=newCid(), max=(hz&&hz.maxPics)||4;
+  var m=modal('<h2>조치 완료 등록</h2><p class="muted" style="margin-top:4px">'+esc(x.issue)+'</p><label class="f">'+V.ap+' (최대 '+max+'장)</label><div id="hP"></div>'+(Q?'<label class="f" for="hW">원인</label><textarea class="inp" id="hW" maxlength="1000" placeholder="'+V.we+'">'+esc(x.why)+'</textarea>':'')+'<label class="f" for="hC">'+V.act+'</label><textarea class="inp" id="hC" maxlength="1000" placeholder="'+V.ae+'"></textarea>'+(S?'<label class="f" for="hU">유지 관리 방법 (선택)</label><input class="inp" id="hU" maxlength="300" placeholder="예: 매일 퇴근 전 빈자리 확인">':'')+(Q?'<label class="f" for="hU">통보처 / 통보일 (선택)</label><input class="inp" id="hU" maxlength="200" placeholder="예: 생산 담당 / 당일">':'')+
     '<p class="kinfo">조치자 '+esc(D.user.name)+' · 날짜는 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG">조치 완료</button></div>',{locked:true,nofocus:true});
   var pk=hzPicker($('hP'),pics,max); $('hX').onclick=function(){ if((pics.length||$('hC').value.trim())&&!confirm('입력한 내용이 사라집니다. 닫으시겠습니까?')) return; m.close(); };
   $('hG').onclick=function(){
-    var a=$('hC').value.trim(), e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!pics.length?'조치 후 사진을 1장 이상 올려 주십시오.':!a?'조치 내용을 입력해 주십시오.':''; if(e){ $('hE').textContent=e; return; }
-    hzSend(this,$('hE'),'doneHazard',{id:x.id,action:a,keep:S?$('hU').value.trim():'',photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); hz=null; hzDetail(x.id); hzLoad(); });
+    var a=$('hC').value.trim(), e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!pics.length?V.ap+'을 1장 이상 올려 주십시오.':Q&&!$('hW').value.trim()?'원인을 입력해 주십시오.':!a?'조치 내용을 입력해 주십시오.':''; if(e){ $('hE').textContent=e; return; }
+    hzSend(this,$('hE'),'doneHazard',{id:x.id,action:a,keep:S?$('hU').value.trim():'',why:Q?$('hW').value.trim():'',noti:Q?$('hU').value.trim():'',photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); hz=null; hzDetail(x.id); hzLoad(); });
   };
 }
-/* 엑셀 내려받기: 2027 KPI 엑셀 [잠재위험]·[3정5S] 시트와 양식(한 건에 10줄, B~I열)·너비·높이가 같고, 사진은 칸 안에 넣음 */
+/* 엑셀 내려받기: 2027 KPI 엑셀 [잠재위험]·[3정5S]·[오불출·납입이상] 시트와 양식(한 건에 10줄, B~I열)·너비·높이가 같고, 사진은 칸 안에 넣음 */
 function hzExport(){
   var T=hzT, all=hz.items.filter(function(x){ return (x.type||'H')===T; }), ms=[]; all.forEach(function(x){ var m=x.at.slice(0,7); if(ms.indexOf(m)<0) ms.push(m); }); ms.sort().reverse();
   var m=modal('<h2>'+HZN[T]+' 엑셀 내려받기</h2><label class="f" for="hM">등록한 달</label><select class="inp" id="hM">'+ms.map(function(v){ return '<option value="'+v+'">'+v.slice(0,4)+'년 '+(+v.slice(5))+'월</option>'; }).join('')+'<option value="">전체</option></select>'+
     '<p class="kinfo" id="hN"></p><div class="xprog hidden" id="hPr"><div><i id="hBar"></i></div><span id="hPt"></span></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">내려받기</button></div>',{locked:true,nofocus:true});
   var stop=false, pick=function(){ var v=$('hM').value; return all.filter(function(x){ return !v||x.at.slice(0,7)===v; }).reverse(); };
-  var info=function(){ var L=pick(); $('hN').textContent=HZN[T]+' '+L.length+'건, 사진 '+L.reduce(function(a,x){ return a+x.n+x.dn; },0)+'장. KPI 엑셀로 옮긴 뒤 증빙 확인을 선택한 건만 실적에 집계됩니다.'; }; info();
+  var info=function(){ var L=pick(); $('hN').textContent=HZN[T]+' '+L.length+'건, 사진 '+L.reduce(function(a,x){ return a+x.n+x.dn; },0)+'장'+(T==='M'?'':'. KPI 엑셀로 옮긴 뒤 증빙 확인을 선택한 건만 실적에 집계됩니다.'); }; info();
   $('hM').onchange=info; $('hX').onclick=function(){ stop=true; m.close(); };
   $('hG').onclick=function(){
     var btn=this, ym=$('hM').value, L=pick(), pics={};
@@ -2195,7 +2207,7 @@ function hzExport(){
 function hzShrink(b64){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){ var d=drawTo(im,1000,0.8); canvasBlob(d).then(function(b){ return new Response(b).arrayBuffer(); }).then(function(a){ res({w:d.c.width,h:d.c.height,b:new Uint8Array(a)}); }).catch(rej); }; im.onerror=rej; im.src='data:image/jpeg;base64,'+b64; }); }
 /* 글이 길면 줄 수를 어림해 행 높이를 정함 */
 function hzLines(s){ return String(s).split('\n').reduce(function(a,l){ var w=0; for(var i=0;i<l.length;i++) w+=l.charCodeAt(i)>255?2:1.1; return a+Math.max(1,Math.ceil(w/60)); },0); }
-function hzTexts(x){ var S=x.type==='S', nl=x.issue.split('\n'), title=nl[0].length>45?nl[0].slice(0,44)+'…':nl[0], body=(title===x.issue&&(x.why||!S)?'':x.issue+'\n')+(x.why?(S?'원인: ':'위험: ')+x.why:''); return {title:title,body:body.replace(/\n$/,'')}; }
+function hzTexts(x){ var T=x.type||'H', S=T!=='H', nl=x.issue.split('\n'), title=nl[0].length>45?nl[0].slice(0,44)+'…':nl[0], body=(title===x.issue&&(x.why||!S)?'':x.issue+'\n')+(x.why?HZX[T].w+x.why:''); return {title:title,body:body.replace(/\n$/,'')}; }
 function hzRowH(a,b){ return Math.min(400,Math.max(56,Math.max(hzLines(a),hzLines(b||''))*14+8)); }
 function xDay(d){ return d?Math.round((Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-Date.UTC(1899,11,30))/864e5):null; }
 /* 사진 여러 장 받기: 4장씩 나누어 받고 실패하면 한 번 더. pics 에 이미 있는 사진은 다시 받지 않음 */
@@ -2219,7 +2231,7 @@ function hzPut(pics,x,k,c,r,reg){
   return {xml:anc,miss:miss};
 }
 function hzXlsx(L,pics,ym,T){
-  var S=T==='S';
+  var V=HZX[T||'H'], Q=T==='M';
   var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS='http://schemas.openxmlformats.org/', R=NS+'officeDocument/2006/relationships', DR=NS+'drawingml/2006/', PK=NS+'package/2006/';
   var t=function(v){ return esc(String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')); }, media=[], anc='';
   var cell=function(c,r,s,v){ return v==null||v===''?'<c r="'+c+r+'" s="'+s+'"/>':typeof v==='number'?'<c r="'+c+r+'" s="'+s+'"><v>'+v+'</v></c>':'<c r="'+c+r+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+t(v)+'</t></is></c>'; };
@@ -2227,13 +2239,13 @@ function hzXlsx(L,pics,ym,T){
   var put=function(x,k,c,r){ var z=hzPut(pics,x,k,c,r,function(p){ var n=media.push(p); return [n+1,'rId'+n]; }); anc+=z.xml; return z.miss?'사진 누락 '+z.miss+'장':null; };
   var C='BCDEFGHI'.split(''), last=Math.max(4,L.length*10+4), mg=['B2:I2','B3:I3'], brk='';
   var line=function(r,h,a){ return '<row r="'+r+'" ht="'+h+'" customHeight="1">'+a.map(function(q,c){ return cell(C[c],r,q[0],q[1]); }).join('')+'</row>'; }, two=function(st,a,b){ return [[st,a],[st],[st],[st],[st,b],[st],[st],[st]]; }, wide=function(a,b){ return [[3,a],[7,b],[7],[7],[7],[7],[7],[7]]; }, risk=function(r,a,b){ return '<c r="'+a+r+'" s="6"><f>IF(OR('+b+r+'="",'+String.fromCharCode(b.charCodeAt(0)+1)+r+'=""),"",'+b+r+'*'+String.fromCharCode(b.charCodeAt(0)+1)+r+')</f></c>'; };
-  var rows='<row r="1" ht="8" customHeight="1"/><row r="2" ht="32" customHeight="1">'+cell('B',2,1,S?'3정5S 활동':'잠재위험 발굴·조치')+'</row><row r="3" ht="20" customHeight="1">'+cell('B',3,2,(ym?ym.slice(0,4)+'년 '+(+ym.slice(5))+'월':'전체')+'  ·  '+(S?'등록 ':'발굴 ')+L.length+'건, 조치 완료 '+L.filter(function(x){ return x.done; }).length+'건')+'</row><row r="4" ht="8" customHeight="1"/>';
+  var rows='<row r="1" ht="8" customHeight="1"/><row r="2" ht="32" customHeight="1">'+cell('B',2,1,V.t)+'</row><row r="3" ht="20" customHeight="1">'+cell('B',3,2,(ym?ym.slice(0,4)+'년 '+(+ym.slice(5))+'월':'전체')+'  ·  '+V.u+L.length+'건, 조치 완료 '+L.filter(function(x){ return x.done; }).length+'건')+'</row><row r="4" ht="8" customHeight="1"/>';
   L.forEach(function(x,i){ var r=5+i*10, q=hzTexts(x), title=q.title, body=q.body;
-    rows+=line(r,18,['번호','날짜','장소','발굴자','조치 담당','상태','완료일','증빙 확인'].map(function(h){ return [3,h]; }))+
-      line(r+1,24,[[5,i+1],[8,day(x.at)],[4,x.area==='LOC'?'물류창고':x.area],[4,x.who],[4,x.dwho],[4,x.done?'완료':'진행 중'],[8,day(x.dat)],[4]])+line(r+2,24,wide('제목',title))+line(r+3,18,two(9,S?'활동 전':'조치 전',S?'활동 후':'조치 후'))+
-      line(r+4,150,two(10,put(x,0,1,r+4),put(x,1,5,r+4)))+line(r+5,18,two(3,S?'문제점 · 원인':'위험 내용 · 원인',S?'활동 내용 · 결과':'조치 내용 · 결과'))+line(r+6,hzRowH(body,x.action),two(7,body,x.action))+
-      (S?line(r+7,24,[[3,'해당 항목'],[4,x.kind],[4],[4],[3,'유지 관리 방법'],[7,x.keep],[7],[7]]):'<row r="'+(r+7)+'" ht="24" customHeight="1">'+cell('B',r+7,3,'조치 전 위험도')+cell('C',r+7,4)+cell('D',r+7,4)+risk(r+7,'E','C')+cell('F',r+7,3,'조치 후 위험도')+cell('G',r+7,4)+cell('H',r+7,4)+risk(r+7,'I','G')+'</row>')+line(r+8,24,wide('효과 확인'))+'<row r="'+(r+9)+'" ht="20" customHeight="1"/>';
-    [[2,'C','I'],[3,'B','E'],[3,'F','I'],[4,'B','E'],[4,'F','I'],[5,'B','E'],[5,'F','I'],[6,'B','E'],[6,'F','I'],[8,'C','I']].concat(S?[[7,'C','E'],[7,'G','I']]:[]).forEach(function(m){ mg.push(m[1]+(r+m[0])+':'+m[2]+(r+m[0])); });
+    rows+=line(r,18,['번호','날짜','장소',Q?'구분':'발굴자','조치 담당','상태','완료일','증빙 확인'].map(function(h){ return [3,h]; }))+
+      line(r+1,24,[[5,i+1],[8,day(x.at)],[4,x.area==='LOC'?'물류창고':x.area],[4,Q?x.kind:x.who],[4,x.dwho],[4,x.done?'완료':'진행 중'],[8,day(x.dat)],[4]])+line(r+2,24,wide('제목',title))+line(r+3,18,two(9,V.b[0],V.b[1]))+
+      line(r+4,150,two(10,put(x,0,1,r+4),put(x,1,5,r+4)))+line(r+5,18,two(3,V.c[0],V.c[1]))+line(r+6,hzRowH(body,x.action),two(7,body,x.action))+
+      (V.r?line(r+7,24,[[3,V.r[0]],[4,V.v(x)[0]],[4],[4],[3,V.r[1]],[7,V.v(x)[1]],[7],[7]]):'<row r="'+(r+7)+'" ht="24" customHeight="1">'+cell('B',r+7,3,'조치 전 위험도')+cell('C',r+7,4)+cell('D',r+7,4)+risk(r+7,'E','C')+cell('F',r+7,3,'조치 후 위험도')+cell('G',r+7,4)+cell('H',r+7,4)+risk(r+7,'I','G')+'</row>')+line(r+8,24,wide('효과 확인'))+'<row r="'+(r+9)+'" ht="20" customHeight="1"/>';
+    [[2,'C','I'],[3,'B','E'],[3,'F','I'],[4,'B','E'],[4,'F','I'],[5,'B','E'],[5,'F','I'],[6,'B','E'],[6,'F','I'],[8,'C','I']].concat(V.r?[[7,'C','E'],[7,'G','I']]:[]).forEach(function(m){ mg.push(m[1]+(r+m[0])+':'+m[2]+(r+m[0])); });
     if(i%2&&i<L.length-1) brk+='<brk id="'+(r+9)+'" max="16383" man="1"/>'; });
   var W=[2,13.4,13.4,13.4,13.4,13.4,13.4,13.4,13.4], fill=function(c){ return '<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/></patternFill></fill>'; }, font=function(z,c,b){ return '<font>'+(b?'<b/>':'')+'<sz val="'+z+'"/><color rgb="FF'+c+'"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font>'; };
   var xf=function(f,l,b,n,h,w){ return '<xf xfId="0" fontId="'+f+'" fillId="'+l+'" borderId="'+b+'" numFmtId="'+n+'" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"'+(h?' horizontal="'+h+'"':'')+(w?' wrapText="1"':'')+'/></xf>'; }, side=function(n){ return '<'+n+' style="thin"><color rgb="FFDDE0E6"/></'+n+'>'; };
@@ -2390,9 +2402,10 @@ function kuDiff(d){
 }
 
 /* =====================================================================
-   KPI 엑셀에 채우기 (관리자): 앱에서 조치까지 끝난 잠재위험·3정5S를 엑셀의 빈칸에 넣은 새 파일을 만듦
+   KPI 엑셀에 채우기 (관리자): 앱의 현장 등록 기록을 엑셀의 빈칸에 넣은 새 파일을 만듦
+   · 잠재위험·3정5S는 조치까지 끝난 건만, 오불출·납입이상은 발생한 건을 모두 넣고 조치가 끝나면 다음에 이어서 채움
    · 파일은 이 화면 안에서만 다루고 서버로 보내지 않음. 원본 파일은 바뀌지 않음
-   · [잠재위험]·[3정5S] 시트의 빈 양식(10줄)만 채우고 나머지 시트·그래프·사진은 원본 조각을 그대로 옮김
+   · [잠재위험]·[3정5S]·[오불출·납입이상] 시트의 빈 양식(10줄)만 채우고 나머지 시트·그래프·사진은 원본 조각을 그대로 옮김
    · 인쇄되지 않는 K열에 앱 등록번호를 남겨 같은 기록이 두 번 들어가지 않게 함
    ===================================================================== */
 var KF_NS='http://schemas.openxmlformats.org/', KF_R=KF_NS+'officeDocument/2006/relationships', KF_X=KF_NS+'drawingml/2006/spreadsheetDrawing', KF_P=KF_NS+'package/2006/relationships', KF_T=KF_NS+'package/2006/content-types';
@@ -2408,14 +2421,14 @@ function kfOpen(buf,items){
     var rel={}, W={Z:Z,wb:r[0],ct:r[3],S:{}}, ss=kfTags(r[2],'si').map(kfText);
     kfTags(r[1],'Relationship').forEach(function(x){ rel[x.getAttribute('Id')]=kfPath('xl/workbook.xml',x.getAttribute('Target')); });
     var P={}; kfTags(r[0],'sheet').forEach(function(x){ P[x.getAttribute('name')]=rel[x.getAttributeNS(KF_R,'id')||x.getAttribute('r:id')]; });
-    if(!P['잠재위험']||!P['3정5S']||!P['설정']) throw new Error('[잠재위험], [3정5S], [설정] 시트가 있는 KPI 엑셀을 선택해 주십시오.');
+    if(!P[HZN.H]||!P[HZN.S]||!P[HZN.M]||!P['설정']) throw new Error('[잠재위험], [3정5S], [오불출·납입이상], [설정] 시트가 있는 KPI 엑셀을 선택해 주십시오.');
     var one=function(n){ return Z.xml(P[n]).then(function(d){ var C={}, R={}; if(!d) throw new Error(KU_BAD); kfTags(d,'row').forEach(function(x){ R[x.getAttribute('r')]=x; }); kfTags(d,'c').forEach(function(c){ C[c.getAttribute('r')]=c; });
       var val=function(a){ var c=C[a]; if(!c) return ''; var t=c.getAttribute('t'), v=kfTags(c,'v')[0]; return t==='inlineStr'?kfText(c):!v?'':t==='s'?ss[+v.textContent]||'':v.textContent; };
       return {path:P[n],doc:d,C:C,R:R,val:val}; }); };
-    return Promise.all([one('잠재위험'),one('3정5S'),one('설정')]).then(function(q){
-      W.S.H=q[0]; W.S.S=q[1]; W.set=q[2]; W.year=+q[2].val('C5'); if(!(W.year>=2020&&W.year<=2100)) throw new Error('[설정] 시트의 연도(C5)를 확인해 주십시오.');
+    return Promise.all([one(HZN.H),one(HZN.S),one('설정'),one(HZN.M)]).then(function(q){
+      W.S.H=q[0]; W.S.S=q[1]; W.S.M=q[3]; W.set=q[2]; W.year=+q[2].val('C5'); if(!(W.year>=2020&&W.year<=2100)) throw new Error('[설정] 시트의 연도(C5)를 확인해 주십시오.');
       W.places=[]; for(var i=12;i<=23;i++) if(q[2].val('E'+i).trim()) W.places.push(q[2].val('E'+i).trim());
-      return Promise.all(['H','S'].map(function(t){ return kfDraw(W,W.S[t]); })); }).then(function(){ kfPlan(W,items); return W; });
+      return Promise.all(['H','S','M'].map(function(t){ return kfDraw(W,W.S[t]); })); }).then(function(){ kfPlan(W,items); return W; });
   });
 }
 function kfText(el){ return kfTags(el,'t').filter(function(t){ return t.parentNode.localName!=='rPh'; }).map(function(t){ return t.textContent; }).join(''); }
@@ -2423,19 +2436,21 @@ function kfText(el){ return kfTags(el,'t').filter(function(t){ return t.parentNo
 function kfDraw(W,S){
   var el=kfTags(S.doc,'drawing')[0], rp=kfRels(S.path); S.pics=[];
   return W.Z.xml(rp).then(function(d){ S.rels=d; if(!el) return; var id=el.getAttributeNS(KF_R,'id'), x=kfTags(d,'Relationship').filter(function(q){ return q.getAttribute('Id')===id; })[0]; if(!x) throw new Error(KU_BAD); S.dpath=kfPath(S.path,x.getAttribute('Target'));
-    return Promise.all([W.Z.xml(S.dpath),W.Z.xml(kfRels(S.dpath))]).then(function(q){ if(!q[0]) throw new Error(KU_BAD); S.ddoc=q[0]; S.drels=q[1]; kfTags(q[0],'from').forEach(function(f){ S.pics.push(+kfTags(f,'row')[0].textContent+1); }); }); });
+    return Promise.all([W.Z.xml(S.dpath),W.Z.xml(kfRels(S.dpath))]).then(function(q){ if(!q[0]) throw new Error(KU_BAD); S.ddoc=q[0]; S.drels=q[1]; kfTags(q[0],'from').forEach(function(f){ S.pics.push([+kfTags(f,'row')[0].textContent+1,+kfTags(f,'col')[0].textContent]); }); }); });
 }
 function kfPlan(W,items){
-  W.add={H:[],S:[]}; W.had={H:0,S:0}; W.full={H:0,S:0}; W.wait=0; W.other=0;
-  ['H','S'].forEach(function(t){ var S=W.S[t], v=S.val, free=[], marks={}, same={}, n=0;
+  W.add={H:[],S:[],M:[]}; W.upd=0; W.had=0; W.full=0; W.wait=0; W.other=0;
+  ['H','S','M'].forEach(function(t){ var S=W.S[t], v=S.val, free=[], marks={}, same={}, n=0;
     for(var r=5;r<3000&&v('B'+r).trim()==='번호'&&v('B'+(r+2)).trim()==='제목';r+=10){ n++;
-      var used='CDEFGHI'.split('').some(function(c){ return v(c+(r+1)).trim(); })||['C'+(r+2),'B'+(r+6),'F'+(r+6),'C'+(r+7),'G'+(r+7),'C'+(r+8)].concat(t==='H'?['D'+(r+7),'H'+(r+7)]:[]).some(function(a){ return v(a).trim(); })||S.pics.some(function(p){ return p>=r&&p<r+10; });
-      if(!used) free.push(r); else { marks[v('K'+(r+1))]=1; same[Math.floor(+v('C'+(r+1)))+'|'+v('C'+(r+2)).trim()]=1; } }
+      var used='CDEFGHI'.split('').some(function(c){ return v(c+(r+1)).trim(); })||['C'+(r+2),'B'+(r+6),'F'+(r+6),'C'+(r+7),'G'+(r+7),'C'+(r+8)].concat(t==='H'?['D'+(r+7),'H'+(r+7)]:[]).some(function(a){ return v(a).trim(); })||S.pics.some(function(p){ return p[0]>=r&&p[0]<r+10; });
+      if(!used) free.push(r); else { marks[v('K'+(r+1))]=r; same[Math.floor(+v('C'+(r+1)))+'|'+v('C'+(r+2)).trim()]=r; } }
     if(!n) throw new Error('['+HZN[t]+'] 시트의 양식이 다릅니다. 줄을 추가하거나 지우지 않은 KPI 엑셀을 선택해 주십시오.');
     items.filter(function(x){ return (x.type||'H')===t; }).sort(function(a,b){ return a.at<b.at?-1:a.at>b.at?1:+a.id-+b.id; }).forEach(function(x){
-      if(+x.at.slice(0,4)!==W.year){ W.other++; return; } if(!x.done){ W.wait++; return; }
-      if(marks[kfMark(x)]||same[xDay(x.at)+'|'+hzTexts(x).title.trim()]){ W.had[t]++; return; }
-      if(!free.length){ W.full[t]++; return; } W.add[t].push({x:x,r:free.shift()}); }); });
+      if(+x.at.slice(0,4)!==W.year){ W.other++; return; } if(!x.done&&t!=='M'){ W.wait++; return; }
+      var at=marks[kfMark(x)];
+      if(at&&t==='M'&&x.done&&v('G'+(at+1)).trim()!=='완료'){ var y={}; for(var k in x) y[k]=x[k]; y.n=0; W.add[t].push({x:y,r:at,up:true,noPic:S.pics.some(function(p){ return p[0]>=at&&p[0]<at+10&&p[1]>=5; })}); if(W.add[t][W.add[t].length-1].noPic) y.dn=0; W.upd++; return; }   // 지난번에 넣은 건의 조치가 끝남
+      if(at||same[xDay(x.at)+'|'+hzTexts(x).title.trim()]){ W.had++; return; }
+      if(!free.length){ W.full++; return; } W.add[t].push({x:x,r:free.shift()}); }); });
 }
 /* 칸에 값 넣기: 칸의 서식(s)은 그대로 둠 */
 function kfSet(S,a,v){
@@ -2448,7 +2463,7 @@ function kfSet(S,a,v){
 function kfBuild(W,pics){
   var Z=W.Z, out={}, ct=W.ct.documentElement, dn=1, mn=1, ser=function(d){ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+new XMLSerializer().serializeToString(d.documentElement); };
   var relDoc=function(){ return new DOMParser().parseFromString('<Relationships xmlns="'+KF_P+'"/>','application/xml'); }, addRel=function(d,type,target){ var used={}, i=1; kfTags(d,'Relationship').forEach(function(x){ used[x.getAttribute('Id')]=1; }); while(used['rId'+i]) i++; var x=d.createElementNS(KF_P,'Relationship'); x.setAttribute('Id','rId'+i); x.setAttribute('Type',KF_R+'/'+type); x.setAttribute('Target',target); d.documentElement.appendChild(x); return 'rId'+i; };
-  ['H','S'].forEach(function(t){ var S=W.S[t], A=W.add[t], xml='', top=1; if(!A.length) return;
+  ['H','S','M'].forEach(function(t){ var S=W.S[t], A=W.add[t], xml='', top=1; if(!A.length) return;
     var hasPic=A.some(function(q){ return q.x.n+q.x.dn>0; });
     if(hasPic&&!S.ddoc){ while(Z.F['xl/drawings/drawing'+dn+'.xml']||out['xl/drawings/drawing'+dn+'.xml']) dn++; S.dpath='xl/drawings/drawing'+dn+'.xml'; out[S.dpath]=''; S.ddoc=new DOMParser().parseFromString('<xdr:wsDr xmlns:xdr="'+KF_X+'" xmlns:a="'+KF_NS+'drawingml/2006/main"/>','application/xml');
       S.rels=S.rels||relDoc(); var id=addRel(S.rels,'drawing','/'+S.dpath), root=S.doc.documentElement, el=S.doc.createElementNS(root.namespaceURI,(root.prefix?root.prefix+':':'')+'drawing'); el.setAttributeNS(KF_R,'r:id',id);
@@ -2457,7 +2472,9 @@ function kfBuild(W,pics){
     if(hasPic){ S.drels=S.drels||relDoc(); kfTags(S.ddoc,'cNvPr').forEach(function(q){ top=Math.max(top,+q.getAttribute('id')||0); }); }
     var reg=function(p){ while(Z.F['xl/media/app'+mn+'.jpeg']||out['xl/media/app'+mn+'.jpeg']) mn++; var f='xl/media/app'+mn+'.jpeg'; out[f]=p.b; return [++top,addRel(S.drels,'image','/'+f)]; };
     A.forEach(function(q){ var x=q.x, r=q.r, w=hzTexts(x), set=function(a,v){ kfSet(S,a,v); }, pl=x.area==='LOC'?'물류창고':x.area; if(W.places.length&&W.places.indexOf(pl)<0&&W.places.indexOf('기타')>=0) pl='기타';
-      set('C'+(r+1),xDay(x.at)); set('D'+(r+1),pl); set('E'+(r+1),x.who); set('F'+(r+1),x.dwho); set('G'+(r+1),'완료'); set('H'+(r+1),xDay(x.dat)); set('K'+(r+1),kfMark(x)); set('C'+(r+2),w.title); set('B'+(r+6),w.body); set('F'+(r+6),x.action); if(t==='S'){ set('C'+(r+7),x.kind); set('G'+(r+7),x.keep); }
+      var two=HZX[t].v?HZX[t].v(x):null, fin=function(){ set('F'+(r+1),x.dwho); set('G'+(r+1),'완료'); set('H'+(r+1),xDay(x.dat)); };
+      if(q.up){ fin(); if(!S.val('F'+(r+6)).trim()) set('F'+(r+6),x.action); if(!S.val('G'+(r+7)).trim()) set('G'+(r+7),two[1]); var o={}; for(var k in x) o[k]=x[k]; o.why=''; if(S.val('B'+(r+6)).trim()===hzTexts(o).body.trim()) set('B'+(r+6),w.body); }   // 엑셀에서 직접 고친 글은 그대로 둠
+      else { set('C'+(r+1),xDay(x.at)); set('D'+(r+1),pl); set('E'+(r+1),t==='M'?x.kind:x.who); if(x.done) fin(); else set('G'+(r+1),'진행 중'); set('K'+(r+1),kfMark(x)); set('C'+(r+2),w.title); set('B'+(r+6),w.body); set('F'+(r+6),x.action); if(two){ set('C'+(r+7),two[0]); set('G'+(r+7),two[1]); } }
       var row=S.R[r+6], h=hzRowH(w.body,x.action); if(+row.getAttribute('ht')<h){ row.setAttribute('ht',h); row.setAttribute('customHeight','1'); }
       [0,1].forEach(function(k){ if(!(k?x.dn:x.n)) return; set((k?'F':'B')+(r+4),null); xml+=hzPut(pics,x,k,k?5:1,r+4,reg).xml; }); });
     if(xml){ var tmp=new DOMParser().parseFromString('<w xmlns:xdr="'+KF_X+'" xmlns:a="'+KF_NS+'drawingml/2006/main" xmlns:r="'+KF_R+'">'+xml+'</w>','application/xml'); [].slice.call(tmp.documentElement.childNodes).forEach(function(q){ S.ddoc.documentElement.appendChild(S.ddoc.importNode(q,true)); }); out[S.dpath]=ser(S.ddoc); out[kfRels(S.dpath)]=ser(S.drels); }
@@ -2474,24 +2491,24 @@ function kfBuild(W,pics){
 function crc32(d){ var c=0xFFFFFFFF; for(var i=0;i<d.length;i++){ c^=d[i]; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; } return (c^0xFFFFFFFF)>>>0; }
 function kfForm(){
   if(D.preview){ kuEnd(); renderKpi(); }
-  var m=modal('<h2>KPI 엑셀 채우기</h2><p class="kinfo">조치가 끝난 잠재위험과 3정5S를 KPI 엑셀의 빈칸에 넣어 새 파일로 드립니다. 원본 파일은 바뀌지 않습니다.</p><label class="btn full ghost" id="kfL"><input type="file" id="kfF" accept=".xlsx" hidden><span>파일 선택</span></label><div id="kfB"></div>'+
+  var m=modal('<h2>KPI 엑셀 채우기</h2><p class="kinfo">현장에서 등록한 기록과 사진을 KPI 엑셀의 빈칸에 넣어 새 파일로 드립니다. 원본 파일은 바뀌지 않습니다.</p><label class="btn full ghost" id="kfL"><input type="file" id="kfF" accept=".xlsx" hidden><span>파일 선택</span></label><div id="kfB"></div>'+
     '<div class="xprog hidden" id="hPr"><div><i id="hBar"></i></div><span id="hPt"></span></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>채운 파일 내려받기</button></div>',{locked:true,nofocus:true}), stop=false, seq=0, buf=null, W=null, items=null, name='', pics={};
   var fail=function(e){ console.error(e); $('hE').textContent=/[가-힣]/.test(e.message)?e.message:KU_BAD; };
   $('hX').onclick=function(){ stop=true; m.close(); };
   $('kfF').onchange=function(){ var f=this.files[0], me=++seq; this.value=''; if(!f) return; W=null; name=f.name; $('hG').disabled=true; $('hE').textContent=''; $('kfB').innerHTML='<p class="kinfo">읽는 중…</p>'; $('kfL').querySelector('span').textContent=f.name;
-    Promise.all([new Response(f).arrayBuffer(),call('getHazards',token)]).then(function(r){ if(!r[1].ok) throw new Error(r[1].message); buf=r[0]; items=r[1].items; return kfOpen(buf,items); }).then(function(w){ if(stop||me!==seq) return; W=w; $('kfB').innerHTML=kfInfo(w); $('hG').disabled=!(w.add.H.length+w.add.S.length); })
+    Promise.all([new Response(f).arrayBuffer(),call('getHazards',token)]).then(function(r){ if(!r[1].ok) throw new Error(r[1].message); buf=r[0]; items=r[1].items; return kfOpen(buf,items); }).then(function(w){ if(stop||me!==seq) return; W=w; $('kfB').innerHTML=kfInfo(w); $('hG').disabled=!(w.add.H.length+w.add.S.length+w.add.M.length); })
       .catch(function(e){ if(stop||me!==seq) return; $('kfB').innerHTML=''; if(e instanceof TypeError||!/[가-힣]/.test(e.message||'')) e=new Error(navigator.onLine===false?'인터넷 연결을 확인해 주십시오.':'파일이나 앱 기록을 읽지 못했습니다. 인터넷 연결과 파일을 확인하고 다시 선택해 주십시오.'); fail(e); }); };
-  $('hG').onclick=function(){ var btn=this, L=W.add.H.concat(W.add.S).map(function(q){ return q.x; }), cnt=L.length; btn.disabled=$('kfF').disabled=true; $('hE').textContent=''; $('hPr').classList.remove('hidden');
+  $('hG').onclick=function(){ var btn=this, L=W.add.H.concat(W.add.S,W.add.M).map(function(q){ return q.x; }), cnt=L.length; btn.disabled=$('kfF').disabled=true; $('hE').textContent=''; $('hPr').classList.remove('hidden');
     hzPull(L,pics,function(a,n){ $('hBar').style.width=(n?Math.round(a/n*100):100)+'%'; $('hPt').textContent='사진 '+a+' / '+n; },function(){ return stop; }).then(function(z){ if(stop) return; if(z.bad) throw new Error('사진 '+z.bad+'장을 불러오지 못해 파일을 만들지 않았습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.');
       return kfOpen(buf,items).then(function(w){ return kfBuild(w,pics); }).then(function(b){ if(stop) return; var d=ymd(new Date());
         saveBlob({blob:b,name:name.replace(/\.xlsx$/i,'').replace(/_앱 기록 \d{4}-\d\d-\d\d( \(\d+\))?$/,'')+'_앱 기록 '+d+'.xlsx'}); $('kfL').classList.add('hidden'); $('hPr').classList.add('hidden'); btn.classList.add('hidden'); m.el.querySelector('.kinfo').classList.add('hidden');
-        $('kfB').innerHTML='<div class="ku-h">'+cnt+'건을 넣은 파일을 내려받았습니다.</div><ol class="kf-o"><li>내려받은 파일을 열고 위쪽에 <b>편집 사용</b>이 보이면 누릅니다.</li><li>사진과 내용을 보고 맞으면 <b>증빙 확인</b>을 선택합니다. 선택한 건만 실적에 집계됩니다.</li><li>저장한 뒤 <b>KPI 엑셀 올리기</b>로 올립니다. 다음 달에는 이 파일을 선택합니다.</li></ol>'; }); })
+        $('kfB').innerHTML='<div class="ku-h">'+cnt+'건을 넣은 파일을 내려받았습니다.</div><ol class="kf-o"><li>내려받은 파일을 열고 위쪽에 <b>편집 사용</b>이 보이면 누릅니다.</li><li>사진과 내용을 보고 맞으면 <b>증빙 확인</b>을 선택합니다. 잠재위험과 3정5S는 선택한 건만 집계됩니다.</li><li>저장한 뒤 <b>KPI 엑셀 올리기</b>로 올립니다. 다음 달에는 이 파일을 선택합니다.</li></ol>'; }); })
       .catch(function(e){ if(stop) return; btn.disabled=$('kfF').disabled=false; $('hPr').classList.add('hidden'); fail(/[가-힣]/.test(e.message||'')?e:new Error('파일을 만들지 못했습니다. 다시 눌러 주십시오.')); }); };
 }
 function kfInfo(W){
-  var h=''; ['H','S'].forEach(function(t){ var A=W.add[t], by={}; A.forEach(function(q){ var k=+q.x.at.slice(5,7); by[k]=(by[k]||0)+1; });
-    h+='<li><b>'+HZN[t]+' '+A.length+'건</b><span>'+(A.length?Object.keys(by).map(function(k){ return k+'월 '+by[k]+'건'; }).join(' · '):'새로 넣을 기록이 없습니다.')+'</span></li>'; });
-  var had=W.had.H+W.had.S, full=W.full.H+W.full.S, no=[had?'이미 엑셀에 있는 기록 '+had+'건':'',W.wait?'조치가 끝나지 않은 기록 '+W.wait+'건':'',W.other?W.year+'년이 아닌 기록 '+W.other+'건':''].filter(Boolean);
+  var h=''; ['H','S','M'].forEach(function(t){ var A=W.add[t].filter(function(q){ return !q.up; }), up=W.add[t].length-A.length, by={}; A.forEach(function(q){ var k=+q.x.at.slice(5,7); by[k]=(by[k]||0)+1; });
+    h+='<li><b>'+HZN[t]+' '+A.length+'건</b><span>'+(Object.keys(by).map(function(k){ return k+'월 '+by[k]+'건'; }).concat(up?['지난번에 넣은 '+up+'건에 조치 결과 추가']:[]).join(' · ')||'새로 넣을 기록이 없습니다.')+'</span></li>'; });
+  var full=W.full, no=[W.had?'이미 엑셀에 있는 기록 '+W.had+'건':'',W.wait?'조치가 끝나지 않은 기록 '+W.wait+'건':'',W.other?W.year+'년이 아닌 기록 '+W.other+'건':''].filter(Boolean);
   return '<div class="ku-h">'+W.year+'년 엑셀에 새로 넣을 기록</div><ul class="ku-l">'+h+'</ul>'+(no.length?'<p class="kinfo">넣지 않음: '+no.join(', ')+'</p>':'')+(full?'<div class="ku-w"><b>빈칸이 모자라 '+full+'건을 넣지 못합니다.</b><p>엑셀에서 쓰지 않는 칸을 비운 뒤 다시 선택해 주십시오.</p></div>':'');
 }
 
