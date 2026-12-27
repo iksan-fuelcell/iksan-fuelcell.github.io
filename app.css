@@ -1086,3 +1086,8 @@ button.kit:hover{border-color:var(--main)}
 .pt-t.on{position:relative;cursor:zoom-in}.pt-t .zm{position:absolute;right:3px;bottom:3px;width:20px;height:20px;padding:3px;border-radius:6px;background:rgba(21,24,30,.72);color:#fff}
 @media(max-width:389px){ .topbar .in{padding:0 6px 0 12px}.mini .full{height:22px}.who{gap:0}.who button{width:40px} }
 .wt.on{display:inline-flex}
+
+/* KPI 엑셀 미리보기 안내줄 */
+#kuPv{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#1B1F28;color:#fff;font-size:14.5px;line-height:1.4}
+#kuPv b{margin-right:6px;color:#FFB39F}#kuPv button{flex:none;border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#1B1F28;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:899px){#kuPv{margin:10px 16px 0}}
