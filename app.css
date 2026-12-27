@@ -854,7 +854,7 @@ main{position:relative;max-width:1240px;margin:0 auto;padding:0 32px}
 .nd span.g{font-size:15px;color:var(--ink-2)}.nd span.g strong{color:var(--ink);font-size:18px;font-weight:800}.nd em{font-style:normal;color:var(--ink-3);font-size:14px}
 .kseg{margin:22px 0 14px}
 .kx-list{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.kx-cols,.kx-h{display:grid;grid-template-columns:minmax(170px,1fr) 164px 84px 78px 64px minmax(0,396px) 16px;gap:14px;align-items:center;padding:0 22px}
+.kx-cols,.kx-h{display:grid;grid-template-columns:minmax(178px,1fr) 146px 76px 68px 48px minmax(0,560px) 16px;gap:12px;align-items:center;padding:0 22px}
 .kx-cols{font-size:13px;font-weight:600;color:var(--ink-3);height:44px;border-bottom:1px solid var(--line);background:#FAFBFC}
 .kx-cols>span{text-align:right}.kx-cols>span:first-child{text-align:left}
 .kx-cols .ms{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;text-align:center}.kx-cols .ms i{font-style:normal}.kx-cols .ms i.on{color:var(--ink);font-weight:800}
@@ -892,7 +892,7 @@ main{position:relative;max-width:1240px;margin:0 auto;padding:0 32px}
 .kfoot{margin:14px 2px 0;font-size:14px;color:var(--ink-3);line-height:1.6}
 table.kt{font-size:14px}table.kt thead th{background:#F0F1F4;color:var(--ink-2);border-bottom:1px solid var(--line)}table.kt thead th.sel{background:var(--main);color:#fff}
 table.kt tbody th{background:#FAFBFC;color:var(--ink)}table.kt td.sel{background:#F0F1F4;font-weight:700}table.kt tbody tr.pct td{color:var(--ink-2)}
-@media(max-width:1320px){ .kx-cols,.kx-h{grid-template-columns:minmax(160px,1fr) 160px 76px minmax(0,372px) 16px} .kx-cols>.c-d,.kx-d,.kx-cols>.c-a,.kx-a{display:none} }
+@media(max-width:1320px){ .kx-cols,.kx-h{grid-template-columns:minmax(160px,1fr) 150px 70px minmax(0,480px) 16px} .kx-cols>.c-d,.kx-d,.kx-cols>.c-a,.kx-a{display:none} }
 @media(max-width:959px),(max-height:520px){
   .ksum{grid-template-columns:minmax(0,1fr)}.ksum>div+div{border-left:0;border-top:1px solid var(--line)}
   .kx-cols{display:none}
@@ -1091,3 +1091,33 @@ button.kit:hover{border-color:var(--main)}
 #kuPv{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#1B1F28;color:#fff;font-size:14.5px;line-height:1.4}
 #kuPv b{margin-right:6px;color:#FFB39F}#kuPv button{flex:none;border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#1B1F28;font:inherit;font-weight:700;cursor:pointer}
 @media(max-width:899px){#kuPv{margin:10px 16px 0}}
+
+/* 월별 칸: 숫자를 키우고, 미달은 색 말고 ✕ 표시로도 구분 */
+.kx-s i{height:46px;flex-direction:column;gap:3px;font-size:14px;line-height:1}
+.kx-s i.cur{font-size:14.5px}.kx-s i.sm,.kx-s i.cur.sm{font-size:12.5px}
+.kx-s i b{font-weight:800}.kx-s i u{display:none;text-decoration:none;font-size:11px;font-weight:600;letter-spacing:0;opacity:.85}
+.kx-s i s{text-decoration:none;font-size:11px;font-weight:800;line-height:1}
+.kx-s .c-R{box-shadow:inset 0 0 0 1.5px #D9708A}.kx-s .cur.c-R{box-shadow:none}
+@media(max-width:899px){
+  .kx-s{grid-template-columns:repeat(6,1fr);gap:4px}
+  .kx-s i{height:48px;font-size:16px;gap:5px;position:relative;border-radius:7px}.kx-s i.cur{font-size:16px}.kx-s i.sm,.kx-s i.cur.sm{font-size:15px}
+  .kx-s i u{display:block}.kx-s i s{position:absolute;top:6px;right:6px;font-size:10px}
+}
+/* 미달 사유와 대책 */
+.nw{border-top:1px solid var(--line)}.need h2+.nw{border-top:0}.nw .nd{border-top:0}
+.plan{margin:0 0 14px 108px;padding:14px 18px;border-radius:9px;background:#F6F7F9}
+.plan dl{display:grid;grid-template-columns:38px minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px;line-height:1.6}
+.plan dt{font-weight:700;color:var(--ink-2)}.plan dd{margin:0;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.plan p{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;font-size:14px;color:var(--ink-2)}
+.ps{font-style:normal;font-size:13px;font-weight:700;padding:3px 9px;border-radius:6px;background:#E4E7EC;color:var(--ink)}.ps.done{background:#D9F0E4;color:#0B6643}.ps.late{background:#F8CDD7;color:#97102F}
+.plan.none{font-size:14px;color:var(--ink-2);padding:11px 18px}
+.need>.plan{margin-left:0}
+.need.mn{padding-bottom:20px}.need.mn p{font-size:15.5px;line-height:1.65;word-break:keep-all}
+.kx-pl{margin:4px 0 16px}.kx-pl>b{display:block;font-size:15px;font-weight:700;margin-bottom:8px}.kx-pl .plan{margin:0 0 8px;background:#fff;border:1px solid var(--line)}
+@media(max-width:899px){ .plan{margin-left:0;padding:12px 14px} }
+/* 보고서: 미달 사유와 대책 */
+.pl-l{flex:1;display:flex;flex-direction:column;gap:3mm}
+.pl-m,.pl-k{border:1px solid #DDE0E6;border-radius:3mm;padding:3mm 4mm}
+.pl-m b{font-size:12pt}.pl-m p{font-size:11pt;line-height:1.6;margin:2mm 0 0;word-break:keep-all}
+.pl-h{display:flex;align-items:baseline;gap:4mm;font-size:11pt}.pl-h b{font-size:13pt;font-weight:800}.pl-h span{color:var(--ink-2)}.pl-h strong{color:var(--ink);font-size:13pt}.pl-h em{margin-left:auto;font-style:normal;font-weight:800;color:#B81C3E}
+.pl .plan{margin:2mm 0 0;padding:2.5mm 3.5mm}.pl .plan dl{font-size:11pt;grid-template-columns:11mm minmax(0,1fr);gap:1.5mm 3mm;line-height:1.5}.pl .plan p{font-size:10pt;margin-top:1.5mm}.pl .ps{font-size:9.5pt}

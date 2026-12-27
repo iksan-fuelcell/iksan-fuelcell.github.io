@@ -370,6 +370,7 @@ function getSiteData(token, scope) {
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
     kpi: (p.kpi || p.home) && !work ? memo_(p.kpi ? 'kpi' : 'kpi0', () => readKpi_(p.kpi)) : null,
     activity: (p.kpi && !s.guest && !work) ? memo_('act', readActivity_) : null,   // 활동기록(문제·대책·담당자)은 직원 이상만
+    notes: (p.kpi && !s.guest && !work) ? memo_('notes', () => readNotes_(info['KPI연도'])) : null,   // 월간 의견·미달 대책도 직원 이상만
     notices: p.notice && !work ? memo_('notice', readNotices_) : null,
     events: p.schedule && !work ? memo_('event', readEvents_) : null,
     library: p.library && scope !== 'team' ? memo_('lib', readLibrary_) : null,
@@ -404,6 +405,27 @@ function readActivity_() {
     return { date: d(r[0]), type: t(r[1]).replace(/\s/g, ''), sub: t(r[2]), place: t(r[3]), problem: t(r[4]).slice(0, 500), action: t(r[5]).slice(0, 500),
       owner: t(r[6]), status: t(r[7]), done: d(r[8]), count: num_(r[9]), saving: num_(r[10]), photo: /^https:\/\//.test(photo) ? photo : '' };
   }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.type).slice(-1500);
+}
+
+/** 월간의견 탭: A 연도 | B 월 | C 지표 | D 사유 | E 대책 | F 담당자 | G 완료 예정일 | H 상태. 지표가 '(주요 사항)'이면 그 달 전체 의견 */
+const NOTE_HEAD = ['연도', '월', '지표', '사유', '대책', '담당자', '완료 예정일', '상태'];
+function readNotes_(year) {
+  const sh = ss_().getSheetByName('월간의견');
+  if (!sh || sh.getLastRow() < 2) return [];
+  const tz = ss_().getSpreadsheetTimeZone(), t = v => String(v == null ? '' : v).trim();
+  return sh.getDataRange().getValues().slice(1).filter(r => t(r[0]) === t(year) && r[1] >= 1 && r[1] <= 12 && t(r[2])).map(r => ({ month: Number(r[1]), name: t(r[2]),
+    why: t(r[3]).slice(0, 500), plan: t(r[4]).slice(0, 500), owner: t(r[5]), due: r[6] instanceof Date ? Utilities.formatDate(r[6], tz, 'yyyy-MM-dd') : t(r[6]).slice(0, 10), status: t(r[7]) })).slice(0, 300);
+}
+/** 올린 연도 줄만 바꾸고 다른 연도는 그대로 둠 */
+function saveNotes_(notes, year) {
+  const add = notes.filter(r => Array.isArray(r) && r.length === 7 && r[0] >= 1 && r[0] <= 12 && r[0] % 1 === 0 && r[1])
+    .map(r => [year, r[0]].concat(r.slice(1).map((v, c) => txt_(String(v == null ? '' : v).slice(0, c === 1 || c === 2 ? 500 : 60)))));
+  if (!add.length && !ss_().getSheetByName('월간의견')) return;
+  const sh = ensureSheet_('월간의견', NOTE_HEAD), n = sh.getLastRow() - 1, old = n > 0 ? sh.getRange(2, 1, n, 8).getValues() : [];
+  const all = old.filter(r => r.some(v => v !== '') && String(r[0]).trim() !== String(year)).map(r => r.map(v => typeof v === 'string' ? txt_(v) : v)).concat(add);
+  if (sh.getMaxRows() < all.length + 1) sh.insertRowsAfter(sh.getMaxRows(), all.length + 1 - sh.getMaxRows());
+  if (all.length) sh.getRange(2, 1, all.length, 8).setValues(all);
+  if (n > all.length) sh.getRange(all.length + 2, 1, n - all.length, 8).clearContent();
 }
 
 function rowsM_(name) { return memo_('r_' + name, () => rows_(name)); }
@@ -454,10 +476,10 @@ function saveKpi(token, d) {
   if (!s || s.mustChange) return { ok: false, expired: true, message: '다시 로그인해 주십시오.' };
   if (s.guest || !s.perms.report) return { ok: false, message: '관리자만 이용할 수 있습니다.' };
   d = d || {};
-  const year = Number(d.year), kpis = Array.isArray(d.kpis) ? d.kpis : [], detail = Array.isArray(d.detail) ? d.detail : [], acts = Array.isArray(d.acts) ? d.acts : null;
+  const year = Number(d.year), kpis = Array.isArray(d.kpis) ? d.kpis : [], detail = Array.isArray(d.detail) ? d.detail : [], acts = Array.isArray(d.acts) ? d.acts : null, notes = Array.isArray(d.notes) ? d.notes : null;
   const bad = m => ({ ok: false, message: m });
   if (!(year >= 2020 && year <= 2100 && year % 1 === 0)) return bad('엑셀의 연도를 확인해 주십시오.');
-  if (!kpis.length || kpis.length > 60 || !detail.length || detail.length > 300 || (acts && acts.length > 1000)) return bad('엑셀 내용을 확인해 주십시오.');
+  if (!kpis.length || kpis.length > 60 || !detail.length || detail.length > 300 || (acts && acts.length > 1000) || (notes && notes.length > 300)) return bad('엑셀 내용을 확인해 주십시오.');
   const nums = a => Array.isArray(a) && a.length === 12 && a.every(v => v === null || (typeof v === 'number' && isFinite(v)));
   if (!kpis.every(k => k && k.name && nums(k.months) && (k.target === null || (typeof k.target === 'number' && isFinite(k.target)))) || !detail.every(k => k && k.name && k.item && nums(k.months))) return bad('엑셀에 숫자가 아닌 값이 있습니다.');
   const form2 = d.form === 2;   // 2027년 새 틀: 지표 구성(분야·이름·단위·기준)까지 엑셀을 따름
@@ -491,6 +513,7 @@ function saveKpi(token, d) {
       SpreadsheetApp.flush();
       }
     }
+    if (notes) { saveNotes_(notes, year); SpreadsheetApp.flush(); }
     if (change && oldYear) {   // 이전 연도 보관 (이미 있으면 처음 보관한 것을 그대로 둠)
       [[ms, SHEET.MONTHLY], [ks, SHEET.KPI]].forEach(x => { const n = x[1] + '_' + oldYear + '년'; if (!ss_().getSheetByName(n)) kpiKeep_(x[0], n); });
     }

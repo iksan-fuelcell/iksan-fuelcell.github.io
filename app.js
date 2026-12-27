@@ -141,12 +141,12 @@ $('loginForm').addEventListener('submit',function(e){
 
 if($('guestBtn')) $('guestBtn').addEventListener('click',function(){token='guest'; var ss=sstore(); if(ss) ss.setItem(TOKEN_KEY,'guest'); enter();});
 /* 앱 열기: 지난번 화면을 먼저 보여 주고, 새 자료는 뒤에서 받아 바꿈.
-   · 전화번호, 건의함 글, 활동기록, 내 이메일, 시트 주소는 휴대폰에 보관하지 않음
+   · 전화번호, 건의함 글, 활동기록, 월간 의견, 내 이메일, 시트 주소는 휴대폰에 보관하지 않음
    · '로그인 상태 유지'를 고른 경우만 앱을 닫아도 남고, 로그아웃하거나 로그인이 만료되면 지움 */
 var SHELL_KEY=FIELD?'field_last':'team_last', siteSeq=0;
 function shellBox(){ var st=store(); return st&&token&&st.getItem(TOKEN_KEY)===token?st:sstore(); }
 function shellPack(){
-  var o={}; for(var k in D) if(['posts','activity','me','sheetUrl','pendingUsers','cached','failed'].indexOf(k)<0) o[k]=D[k];
+  var o={}; for(var k in D) if(['posts','activity','notes','me','sheetUrl','pendingUsers','cached','failed'].indexOf(k)<0) o[k]=D[k];
   if(o.org) o.org=o.org.map(function(x){ var y={}; for(var k in x) y[k]=k==='phone'?'':x[k]; return y; });
   return JSON.stringify(o);
 }
@@ -463,18 +463,26 @@ function catStat(c,m){ var ks=D.kpi.filter(function(k){return k.cat===c;}), g=0,
   ks.forEach(function(k){ var v=k.months[m]; if(k.target==null||v==null) return; t++; var x=gradeOf(k,v); if(x==='G')g++; if(x==='R')r++; if(x==='Y')y++; });
   return {ks:ks,g:g,t:t,st:t?(r?'R':y?'Y':'G'):'N'}; }
 /* 맨 위: 이번 달 괜찮은가? */
+/* 월간 의견·미달 대책 (엑셀에서 올린 내용. 게스트에게는 보내지 않음) */
+function notesOf(m,name){ return (D.notes||[]).filter(function(n){ return n.month===m+1&&n.name===name; }); }
+function planLate(n){ return n.due&&n.status!=='완료'&&n.due<ymd(new Date()); }
+function planHtml(n){
+  var f=[]; if(n.owner) f.push('담당 '+esc(n.owner)); if(n.due) f.push((n.status==='완료'?'예정일 ':'완료 예정 ')+esc(n.due.replace(/-/g,'.')));
+  var st=planLate(n)?'<i class="ps late">예정일 지남</i>':n.status?'<i class="ps'+(n.status==='완료'?' done':'')+'">'+esc(n.status)+'</i>':'';
+  return '<div class="plan"><dl>'+(n.why?'<dt>사유</dt><dd class="esc-nl">'+esc(n.why)+'</dd>':'')+(n.plan?'<dt>대책</dt><dd class="esc-nl">'+esc(n.plan)+'</dd>':'')+'</dl>'+(f.length||st?'<p>'+st+(f.length?'<span>'+f.join(' · ')+'</span>':'')+'</p>':'')+'</div>'; }
+function missOf(m){ return D.kpi.filter(function(k){ var v=k.months[m]; return k.target!=null&&v!=null&&gradeOf(k,v)!=='G'; }).sort(function(a,b){ return rate(a,a.months[m])-rate(b,b.months[m]); }); }
 function kpiOverviewHtml(m){
   var s=monthSummary(m), ev=s.G+s.Y+s.R;
-  var miss=D.kpi.filter(function(k){ var v=k.months[m]; return k.target!=null&&v!=null&&gradeOf(k,v)!=='G'; })
-    .sort(function(a,b){ return rate(a,a.months[m])-rate(b,b.months[m]); });
+  var miss=missOf(m);
   var maxN=1, ms=[]; for(var i=0;i<12;i++){ var x=monthSummary(i); x.t=x.G+x.Y+x.R; ms.push(x); maxN=Math.max(maxN,x.t); }
   var h='<section class="ksum"><div><h2>'+(m+1)+'월 목표 달성</h2><div class="ks-v"><b>'+s.G+'<small>/ '+ev+'</small></b><span>'+(ev?Math.round(s.G/ev*100)+'%':'미입력')+'</span></div>'+bar3Html(s)+'</div>'+
     '<div><h2>월별 달성 현황</h2><div class="trend">'+ms.map(function(x,i){
       return '<button class="tm-b'+(i===m?' on':'')+'" data-mo="'+i+'" aria-label="'+(i+1)+'월, '+(x.t?x.t+'개 중 '+x.G+'개 달성':'미입력')+'"><span class="n">'+(x.t?x.G:'')+'</span><span class="c">'+
         (x.t?['R','Y','G'].map(function(g){ return x[g]?'<i class="d-'+g+'" style="height:'+(x[g]/maxN*100)+'%"></i>':''; }).join(''):'<i class="d-N"></i>')+'</span><span class="l">'+(i+1)+'<u style="text-decoration:none">월</u></span></button>'; }).join('')+'</div></div></section>';
-  if(miss.length) h+='<section class="need"><h2>목표 미달 지표 <small>'+miss.length+'건</small></h2>'+miss.map(function(k){ var v=k.months[m];
-      return '<button class="nd" data-kgo="'+D.kpi.indexOf(k)+'">'+pillHtml(k,v)+'<b>'+esc(k.name)+'</b><span class="g"><strong>'+fmtNum(v,k.unit)+esc(k.unit)+'</strong> / '+esc(tgtTxt(k))+'</span><em>보기</em></button>'; }).join('')+'</section>';
+  if(miss.length) h+='<section class="need"><h2>목표 미달 지표 <small>'+miss.length+'건</small></h2>'+miss.map(function(k){ var v=k.months[m], ps=notesOf(m,k.name);
+      return '<div class="nw"><button class="nd" data-kgo="'+D.kpi.indexOf(k)+'">'+pillHtml(k,v)+'<b>'+esc(k.name)+'</b><span class="g"><strong>'+fmtNum(v,k.unit)+esc(k.unit)+'</strong> / '+esc(tgtTxt(k))+'</span><em>보기</em></button>'+(ps.length?ps.map(planHtml).join(''):D.notes&&can('report')&&!notesOf(m,'(원인과 대책)').length?'<div class="plan none">사유와 대책이 없습니다. 엑셀 [미달 대책] 시트에 적은 뒤 다시 올려 주십시오.</div>':'')+'</div>'; }).join('')+notesOf(m,'(원인과 대책)').map(planHtml).join('')+'</section>';
   else if(ev) h+='<section class="need ok">'+(m+1)+'월 전 지표 목표 달성</section>';
+  notesOf(m,'(주요 사항)').forEach(function(n){ h+='<section class="need mn"><h2>'+(m+1)+'월 주요 사항</h2><p class="esc-nl">'+esc(n.why)+'</p></section>'; });
   return h;
 }
 /* 전체 탭: 분야별 한눈에 보기 */
@@ -540,7 +548,7 @@ function kxHtml(k,m,i){
   var gs=k.months.map(function(x){return x==null?'N':gradeOf(k,x);}), nG=gs.filter(function(x){return x==='G';}).length, nT=k.target==null?0:k.months.filter(function(x){return x!=null;}).length;
   var acts=actsFor(k);
   var strip='<span class="kx-s">'+k.months.map(function(x,j){ var g=x==null?'N':(k.target==null?'T':gradeOf(k,x));
-return '<i class="c-'+g+(j===m?' cur':'')+(x!=null&&shortNum(x,k.unit).length>3?' sm':'')+'" data-tip="'+(j+1)+'월 '+(x==null?'미입력':fmtNum(x,k.unit)+k.unit+(k.target==null?'':' · '+GRADE[g][1]))+'">'+(x==null?'':shortNum(x,k.unit))+'</i>'; }).join('')+'</span>';
+return '<i class="c-'+g+(j===m?' cur':'')+(x!=null&&shortNum(x,k.unit).length>3?' sm':'')+'" data-tip="'+(j+1)+'월 '+(x==null?'미입력':fmtNum(x,k.unit)+k.unit+(k.target==null?'':' · '+GRADE[g][1]))+'">'+'<u>'+(j+1)+'월</u>'+(x==null?'':'<b>'+shortNum(x,k.unit)+'</b>')+(g==='R'?'<s>✕</s>':'')+'</i>'; }).join('')+'</span>';
   var h='<section class="kx kx-'+st+(open?' open':'')+'" id="kx'+i+'"><button class="kx-h" data-kx="'+esc(k.name)+'">'+
     '<span class="kx-n"><b>'+esc(k.name)+'</b><small>'+esc(tgtTxt(k))+'</small></span>'+
     '<span class="kx-v">'+(v==null?'':'<span><b>'+fmtNum(v,k.unit)+'</b><small>'+esc(k.unit)+'</small></span>')+pillHtml(k,v)+'</span>'+
@@ -552,6 +560,7 @@ return '<i class="c-'+g+(j===m?' cur':'')+(x!=null&&shortNum(x,k.unit).length>3?
   if(open){
     h+='<div class="kx-b">';
     if(k.desc) h+='<div class="kd-desc esc-nl">'+esc(k.desc)+'</div>';
+    var ps=notesOf(m,k.name); if(ps.length) h+='<div class="kx-pl"><b>'+(m+1)+'월 사유와 대책</b>'+ps.map(planHtml).join('')+'</div>';
     var tabs=[['chart','그래프'],['table','상세표']]; if(acts) tabs.push(['act','활동 내역 '+acts.length]);
     if(!tabs.some(function(t){return t[0]===kxTab;})) kxTab='chart';
     h+='<div class="kx-tabs">'+tabs.map(function(t){ return '<button data-kt="'+t[0]+'" class="'+(kxTab===t[0]?'on':'')+'">'+t[1]+'</button>'; }).join('')+'</div>';
@@ -1162,7 +1171,7 @@ function praiseForm(){
 /* =====================================================================
    월간 KPI 리포트 (관리자 · 인쇄/PDF)
    ===================================================================== */
-var repOpt={sum:true,cats:[],detail:false};
+var repOpt={sum:true,plan:true,cats:[],detail:false};
 /* 게시판 부착용 KPI 포스터 (A4 세로 1장) + 회의용 상세표(선택, A4 가로) */
 function posterHtml(m){
   var I=D.info, yr=I['KPI연도']||'', s=monthSummary(m), ev=s.G+s.Y+s.R, pct=ev?Math.round(s.G/ev*100):0, C=2*Math.PI*40;
@@ -1204,6 +1213,21 @@ function posterHtml(m){
   h+='</div><footer class="pz-f"><span>'+(kTwo()?'<b class="k-G">✓ 달성</b> · <b class="k-R">✕ 미달</b>':'<b class="k-G">✓ 달성</b> 목표 100% 이상 · <b class="k-Y">△ 개선 필요</b> 85~99% · <b class="k-R">✕ 미달</b> 84% 이하')+' · 막대 = 1~12월 추이, 점선 = 목표</span>'+
     '<span>작성 '+ymd(new Date())+'</span></footer></section>';
   return h;
+}
+/* 미달 사유와 대책 페이지: 글 길이에 따라 A4 여러 장으로 나눔 */
+function hasPlan(m){ return !!(D.notes&&(missOf(m).length||notesOf(m,'(주요 사항)').length)); }
+function planPages(m){
+  var I=D.info, yr=I['KPI연도']||'', B=[];
+  notesOf(m,'(주요 사항)').forEach(function(n){ B.push('<div class="pl-m"><b>이달의 주요 사항</b><p class="esc-nl">'+esc(n.why)+'</p></div>'); });
+  notesOf(m,'(원인과 대책)').forEach(function(n){ B.push('<div class="pl-m"><b>미달 지표 원인과 대책</b><p class="esc-nl">'+esc(n.plan)+'</p></div>'); });
+  missOf(m).forEach(function(k){ var ps=notesOf(m,k.name), v=k.months[m];
+    B.push('<div class="pl-k"><div class="pl-h"><b>'+esc(k.name)+'</b><span><strong>'+fmtNum(v,k.unit)+esc(k.unit)+'</strong> / '+esc(tgtTxt(k))+'</span><em>✕ 미달</em></div>'+(ps.length?ps.map(planHtml).join(''):'<div class="plan none">사유와 대책 미작성</div>')+'</div>'); });
+  // 실제 높이를 재서 A4 한 장에 들어가는 만큼씩 나눔
+  var t=document.createElement('div'), mm=96/25.4; t.className='rpage pz pl'; t.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;height:auto;display:block'; t.innerHTML=B.join(''); document.body.appendChild(t);
+  var H=[].map.call(t.children,function(e){ return e.offsetHeight/mm+3; }); document.body.removeChild(t);
+  var P=[[]], h=0; B.forEach(function(b,i){ if(h+H[i]>238&&P[P.length-1].length){ P.push([]); h=0; } P[P.length-1].push(b); h+=H[i]; });
+  return P.map(function(x,i){ return '<section class="rpage pz pl"><header class="pz-h pzc-h"><div class="pz-logo"><img src="logo.svg" alt="'+esc(CO)+'"></div><div class="pz-tt"><span>'+esc(I['팀명']||'')+' · '+esc(yr)+'년 '+(m+1)+'월 KPI</span><h1>미달 사유와 대책</h1></div></header>'+
+    '<div class="pl-l">'+x.join('')+'</div><footer class="pz-f"><span>'+(P.length>1?(i+1)+' / '+P.length:'')+'</span><span>작성 '+ymd(new Date())+'</span></footer></section>'; });
 }
 /* 분야별 그래프 페이지: 지표마다 1~12월 막대그래프 (값·목표선 표시) */
 function pzChart(k,m,hmm){
@@ -1263,14 +1287,16 @@ function renderReport(){
     '<button class="btn" id="rPrint">인쇄 / PDF 저장</button></div>'+
     '<div class="noprint rep-opts"><b>출력 항목</b>'+
       '<label><input type="checkbox" data-ro="sum"'+(repOpt.sum?' checked':'')+'> 전체 요약 (1장)</label>'+
+      (hasPlan(m)?'<label><input type="checkbox" data-ro="plan"'+(repOpt.plan?' checked':'')+'> 미달 사유와 대책</label>':'')+
       cats.map(function(c){ var l=CAT[c]||[c,c]; return '<label><input type="checkbox" data-rc="'+esc(c)+'"'+(repOpt.cats.indexOf(c)>=0?' checked':'')+'> '+esc(l[1])+' 그래프</label>'; }).join('')+
       '<button class="btn sm ghost" id="rAll" type="button">분야 전체</button>'+
       '<label><input type="checkbox" id="rD"'+(repOpt.detail?' checked':'')+'> 상세 실적표 (가로)</label>'+
       '<span class="muted">용지 A4 · 인쇄 창에서 PDF 저장 가능</span></div>';
   h+='<div class="rep">';
   if(repOpt.sum) h+='<div class="pz-wrap">'+posterHtml(m)+'</div>';
+  var plan=repOpt.plan&&hasPlan(m); if(plan) h+=planPages(m).map(function(x){ return '<div class="pz-wrap">'+x+'</div>'; }).join('');
   cats.forEach(function(c){ if(repOpt.cats.indexOf(c)>=0) h+='<div class="pz-wrap">'+catPageHtml(c,m)+'</div>'; });
-  if(!repOpt.sum&&!repOpt.cats.length&&!repOpt.detail) h+='<div class="card empty noprint">출력 항목을 1개 이상 선택해 주십시오.</div>';
+  if(!repOpt.sum&&!plan&&!repOpt.cats.length&&!repOpt.detail) h+='<div class="card empty noprint">출력 항목을 1개 이상 선택해 주십시오.</div>';
   if(repOpt.detail){
     h+='<section class="rpage rdetail"><div class="rh"><div><div class="rco">'+esc(D.info['회사명']||'')+'</div><h1>'+esc(D.info['팀명']||'')+' '+esc(yr)+'년 '+(m+1)+'월 KPI 상세표</h1></div><div class="rdate">작성일 '+ymd(new Date())+'</div></div>';
     h+='<table class="kt rtab"><thead><tr><th>분야</th><th class="c1">지표</th><th>단위</th><th>월 목표</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(i){return '<th'+(i-1===m?' class="sel"':'')+'>'+i+'월</th>';}).join('')+'<th>누계·평균</th><th>판정</th></tr></thead><tbody>';
@@ -1287,7 +1313,7 @@ function renderReport(){
   $('main').innerHTML=h;
   $('rM').onchange=function(){ kpiMonth=+this.value; renderReport(); };
   $('rD').onchange=function(){ repOpt.detail=this.checked; renderReport(); };
-  document.querySelectorAll('[data-ro=sum]').forEach(function(x){ x.onchange=function(){ repOpt.sum=this.checked; renderReport(); }; });
+  document.querySelectorAll('[data-ro]').forEach(function(x){ x.onchange=function(){ repOpt[x.dataset.ro]=this.checked; renderReport(); }; });
   document.querySelectorAll('[data-rc]').forEach(function(x){ x.onchange=function(){ var c=this.dataset.rc, i=repOpt.cats.indexOf(c); if(this.checked&&i<0) repOpt.cats.push(c); if(!this.checked&&i>=0) repOpt.cats.splice(i,1); renderReport(); }; });
   $('rAll').onclick=function(){ repOpt.cats=repOpt.cats.length===cats.length?[]:cats.slice(); renderReport(); };
   $('rPrint').onclick=function(){ window.print(); };
@@ -2217,7 +2243,7 @@ function readXlsx(buf,want){
   });
 }
 /* 2027년 새 틀: [현황]·[목표]·[설정]과 기록 시트를 읽음. 개인별 숙련도 평가 시트는 읽지 않음 */
-var KU_SHEETS=['홈페이지','KPI 계획','설정','홈페이지_활동기록','현황','목표','사고','잠재위험','3정5S','오불출·납입이상','재고실사','공급','시간·비용 절감'];
+var KU_SHEETS=['홈페이지','KPI 계획','설정','홈페이지_활동기록','현황','목표','사고','잠재위험','3정5S','오불출·납입이상','재고실사','공급','시간·비용 절감','미달 대책','월간 의견'];
 function kuParse2(W){
   var H=W['현황'], G=W['목표'], Z=W['설정'], errs=[], M='JKLMNOPQRSTU'.split(''), year=+Z.C5, r, need=['사고','잠재위험','3정5S','오불출·납입이상','재고실사','공급','시간·비용 절감'].filter(function(n){ return !W[n]; });
   var s=function(v){ return v==null||typeof v==='object'?'':String(v).trim(); }, num=function(S,c,sn){ var v=S[c]; if(v==null||v===''||v==='-') return null; if(typeof v==='object'||isNaN(+v)){ errs.push('['+sn+'] '+c); return null; } return Math.round(+v*1e4)/1e4; };
@@ -2250,8 +2276,14 @@ function kuParse2(W){
   add(/절감/,'줄인 양|시간',cnt['시간']||[]); if((cnt['금액']||[]).some(function(v){ return v>0; })) add(/절감/,'줄인 양|금액(원)',cnt['금액']);
   [['E','실사 품번'],['F','일치 품번'],['G','불일치']].forEach(function(c){ add(/일치율/,'재고실사|'+c[1],M.map(function(q,i){ return i<base?num(J,c[0]+(6+i),'재고실사'):null; })); });
   K.forEach(function(k){ if(k.target!=null) X.push({name:k.name,item:'월 기준|목표',months:M.map(function(){ return k.target; })}); X.push({name:k.name,item:'월 기준|실적',months:k.months}); (D2[k.name]||[]).forEach(function(x){ X.push({name:k.name,item:x.item,months:x.months}); }); });
+  /* 월간 의견, 미달 대책 (7차 엑셀은 월간 의견의 '원인과 대책' 칸) */
+  var O=[], V=W['월간 의견'], Q=W['미달 대책'], cut=function(v){ return s(v).slice(0,500); };
+  if(V){ var old7=/원인/.test(s(V.D5)); for(r=6;r<=17;r++){ if(cut(V['C'+r])) O.push([r-5,'(주요 사항)',cut(V['C'+r]),'',s(V[(old7?'E':'D')+r]),'','']); if(old7&&cut(V['D'+r])) O.push([r-5,'(원인과 대책)','',cut(V['D'+r]),s(V['E'+r]),'','']); } }
+  if(Q) for(r=7;r<300;r++){ var qm=+Q['B'+r], qn=s(Q['C'+r]), qw=cut(Q['F'+r]), qp=cut(Q['G'+r]); if(!qw&&!qp) continue;
+    if(!(qm>=1&&qm<=12)||!K.some(function(k){ return k.name===qn; })) throw new Error('[미달 대책] 시트 '+r+'번째 줄의 월과 지표를 선택해 주십시오.');
+    O.push([qm,qn,qw,qp,s(Q['H'+r]),day(Q['I'+r]),s(Q['J'+r])]); }
   if(errs.length) throw new Error('엑셀에 오류가 난 칸이 있습니다: '+errs.slice(0,5).join(', ')+(errs.length>5?' 외 '+(errs.length-5)+'칸':''));
-  return {form:2,year:year,kpis:K,detail:X,acts:A,empty:!K.some(function(k){ return k.months.some(function(v){ return v!=null; }); })};
+  return {form:2,year:year,kpis:K,detail:X,acts:A,notes:O,empty:!K.some(function(k){ return k.months.some(function(v){ return v!=null; }); })};
 }
 /* 읽은 칸 → 서버로 보낼 모양 */
 function kuParse(W){
@@ -2278,12 +2310,13 @@ function kuSample(){
   fetch('kpi-sample.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(x){ if(D.preview) kuEnd(); x.sample=true; kuPreview(x); }).catch(function(){ toast('예시를 불러오지 못했습니다. 잠시 후 다시 눌러 주십시오.'); });
 }
 function kuPreview(d){
-  kuKeep={kpi:D.kpi,activity:D.activity,year:D.info['KPI연도']}; D.preview=d.sample?'예시 화면':'미리보기'; D.info['KPI연도']=String(d.year);
+  kuKeep={kpi:D.kpi,activity:D.activity,notes:D.notes,year:D.info['KPI연도']}; D.preview=d.sample?'예시 화면':'미리보기'; D.info['KPI연도']=String(d.year);
   D.kpi=d.kpis.map(function(k){ var o={}; for(var q in k) o[q]=k[q]; o.detail=d.detail.filter(function(x){ return x.name===k.name; }).map(function(x){ var p=x.item.split('|'); return {group:p.length>1?p[0]:'',item:p[p.length-1],months:x.months,prev:null}; }); return o; });
   D.activity=(d.acts||[]).map(function(a){ return {date:a[0],type:a[1],sub:a[2],place:a[3],problem:a[4],action:a[5],owner:a[6],status:a[7],done:a[8],count:a[9]===''?null:a[9],saving:a[10]===''?null:a[10],photo:''}; });
+  D.notes=(d.notes||[]).map(function(a){ return {month:a[0],name:a[1],why:a[2],plan:a[3],owner:a[4],due:a[5],status:a[6]}; });
   kpiMonth=null; kpiCat='all'; kxOpen=null; go('kpi'); window.scrollTo(0,0);
 }
-function kuEnd(){ if(D&&D.preview&&kuKeep){ D.kpi=kuKeep.kpi; D.activity=kuKeep.activity; D.info['KPI연도']=kuKeep.year; delete D.preview; kpiMonth=null; kpiCat='all'; kxOpen=null; } kuKeep=null; kuBar(); }
+function kuEnd(){ if(D&&D.preview&&kuKeep){ D.kpi=kuKeep.kpi; D.activity=kuKeep.activity; D.notes=kuKeep.notes; D.info['KPI연도']=kuKeep.year; delete D.preview; kpiMonth=null; kpiCat='all'; kxOpen=null; } kuKeep=null; kuBar(); }
 function kuBar(){ var b=$('kuPv'), on=!!(D&&D.preview); if(!on){ if(b) b.parentNode.removeChild(b); return; } if(b) return;
   b=document.createElement('div'); b.id='kuPv'; b.className='noprint'; b.innerHTML='<span><b>'+D.preview+'</b> '+(D.preview==='예시 화면'?'실제 실적이 아닌 임의 숫자입니다. ':'')+'저장되지 않으며 이 화면에서만 보입니다.</span><button type="button">끝내기</button>';
   b.querySelector('button').onclick=function(){ kuEnd(); go(route==='home'?'home':'kpi'); }; var m=$('main'); m.parentNode.insertBefore(b,m); }
@@ -2317,7 +2350,7 @@ function kuDiff(d){
     (d.empty?'<div class="ku-w"><b>아직 실적이 없어 지표와 목표만 적용됩니다.</b><p>기록을 입력한 엑셀을 다시 올리면 실적이 표시됩니다.</p></div>':'')+
     (gone?'<div class="ku-w"><b>지금 앱에 있는 숫자 '+gone+'개가 없어집니다.</b><p>예전에 저장한 엑셀 파일이 아닌지 확인해 주십시오.</p></div>':'')+
     '<div class="ku-h">'+d.year+'년'+(ny?' 숫자':' 바뀌는 숫자')+'</div>'+(L.length?'<ul class="ku-l">'+L.join('')+'</ul>':'<p class="kinfo">'+(dt?'지표 숫자는 그대로입니다.':'바뀐 숫자가 없습니다.')+'</p>')+
-    '<p class="kinfo">상세표 '+(dt?dt+'칸 변경':'변경 없음')+(d.acts?' · 활동 기록 '+d.acts.length+'건':'')+'</p>';
+    '<p class="kinfo">상세표 '+(dt?dt+'칸 변경':'변경 없음')+(d.acts?' · 활동 기록 '+d.acts.length+'건':'')+(d.notes&&d.notes.length?' · 의견과 대책 '+d.notes.length+'건':'')+'</p>';
 }
 
 /* =====================================================================
