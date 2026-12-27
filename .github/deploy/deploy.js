@@ -61,3 +61,4 @@ async function alive(url) {
     stop('새 버전이 응답하지 않습니다.');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 })().catch(e => stop(e.message));
+// 다시 배포: 1
