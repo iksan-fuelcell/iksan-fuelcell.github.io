@@ -475,6 +475,22 @@ function saveKpi(token, d) {
     if (detail.some(x => (form2 ? Object.keys(by) : names).indexOf(key(x.name)) < 0)) return bad('KPI 상세표의 지표 이름이 앱과 다릅니다.');
     const info = sheet_(SHEET.INFO), iv = info.getDataRange().getValues(), yi = iv.findIndex(r => key(r[0]) === 'KPI연도'), oldYear = yi < 0 ? '' : key(iv[yi][1]), change = oldYear !== String(year);
     if (change && !d.confirmYear) return { ok: false, needYear: true, oldYear: oldYear, message: '앱에는 ' + oldYear + '년 KPI가 있습니다. 연도 변경을 확인해 주십시오.' };
+    // 활동기록: 올린 연도 줄만 바꾸고 다른 연도는 그대로 둠. 여기서 실패해도 KPI 가 일부만 바뀌지 않도록 가장 먼저 씀
+    if (acts) {
+      const as = ensureSheet_('활동기록', ['날짜', '유형', '구분', '공정·장소', '내용(문제)', '대책', '담당자', '상태', '완료일', '건수', '절감금액(백만원)', '사진·자료 링크']);
+      const n = as.getLastRow() - 1, old = n > 0 ? as.getRange(2, 1, n, 13).getValues() : [], tz = ss_().getSpreadsheetTimeZone(), y = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy') : String(v).slice(0, 4);
+      const add = acts.filter(r => Array.isArray(r) && r.length === 12 && String(r[0]).slice(0, 4) === String(year) && /^\d{4}-\d\d-\d\d$/.test(r[0]) && r[1])
+        .map(r => r.map((v, c) => typeof v === 'number' && isFinite(v) ? v : c === 11 && !/^https:\/\//.test(String(v || '')) ? '' : txt_(String(v == null ? '' : v).slice(0, 500))).concat(['']));
+      const all = old.filter(r => r.some(v => v !== '') && y(r[0]) !== String(year)).map(r => r.map(v => typeof v === 'string' ? clean_(v, 2000) : v)).concat(add);
+      const mine = old.some(r => y(r[0]) === String(year));
+      if (add.length || mine) {   // 바뀔 것이 없으면 건드리지 않음
+      as.getRange(2, 1, as.getMaxRows() - 1, 12).clearDataValidations();   // 예전 선택 목록(발굴/진행중/완료 등)에 막히지 않게 함
+      if (as.getMaxRows() < all.length + 1) as.insertRowsAfter(as.getMaxRows(), all.length + 1 - as.getMaxRows());
+      if (all.length) as.getRange(2, 1, all.length, 13).setValues(all);
+      if (n > all.length) as.getRange(all.length + 2, 1, n - all.length, 13).clearContent();
+      SpreadsheetApp.flush();
+      }
+    }
     if (change && oldYear) {   // 이전 연도 보관 (이미 있으면 처음 보관한 것을 그대로 둠)
       [[ms, SHEET.MONTHLY], [ks, SHEET.KPI]].forEach(x => { const n = x[1] + '_' + oldYear + '년'; if (!ss_().getSheetByName(n)) kpiKeep_(x[0], n); });
     }
@@ -498,17 +514,6 @@ function saveKpi(token, d) {
     ms.getRange(head + 1, 15).setValue((year - 1) + '년 실적');
     }
     if (yi < 0) info.appendRow(['KPI연도', year]); else info.getRange(yi + 1, 2).setValue(year);
-    // 활동기록: 올린 연도 줄만 바꾸고 다른 연도는 그대로 둠
-    if (acts) {
-      const as = ensureSheet_('활동기록', ['날짜', '유형', '구분', '공정·장소', '내용(문제)', '대책', '담당자', '상태', '완료일', '건수', '절감금액(백만원)', '사진·자료 링크']);
-      const n = as.getLastRow() - 1, old = n > 0 ? as.getRange(2, 1, n, 12).getValues() : [], tz = ss_().getSpreadsheetTimeZone(), y = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy') : String(v).slice(0, 4);
-      const add = acts.filter(r => Array.isArray(r) && r.length === 12 && String(r[0]).slice(0, 4) === String(year) && /^\d{4}-\d\d-\d\d$/.test(r[0]) && r[1])
-        .map(r => r.map((v, c) => typeof v === 'number' && isFinite(v) ? v : c === 11 && !/^https:\/\//.test(String(v || '')) ? '' : txt_(String(v == null ? '' : v).slice(0, 500))));
-      const all = old.filter(r => r.some(v => v !== '') && y(r[0]) !== String(year)).map(r => r.map(v => typeof v === 'string' ? clean_(v, 2000) : v)).concat(add);
-      if (as.getMaxRows() < all.length + 1) as.insertRowsAfter(as.getMaxRows(), all.length + 1 - as.getMaxRows());
-      if (all.length) as.getRange(2, 1, all.length, 12).setValues(all);
-      if (n > all.length) as.getRange(all.length + 2, 1, n - all.length, 12).clearContent();
-    }
     SpreadsheetApp.flush();
     return { ok: true, year: year, kept: change && oldYear ? oldYear : '' };
   } finally { lock.releaseLock(); }
@@ -518,12 +523,12 @@ function saveKpi(token, d) {
 function kpiForm2_(ks, ms, kn, mn, head, kpis, detail, year) {
   const cell = v => v === null ? '' : v, room = (sh, n) => { if (sh.getMaxRows() < n) sh.insertRowsAfter(sh.getMaxRows(), n - sh.getMaxRows()); };
   const kr = kpis.map(k => [clean_(k.cat, 20), clean_(k.name, 60), clean_(k.unit, 10), k.dir, cell(k.target), clean_(k.desc || '', 200)].concat(k.months.map(cell)));
-  room(ks, kr.length + 1); if (kn > 1) ks.getRange(2, 1, kn - 1, 18).clearContent();
+  room(ks, kr.length + 1); ks.getRange(2, 1, ks.getMaxRows() - 1, 18).clearDataValidations(); if (kn > 1) ks.getRange(2, 1, kn - 1, 18).clearContent();
   ks.getRange(2, 1, kr.length, 18).setValues(kr);
   const h = Math.max(head, kr.length + 2), mon = []; for (let i = 1; i <= 12; i++) mon.push(i + '월');
   const top = kpis.map(k => [clean_(k.cat, 20), clean_(k.name, 60)].concat(k.months.map(cell), ['']));
   const low = [['KPI 상세표', '구분|항목'].concat(mon, [(year - 1) + '년 실적'])].concat(detail.map(x => [clean_(x.name, 60), clean_(x.item, 80)].concat(x.months.map(cell), [''])));
-  room(ms, h + low.length); if (mn > 1) ms.getRange(2, 1, mn - 1, 15).clearContent();
+  room(ms, h + low.length); ms.getRange(2, 1, ms.getMaxRows() - 1, 15).clearDataValidations(); if (mn > 1) ms.getRange(2, 1, mn - 1, 15).clearContent();
   ms.getRange(2, 1, top.length, 15).setValues(top);
   ms.getRange(h + 1, 1, low.length, 15).setValues(low);
 }
