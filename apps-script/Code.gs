@@ -367,7 +367,7 @@ function getSiteData(token, scope) {
       eventCategories: CONFIG.EVENT_CATEGORIES, praiseCategories: CONFIG.PRAISE_CATEGORIES, praisePerMonth: CONFIG.PRAISE_PER_MONTH },
     info: info,
     services: p.home && !work ? rowsM_(SHEET.SERVICE).map(r => ({ group: r[0], title: r[1], desc: r[2], tags: r[3] })).filter(r => r.title) : [],
-    teamSize: work ? 0 : rowsM_(SHEET.ORG).filter(r => r[0] && r[1]).length,
+    teamSize: work ? 0 : rowsM_(SHEET.ORG).filter(orgMan_).length,
     org: p.org && !work ? rowsM_(SHEET.ORG).map(r => ({ id: r[0], name: r[1], title: r[2], part: r[3], parent: r[4], role: r[5],
       phone: p.phone ? String(r[6] || '').trim() : '' })).filter(r => r.id && r.name) : null,   // 연락처는 '연락처' 권한이 있을 때만 보냄
     kpi: (p.kpi || p.home) && !work ? memo_(p.kpi ? 'kpi' : 'kpi0', () => readKpi_(p.kpi)) : null,
@@ -432,6 +432,9 @@ function saveNotes_(notes, year) {
 }
 
 function rowsM_(name) { return memo_('r_' + name, () => rows_(name)); }
+/** 조직도 줄에 실제 사람이 있는지: 이름이 비었거나 '공석'이면 인원과 칭찬 대상에서 뺌 */
+function orgMan_(r) { return !!r[0] && !!r[1] && String(r[1]).trim() !== '공석'; }
+
 function readInfo_() {
   const o = {};
   rowsM_(SHEET.INFO).forEach(r => { if (r[0]) o[String(r[0]).trim()] = r[1]; });
@@ -865,13 +868,13 @@ function readPraise_(s) {
       id: x.r[0], date: String(x.r[1]).slice(0, 10), month: x.r[2], name: x.r[3], target: x.r[4], category: x.r[5], text: x.r[6],
       hidden: String(x.r[8]).toUpperCase() === 'N' })).reverse(),
     myCount: mine.length, myTargets: mine.map(x => x.r[4]),
-    targets: s.perms.writePraise ? rowsM_(SHEET.ORG).filter(r => r[0] && r[1]).map(r => ({ id: String(r[0]), name: r[1], title: r[2], part: r[3] || '팀장' })) : []
+    targets: s.perms.writePraise ? rowsM_(SHEET.ORG).filter(orgMan_).map(r => ({ id: String(r[0]), name: r[1], title: r[2], part: r[3] || '팀장' })) : []
   };
 }
 function addPraise(token, d) {
   const s = session_(token);
   if (!s || s.mustChange || s.guest || !s.perms.writePraise) return { ok: false, message: '추천 권한이 없습니다. 직원 로그인 후 추천해 주세요.' };
-  const t = rows_(SHEET.ORG).find(r => String(r[0]) === String(d && d.target));
+  const t = rows_(SHEET.ORG).find(r => orgMan_(r) && String(r[0]) === String(d && d.target));
   if (!t) return { ok: false, message: '추천할 사람을 골라주세요.' };
   if (String(t[1]).trim() === String(s.name).trim()) return { ok: false, message: '본인은 추천할 수 없습니다.' };
   const text = clean_(d.text, 500);

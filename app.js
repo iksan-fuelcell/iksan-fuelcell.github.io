@@ -1544,12 +1544,13 @@ function renderOrg(){
   var org=D.org, byId={}; org.forEach(function(p){byId[p.id]=p;});
   var roots=org.filter(function(p){return !p.parent||!byId[p.parent];});
   var guest=!can('phone');
+  function man(p){ return String(p.name).trim()!=='공석'; }   // 빈자리는 인원에서 뺌
   function kids(id){return org.filter(function(p){return p.parent===id;});}
   function desc(id,out){ kids(id).forEach(function(c){ out.push(c); desc(c.id,out); }); return out; }
   function tel(p,cls){ return p.phone?'<a class="'+(cls||'')+'" href="tel:'+esc(String(p.phone).replace(/[^0-9+]/g,''))+'">'+esc(p.phone)+'</a>':''; }
-  function node(p,cls){ return '<div class="node '+cls+'" data-q="'+esc(p.name+' '+p.title+' '+(p.part||'')+' '+(p.role||''))+'"><div class="t">'+esc(p.title)+'</div><div class="n">'+esc(p.name)+'</div>'+
+  function node(p,cls){ return '<div class="node '+cls+(man(p)?'':' vac')+'" data-q="'+esc(p.name+' '+p.title+' '+(p.part||'')+' '+(p.role||''))+'"><div class="t">'+esc(p.title)+'</div><div class="n">'+esc(p.name)+'</div>'+
     (p.role?'<div class="r">'+esc(p.role)+'</div>':'')+tel(p,'ph')+'</div>'; }
-  var sub=[esc(D.info['팀명']||''),'총 '+org.length+'명']; if(D.info['조직도기준일']) sub.push(esc(D.info['조직도기준일'])+' 기준');
+  var sub=[esc(D.info['팀명']||''),'총 '+org.filter(man).length+'명']; if(D.info['조직도기준일']) sub.push(esc(D.info['조직도기준일'])+' 기준');
   var h='<div class="page-h"><h1>조직도 · 비상연락망</h1><p>'+sub.join(' · ')+'</p></div>';
   if(guest) h+='<div class="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><div>연락처는 직원 로그인 후 확인할 수 있습니다.</div></div>';
   h+='<div class="org-tools"><input id="orgq" type="search" placeholder="이름, 직책, 담당 구역 검색" autocomplete="off"></div>';
@@ -1562,7 +1563,7 @@ function renderOrg(){
       heads.forEach(function(p){
         var ms=desc(p.id,[]), groups=[], gi={};
         ms.forEach(function(m){ var k=m.role||''; if(!(k in gi)){gi[k]=groups.length;groups.push([k,[]]);} groups[gi[k]][1].push(m); });
-        h+='<div class="part"><h3>'+esc(p.part||p.title)+'<small>'+(ms.length+1)+'명</small></h3>'+node(p,'head');
+        h+='<div class="part"><h3>'+esc(p.part||p.title)+'<small>'+ms.concat(p).filter(man).length+'명</small></h3>'+node(p,'head');
         groups.forEach(function(g){
           h+='<div class="grp">'+(g[0]?'<h4>'+esc(g[0])+'</h4>':'')+'<div class="members">';
           g[1].forEach(function(m){
