@@ -1828,7 +1828,7 @@ function sgn(v){ return v==null?'':v>0?'+'+n0(v):n0(v); }
 function stkBoard(G,s,past){
   var t=function(l,v,u){ return '<div class="ktile"><span>'+l+'</span><b>'+v+(u?'<small>'+u+'</small>':'')+'</b></div>'; };
   return '<div class="ktiles">'+t('일치',n0(s.ok))+t('차이',n0(s.diff))+(s.loc?t('위치 차이',n0(s.loc)):'')+t('미실사',n0(s.todo))+t('품목 일치율',pct1(s.rate))+'</div>'+
-    '<div class="kacts"><button class="btn sm" id="stkX">엑셀 내려받기</button>'+(past?'':(s.diff+s.loc?'<button class="btn sm ghost" id="stkRA">차이 품번 모두 재확인</button>':'')+'<button class="btn sm ghost danger" id="stkEnd">실사 종료</button>')+'</div>'+
+    '<div class="kacts"><button class="btn sm" id="stkX">엑셀 내려받기</button>'+(past?(can('report')&&can('hazard')?'<button class="btn sm ghost" id="stkK">KPI 엑셀 채우기</button>':''):(s.diff+s.loc?'<button class="btn sm ghost" id="stkRA">차이 품번 모두 재확인</button>':'')+'<button class="btn sm ghost danger" id="stkEnd">실사 종료</button>')+'</div>'+
     '<div class="org-tools"><input id="stkQ" type="search" placeholder="품번, 품명, 위치 검색" value="'+esc(stkQ)+'"></div><div class="filters">'+
     [['all','전체',s.all],['diff','차이',s.diff],['loc','위치 차이',s.loc],['ok','일치',s.ok],['todo','미실사',s.todo],['run','실사 중',s.run],['re','재확인',s.re]].filter(function(f){ return f[2]||f[0]==='all'||f[0]===stkAF; }).map(function(f){ return '<button data-ka="'+f[0]+'" class="'+(stkAF===f[0]?'on':'')+'">'+f[1]+' '+n0(f[2])+'</button>'; }).join('')+'</div><div id="stkList"></div>'+
     '<p class="muted" style="margin-top:10px;line-height:1.7">실사를 마친 품번 기준입니다. 품목 일치율 = 합계 수량이 맞은 품번 ÷ 실사한 품번.</p>';
@@ -1837,6 +1837,7 @@ function stkBoardBind(G,s,cur,past){
   var redraw=past?stkPastDraw:stkDraw;
   document.querySelectorAll('[data-ka]').forEach(function(b){ b.onclick=function(){ stkAF=b.dataset.ka; stkMax=100; redraw(); }; });
   $('stkX').onclick=function(){ stkExport(G,s,cur); };
+  if($('stkK')) $('stkK').onclick=kfForm;
   function recheck(ps){ loading(true); call('recheckStock',token,cur.id,ps).then(function(r){ loading(false); toast(r.ok?r.count+'개 품번을 재확인으로 돌렸습니다.':r.message); stkStale(); stkLoad(true); }).catch(function(){ loading(false); toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); }
   if($('stkRA')) $('stkRA').onclick=function(){ var L=G.filter(function(g){ return g.res==='diff'||g.res==='loc'; }); if(confirm('차이가 있는 '+L.length+'개 품번을 다시 세도록 돌립니다. 지금 수량은 「이전 수량」으로 남습니다.')) recheck(L.map(function(g){ return g.p; })); };
   if($('stkEnd')) $('stkEnd').onclick=function(){ if(!confirm((s.todo?'아직 세지 않은 품번이 '+s.todo+'개 있습니다. ':'')+'실사를 종료하시겠습니까? 결과는 보관되며 다시 열 수 있습니다.')) return;
@@ -2406,7 +2407,8 @@ function kuDiff(d){
    · 잠재위험·3정5S는 조치까지 끝난 건만, 오불출·납입이상은 발생한 건을 모두 넣고 조치가 끝나면 다음에 이어서 채움
    · 파일은 이 화면 안에서만 다루고 서버로 보내지 않음. 원본 파일은 바뀌지 않음
    · [잠재위험]·[3정5S]·[오불출·납입이상] 시트의 빈 양식(10줄)만 채우고 나머지 시트·그래프·사진은 원본 조각을 그대로 옮김
-   · 인쇄되지 않는 K열에 앱 등록번호를 남겨 같은 기록이 두 번 들어가지 않게 함
+   · [재고실사]는 끝난 실사의 품번 수와 불일치 품번을 넣음 (전산 수량은 서버가 관리자에게만 보냄)
+   · 인쇄되지 않는 K열(재고실사는 M열)에 앱 등록번호를 남겨 같은 기록이 두 번 들어가지 않게 함
    ===================================================================== */
 var KF_NS='http://schemas.openxmlformats.org/', KF_R=KF_NS+'officeDocument/2006/relationships', KF_X=KF_NS+'drawingml/2006/spreadsheetDrawing', KF_P=KF_NS+'package/2006/relationships', KF_T=KF_NS+'package/2006/content-types';
 function kfTags(d,n){ return d?[].slice.call(d.getElementsByTagNameNS('*',n)):[]; }
@@ -2414,7 +2416,7 @@ function kfPath(base,t){ if(t.charAt(0)==='/') return t.slice(1); var a=base.spl
 function kfRels(p){ var i=p.lastIndexOf('/'); return p.slice(0,i+1)+'_rels/'+p.slice(i+1)+'.rels'; }
 function kfMark(x){ return '앱 '+x.id+' · '+x.at; }
 /* 파일 살펴보기: 시트마다 빈 양식과 이미 넣은 기록을 찾고, 무엇을 넣을지 정함 */
-function kfOpen(buf,items){
+function kfOpen(buf){
   var Z; try{ Z=zipOpen(buf); }catch(e){ return Promise.reject(e); }
   return Promise.all([Z.xml('xl/workbook.xml'),Z.xml('xl/_rels/workbook.xml.rels'),Z.xml('xl/sharedStrings.xml'),Z.xml('[Content_Types].xml')]).then(function(r){
     if(!r[0]||!r[1]||!r[3]) throw new Error(KU_BAD);
@@ -2425,10 +2427,10 @@ function kfOpen(buf,items){
     var one=function(n){ return Z.xml(P[n]).then(function(d){ var C={}, R={}; if(!d) throw new Error(KU_BAD); kfTags(d,'row').forEach(function(x){ R[x.getAttribute('r')]=x; }); kfTags(d,'c').forEach(function(c){ C[c.getAttribute('r')]=c; });
       var val=function(a){ var c=C[a]; if(!c) return ''; var t=c.getAttribute('t'), v=kfTags(c,'v')[0]; return t==='inlineStr'?kfText(c):!v?'':t==='s'?ss[+v.textContent]||'':v.textContent; };
       return {path:P[n],doc:d,C:C,R:R,val:val}; }); };
-    return Promise.all([one(HZN.H),one(HZN.S),one('설정'),one(HZN.M)]).then(function(q){
-      W.S.H=q[0]; W.S.S=q[1]; W.S.M=q[3]; W.set=q[2]; W.year=+q[2].val('C5'); if(!(W.year>=2020&&W.year<=2100)) throw new Error('[설정] 시트의 연도(C5)를 확인해 주십시오.');
+    return Promise.all([one(HZN.H),one(HZN.S),one('설정'),one(HZN.M),P['재고실사']?one('재고실사'):null]).then(function(q){
+      W.K=q[4]; W.S.H=q[0]; W.S.S=q[1]; W.S.M=q[3]; W.set=q[2]; W.year=+q[2].val('C5'); if(!(W.year>=2020&&W.year<=2100)) throw new Error('[설정] 시트의 연도(C5)를 확인해 주십시오.');
       W.places=[]; for(var i=12;i<=23;i++) if(q[2].val('E'+i).trim()) W.places.push(q[2].val('E'+i).trim());
-      return Promise.all(['H','S','M'].map(function(t){ return kfDraw(W,W.S[t]); })); }).then(function(){ kfPlan(W,items); return W; });
+      return Promise.all(['H','S','M'].map(function(t){ return kfDraw(W,W.S[t]); })); }).then(function(){ return W; });
   });
 }
 function kfText(el){ return kfTags(el,'t').filter(function(t){ return t.parentNode.localName!=='rPh'; }).map(function(t){ return t.textContent; }).join(''); }
@@ -2451,6 +2453,39 @@ function kfPlan(W,items){
       if(at&&t==='M'&&x.done&&v('G'+(at+1)).trim()!=='완료'){ var y={}; for(var k in x) y[k]=x[k]; y.n=0; W.add[t].push({x:y,r:at,up:true,noPic:S.pics.some(function(p){ return p[0]>=at&&p[0]<at+10&&p[1]>=5; })}); if(W.add[t][W.add[t].length-1].noPic) y.dn=0; W.upd++; return; }   // 지난번에 넣은 건의 조치가 끝남
       if(at||same[xDay(x.at)+'|'+hzTexts(x).title.trim()]){ W.had++; return; }
       if(!free.length){ W.full++; return; } W.add[t].push({x:x,r:free.shift()}); }); });
+}
+/* 끝난 실사에서 KPI 숫자 뽑기. 실사일은 마지막으로 수량을 입력한 날 */
+function kfCount(r){
+  var c=r.cur, G=stkGroups(r.items,c), t=stkStats(G), ppl={}, day='';
+  if(!t.done||r.items.every(function(x){ return /^SAMPLE-/.test(x.p)&&/연습/.test(x.nm); })) return null;   // 연습용 실사는 넣지 않음
+  G.forEach(function(g){ if(g.done) g.rows.forEach(function(x){ if(x.who) ppl[x.who]=1; if(/^\d{4}-\d\d-\d\d/.test(x.at)&&x.at>day) day=x.at; }); });
+  day=(day||c.end||c.start).slice(0,10);
+  return {id:c.id,title:c.title,start:c.start,day:day,n:t.done,ok:t.ok+t.loc,todo:t.all-t.done,rate:t.rate,ppl:Object.keys(ppl).length,bad:G.filter(function(g){ return g.done&&g.res==='diff'; }).map(function(g){
+    var L=c.mode==='loc'?g.rows.filter(function(x){ return r6((x.qty||0)-(x.sys||0))!==0; }):g.rows, loc=L.map(function(x){ return x.loc; }).filter(Boolean);
+    return {p:g.p,loc:loc.length?loc[0]+(loc.length>1?' 외 '+(loc.length-1)+'곳':''):'',sys:g.sys,qty:g.qty,note:[g.prev!=null?'다시 세어 확인함 (이전 '+n0(g.prev)+'개)':'',g.memo].filter(Boolean).join(' / ')}; })};
+}
+function kfStkMark(x){ return '앱 실사 '+x.id+' · '+x.start; }
+/* 엑셀 연도의 끝난 실사 결과를 받음. 이미 넣은 실사는 다시 받지 않음 */
+function kfStocks(W){
+  if(!W.K||!stkAdmin()) return Promise.resolve([]);
+  if(W.K.val('B5').trim()!=='월'||W.K.val('B21').trim()!=='번호'||W.K.val('D21').trim()!=='품번') return Promise.reject(new Error('[재고실사] 시트의 양식이 다릅니다. 줄을 추가하거나 지우지 않은 KPI 엑셀을 선택해 주십시오.'));
+  return call('getStock',token,'').then(function(r){ if(!r.ok) throw new Error(r.message); var had={}, q=Promise.resolve(), out=[]; W.running=!!r.cur; for(var i=6;i<=17;i++) had[W.K.val('M'+i)]=1;
+    (r.past||[]).filter(function(x){ return !had[kfStkMark(x)]&&(+x.start.slice(0,4)===W.year||+x.end.slice(0,4)===W.year); }).forEach(function(x){ q=q.then(function(){ return call('getStockResult',token,x.id); }).then(function(z){ if(!z.ok) throw new Error(z.message); var c=kfCount(z); if(c) out.push(c); }); });
+    return q.then(function(){ return out; }); });
+}
+/* 달마다 실사 하나. 같은 달에 여러 번이면 고른 것(처음에는 가장 최근)을 넣음 */
+function kfStkPlan(W,L,pick){
+  var v=W.K&&W.K.val, by={}, r=22, free=[]; W.stk=[]; W.stkBy=by; W.stkHad=[]; W.stkCut=0; if(!v) return;
+  L.filter(function(x){ return +x.day.slice(0,4)===W.year; }).sort(function(a,b){ return a.day<b.day?1:a.day>b.day?-1:+b.id-+a.id; }).forEach(function(x){ var m=+x.day.slice(5,7); (by[m]=by[m]||[]).push(x); });
+  for(;W.K.R[r]&&v('B'+r).trim();r++) if(!'CDEFGIJK'.split('').some(function(c){ return v(c+r).trim(); })) free.push(r);
+  Object.keys(by).map(Number).sort(function(a,b){ return a-b; }).forEach(function(m){ if('CDEFK'.split('').some(function(c){ return v(c+(m+5)).trim(); })){ W.stkHad.push(m); delete by[m]; return; }
+    var x=by[m].filter(function(q){ return q.id===pick[m]; })[0]||by[m][0], rows=free.splice(0,x.bad.length); W.stkCut+=x.bad.length-rows.length; W.stk.push({m:m,x:x,rows:rows}); });
+}
+function kfStkPut(W){
+  var S=W.K, set=function(a,v){ kfSet(S,a,v); };
+  W.stk.forEach(function(q){ var x=q.x, r=q.m+5; set('C'+r,xDay(x.day)); set('D'+r,x.ppl+'명'); set('E'+r,x.n); set('F'+r,x.ok); set('K'+r,x.todo?'미실사 '+x.todo+'품번':''); set('M'+r,kfStkMark(x));
+    q.rows.forEach(function(n,i){ var b=x.bad[i]; set('C'+n,q.m); set('D'+n,b.p); set('E'+n,b.loc); set('F'+n,b.sys); set('G'+n,b.qty); set('I'+n,'원인 확인 중'); set('J'+n,b.note); }); });
+  var dim=kfTags(S.doc,'dimension')[0]; if(dim) dim.setAttribute('ref',dim.getAttribute('ref').replace(/:[A-L](\d+)$/,':M$1'));
 }
 /* 칸에 값 넣기: 칸의 서식(s)은 그대로 둠 */
 function kfSet(S,a,v){
@@ -2479,6 +2514,7 @@ function kfBuild(W,pics){
       [0,1].forEach(function(k){ if(!(k?x.dn:x.n)) return; set((k?'F':'B')+(r+4),null); xml+=hzPut(pics,x,k,k?5:1,r+4,reg).xml; }); });
     if(xml){ var tmp=new DOMParser().parseFromString('<w xmlns:xdr="'+KF_X+'" xmlns:a="'+KF_NS+'drawingml/2006/main" xmlns:r="'+KF_R+'">'+xml+'</w>','application/xml'); [].slice.call(tmp.documentElement.childNodes).forEach(function(q){ S.ddoc.documentElement.appendChild(S.ddoc.importNode(q,true)); }); out[S.dpath]=ser(S.ddoc); out[kfRels(S.dpath)]=ser(S.drels); }
     var dim=kfTags(S.doc,'dimension')[0]; if(dim) dim.setAttribute('ref',dim.getAttribute('ref').replace(/:[A-J](\d+)$/,':K$1')); out[S.path]=ser(S.doc); });
+  if(W.stk.length){ kfStkPut(W); out[W.K.path]=ser(W.K.doc); }
   if(!kfTags(W.ct,'Default').some(function(q){ return q.getAttribute('Extension').toLowerCase()==='jpeg'; })){ var df=W.ct.createElementNS(KF_T,'Default'); df.setAttribute('Extension','jpeg'); df.setAttribute('ContentType','image/jpeg'); ct.insertBefore(df,ct.firstChild); }
   out['[Content_Types].xml']=ser(W.ct);
   /* 엑셀이 열 때 전부 다시 계산하게 하고, 열어서 저장하기 전에는 [KPI 엑셀 올리기]가 예전 숫자를 읽지 않도록 기준 월의 계산값을 비움 */
@@ -2491,25 +2527,27 @@ function kfBuild(W,pics){
 function crc32(d){ var c=0xFFFFFFFF; for(var i=0;i<d.length;i++){ c^=d[i]; for(var k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; } return (c^0xFFFFFFFF)>>>0; }
 function kfForm(){
   if(D.preview){ kuEnd(); renderKpi(); }
-  var m=modal('<h2>KPI 엑셀 채우기</h2><p class="kinfo">현장에서 등록한 기록과 사진을 KPI 엑셀의 빈칸에 넣어 새 파일로 드립니다. 원본 파일은 바뀌지 않습니다.</p><label class="btn full ghost" id="kfL"><input type="file" id="kfF" accept=".xlsx" hidden><span>파일 선택</span></label><div id="kfB"></div>'+
-    '<div class="xprog hidden" id="hPr"><div><i id="hBar"></i></div><span id="hPt"></span></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>채운 파일 내려받기</button></div>',{locked:true,nofocus:true}), stop=false, seq=0, buf=null, W=null, items=null, name='', pics={};
+  var m=modal('<h2>KPI 엑셀 채우기</h2><p class="kinfo">현장 등록 기록과 재고실사 결과를 KPI 엑셀의 빈칸에 넣어 새 파일로 드립니다. 원본 파일은 바뀌지 않습니다.</p><label class="btn full ghost" id="kfL"><input type="file" id="kfF" accept=".xlsx" hidden><span>파일 선택</span></label><div id="kfB"></div>'+
+    '<div class="xprog hidden" id="hPr"><div><i id="hBar"></i></div><span id="hPt"></span></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>채운 파일 내려받기</button></div>',{locked:true,nofocus:true}), stop=false, seq=0, buf=null, W=null, items=null, stocks=[], pick={}, name='', pics={};
+  var plan=function(w){ kfPlan(w,items); kfStkPlan(w,stocks,pick); return w; }, show=function(){ $('kfB').innerHTML=kfInfo(W); $('hG').disabled=!(W.add.H.length+W.add.S.length+W.add.M.length+W.stk.length); $('kfB').querySelectorAll('[data-km]').forEach(function(e){ e.onchange=function(){ pick[e.dataset.km]=e.value; plan(W); show(); }; }); };
   var fail=function(e){ console.error(e); $('hE').textContent=/[가-힣]/.test(e.message)?e.message:KU_BAD; };
   $('hX').onclick=function(){ stop=true; m.close(); };
-  $('kfF').onchange=function(){ var f=this.files[0], me=++seq; this.value=''; if(!f) return; W=null; name=f.name; $('hG').disabled=true; $('hE').textContent=''; $('kfB').innerHTML='<p class="kinfo">읽는 중…</p>'; $('kfL').querySelector('span').textContent=f.name;
-    Promise.all([new Response(f).arrayBuffer(),call('getHazards',token)]).then(function(r){ if(!r[1].ok) throw new Error(r[1].message); buf=r[0]; items=r[1].items; return kfOpen(buf,items); }).then(function(w){ if(stop||me!==seq) return; W=w; $('kfB').innerHTML=kfInfo(w); $('hG').disabled=!(w.add.H.length+w.add.S.length+w.add.M.length); })
+  $('kfF').onchange=function(){ var f=this.files[0], me=++seq; this.value=''; if(!f) return; W=null; pick={}; name=f.name; $('hG').disabled=true; $('hE').textContent=''; $('kfB').innerHTML='<p class="kinfo">읽는 중…</p>'; $('kfL').querySelector('span').textContent=f.name;
+    Promise.all([new Response(f).arrayBuffer(),call('getHazards',token)]).then(function(r){ if(!r[1].ok) throw new Error(r[1].message); var b=r[0], L=r[1].items; return kfOpen(b).then(function(w){ return kfStocks(w).then(function(k){ if(stop||me!==seq) return; buf=b; items=L; stocks=k; W=plan(w); show(); }); }); })
       .catch(function(e){ if(stop||me!==seq) return; $('kfB').innerHTML=''; if(e instanceof TypeError||!/[가-힣]/.test(e.message||'')) e=new Error(navigator.onLine===false?'인터넷 연결을 확인해 주십시오.':'파일이나 앱 기록을 읽지 못했습니다. 인터넷 연결과 파일을 확인하고 다시 선택해 주십시오.'); fail(e); }); };
-  $('hG').onclick=function(){ var btn=this, L=W.add.H.concat(W.add.S,W.add.M).map(function(q){ return q.x; }), cnt=L.length; btn.disabled=$('kfF').disabled=true; $('hE').textContent=''; $('hPr').classList.remove('hidden');
+  $('hG').onclick=function(){ var btn=this, L=W.add.H.concat(W.add.S,W.add.M).map(function(q){ return q.x; }), cnt=L.length, sk=W.stk.length, sels=$('kfB').querySelectorAll('select'); btn.disabled=$('kfF').disabled=true; sels.forEach(function(e){ e.disabled=true; }); $('hE').textContent=''; $('hPr').classList.remove('hidden');
     hzPull(L,pics,function(a,n){ $('hBar').style.width=(n?Math.round(a/n*100):100)+'%'; $('hPt').textContent='사진 '+a+' / '+n; },function(){ return stop; }).then(function(z){ if(stop) return; if(z.bad) throw new Error('사진 '+z.bad+'장을 불러오지 못해 파일을 만들지 않았습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.');
-      return kfOpen(buf,items).then(function(w){ return kfBuild(w,pics); }).then(function(b){ if(stop) return; var d=ymd(new Date());
+      return kfOpen(buf).then(function(w){ return kfBuild(plan(w),pics); }).then(function(b){ if(stop) return; var d=ymd(new Date());
         saveBlob({blob:b,name:name.replace(/\.xlsx$/i,'').replace(/_앱 기록 \d{4}-\d\d-\d\d( \(\d+\))?$/,'')+'_앱 기록 '+d+'.xlsx'}); $('kfL').classList.add('hidden'); $('hPr').classList.add('hidden'); btn.classList.add('hidden'); m.el.querySelector('.kinfo').classList.add('hidden');
-        $('kfB').innerHTML='<div class="ku-h">'+cnt+'건을 넣은 파일을 내려받았습니다.</div><ol class="kf-o"><li>내려받은 파일을 열고 위쪽에 <b>편집 사용</b>이 보이면 누릅니다.</li><li>사진과 내용을 보고 맞으면 <b>증빙 확인</b>을 선택합니다. 잠재위험과 3정5S는 선택한 건만 집계됩니다.</li><li>저장한 뒤 <b>KPI 엑셀 올리기</b>로 올립니다. 다음 달에는 이 파일을 선택합니다.</li></ol>'; }); })
-      .catch(function(e){ if(stop) return; btn.disabled=$('kfF').disabled=false; $('hPr').classList.add('hidden'); fail(/[가-힣]/.test(e.message||'')?e:new Error('파일을 만들지 못했습니다. 다시 눌러 주십시오.')); }); };
+        $('kfB').innerHTML='<div class="ku-h">'+[cnt?'현장 등록 '+cnt+'건':'',sk?'재고실사 '+sk+'건':''].filter(Boolean).join(', ')+'을 넣은 파일을 내려받았습니다.</div><ol class="kf-o"><li>내려받은 파일을 열고 위쪽에 <b>편집 사용</b>이 보이면 누릅니다.</li>'+(cnt?'<li>사진과 내용을 보고 맞으면 <b>증빙 확인</b>을 선택합니다. 잠재위험과 3정5S는 선택한 건만 집계됩니다.</li>':'')+(sk?'<li>[재고실사] 시트에서 불일치 품번의 <b>원인</b>과 <b>조치</b>를 적습니다.</li>':'')+'<li>저장한 뒤 <b>KPI 엑셀 올리기</b>로 올립니다. 다음 달에는 이 파일을 선택합니다.</li></ol>'; }); })
+      .catch(function(e){ if(stop) return; btn.disabled=$('kfF').disabled=false; sels.forEach(function(e){ e.disabled=false; }); $('hPr').classList.add('hidden'); fail(/[가-힣]/.test(e.message||'')?e:new Error('파일을 만들지 못했습니다. 다시 눌러 주십시오.')); }); };
 }
 function kfInfo(W){
   var h=''; ['H','S','M'].forEach(function(t){ var A=W.add[t].filter(function(q){ return !q.up; }), up=W.add[t].length-A.length, by={}; A.forEach(function(q){ var k=+q.x.at.slice(5,7); by[k]=(by[k]||0)+1; });
     h+='<li><b>'+HZN[t]+' '+A.length+'건</b><span>'+(Object.keys(by).map(function(k){ return k+'월 '+by[k]+'건'; }).concat(up?['지난번에 넣은 '+up+'건에 조치 결과 추가']:[]).join(' · ')||'새로 넣을 기록이 없습니다.')+'</span></li>'; });
+  if(W.K&&stkAdmin()){ h+='<li><b>재고실사 '+W.stk.length+'건</b>'+(W.stk.map(function(q){ var x=q.x, L=W.stkBy[q.m]; return '<span>'+q.m+'월 · 일치율 '+x.rate.toFixed(1)+'% · 불일치 '+x.bad.length+'품번'+(x.todo?' · 미실사 '+x.todo+'품번':'')+'</span>'+(L.length>1?'<label class="kf-p">'+q.m+'월에 끝난 실사가 '+L.length+'건입니다. 넣을 실사를 선택해 주십시오.<select class="inp" data-km="'+q.m+'">'+L.map(function(y){ return '<option value="'+esc(y.id)+'"'+(y===x?' selected':'')+'>'+esc(y.title+' ('+y.day.slice(5).replace('-','/')+', '+n0(y.n)+'품번)')+'</option>'; }).join('')+'</select></label>':''); }).join('')||'<span>새로 넣을 결과가 없습니다.</span>')+(W.stkHad.length?'<span>'+W.stkHad.join(', ')+'월은 엑셀에 이미 적혀 있어 넣지 않습니다.</span>':'')+(W.running?'<span>진행 중인 실사는 종료한 뒤 넣을 수 있습니다.</span>':'')+'</li>'; }
   var full=W.full, no=[W.had?'이미 엑셀에 있는 기록 '+W.had+'건':'',W.wait?'조치가 끝나지 않은 기록 '+W.wait+'건':'',W.other?W.year+'년이 아닌 기록 '+W.other+'건':''].filter(Boolean);
-  return '<div class="ku-h">'+W.year+'년 엑셀에 새로 넣을 기록</div><ul class="ku-l">'+h+'</ul>'+(no.length?'<p class="kinfo">넣지 않음: '+no.join(', ')+'</p>':'')+(full?'<div class="ku-w"><b>빈칸이 모자라 '+full+'건을 넣지 못합니다.</b><p>엑셀에서 쓰지 않는 칸을 비운 뒤 다시 선택해 주십시오.</p></div>':'');
+  return '<div class="ku-h">'+W.year+'년 엑셀에 새로 넣을 기록</div><ul class="ku-l">'+h+'</ul>'+(no.length?'<p class="kinfo">넣지 않음: '+no.join(', ')+'</p>':'')+(full?'<div class="ku-w"><b>빈칸이 모자라 '+full+'건을 넣지 못합니다.</b><p>엑셀에서 쓰지 않는 칸을 비운 뒤 다시 선택해 주십시오.</p></div>':'')+(W.stkCut?'<div class="ku-w"><b>불일치 품번 '+W.stkCut+'개는 목록 칸이 모자라 넣지 못합니다.</b><p>일치율은 맞게 계산됩니다. 나머지 품번은 실사 결과에서 확인해 주십시오.</p></div>':'');
 }
 
 /* =====================================================================
