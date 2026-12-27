@@ -471,6 +471,7 @@ function planHtml(n){
   var st=planLate(n)?'<i class="ps late">예정일 지남</i>':n.status?'<i class="ps'+(n.status==='완료'?' done':'')+'">'+esc(n.status)+'</i>':'';
   return '<div class="plan"><dl>'+(n.why?'<dt>사유</dt><dd class="esc-nl">'+esc(n.why)+'</dd>':'')+(n.plan?'<dt>대책</dt><dd class="esc-nl">'+esc(n.plan)+'</dd>':'')+'</dl>'+(f.length||st?'<p>'+st+(f.length?'<span>'+f.join(' · ')+'</span>':'')+'</p>':'')+'</div>'; }
 function missOf(m){ return D.kpi.filter(function(k){ var v=k.months[m]; return k.target!=null&&v!=null&&gradeOf(k,v)!=='G'; }).sort(function(a,b){ return rate(a,a.months[m])-rate(b,b.months[m]); }); }
+var ndOpen=null;
 function kpiOverviewHtml(m){
   var s=monthSummary(m), ev=s.G+s.Y+s.R;
   var miss=missOf(m);
@@ -479,8 +480,14 @@ function kpiOverviewHtml(m){
     '<div><h2>월별 달성 현황</h2><div class="trend">'+ms.map(function(x,i){
       return '<button class="tm-b'+(i===m?' on':'')+'" data-mo="'+i+'" aria-label="'+(i+1)+'월, '+(x.t?x.t+'개 중 '+x.G+'개 달성':'미입력')+'"><span class="n">'+(x.t?x.G:'')+'</span><span class="c">'+
         (x.t?['R','Y','G'].map(function(g){ return x[g]?'<i class="d-'+g+'" style="height:'+(x[g]/maxN*100)+'%"></i>':''; }).join(''):'<i class="d-N"></i>')+'</span><span class="l">'+(i+1)+'<u style="text-decoration:none">월</u></span></button>'; }).join('')+'</div></div></section>';
-  if(miss.length) h+='<section class="need"><h2>목표 미달 지표 <small>'+miss.length+'건</small></h2>'+miss.map(function(k){ var v=k.months[m], ps=notesOf(m,k.name);
-      return '<div class="nw"><button class="nd" data-kgo="'+D.kpi.indexOf(k)+'">'+pillHtml(k,v)+'<b>'+esc(k.name)+'</b><span class="g"><strong>'+fmtNum(v,k.unit)+esc(k.unit)+'</strong> / '+esc(tgtTxt(k))+'</span><em>보기</em></button>'+(ps.length?ps.map(planHtml).join(''):D.notes&&can('report')&&!notesOf(m,'(원인과 대책)').length?'<div class="plan none">사유와 대책이 없습니다. 엑셀 [미달 대책] 시트에 적은 뒤 다시 올려 주십시오.</div>':'')+'</div>'; }).join('')+notesOf(m,'(원인과 대책)').map(planHtml).join('')+'</section>';
+  /* 미달 지표: 평소에는 한 줄, 누르면 사유와 대책을 펼침 (한 번에 하나) */
+  if(miss.length){ var all=notesOf(m,'(원인과 대책)'), lack=0;
+    h+='<section class="need"><h2>목표 미달 지표 <small>'+miss.length+'건</small></h2>'+miss.map(function(k){ var v=k.months[m], ps=notesOf(m,k.name), i=D.kpi.indexOf(k), on=ps.length&&ndOpen===m+'|'+k.name, st='';
+      if(ps.length) st=ps.some(planLate)?'<i class="ps late">예정일 지남</i>':ps.every(function(n){ return n.status==='완료'; })?'<i class="ps done">대책 완료</i>':'<i class="ps">대책 진행 중</i>';
+      else if(D.notes&&can('report')&&!all.length){ lack++; st='<i class="ps none">대책 미작성</i>'; }
+      return '<div class="nw'+(on?' on':'')+'"><button class="nd" '+(ps.length?'data-nd="'+esc(m+'|'+k.name)+'" aria-expanded="'+!!on+'"':'data-kgo="'+i+'"')+'><b>'+esc(k.name)+'</b><span class="g"><strong>'+fmtNum(v,k.unit)+esc(k.unit)+'</strong> / '+esc(tgtTxt(k))+'</span><span class="s">'+st+'</span><em aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="'+(ps.length?'M3 6l5 5 5-5':'M6 3l5 5-5 5')+'"/></svg></em></button>'+
+        (on?ps.map(planHtml).join('')+'<button class="nd-g" data-kgo="'+i+'">그래프 보기</button>':'')+'</div>'; }).join('')+all.map(planHtml).join('')+
+      (lack?'<p class="nd-t">대책은 엑셀 [미달 대책] 시트에 적은 뒤 다시 올리면 표시됩니다.</p>':'')+'</section>'; }
   else if(ev) h+='<section class="need ok">'+(m+1)+'월 전 지표 목표 달성</section>';
   notesOf(m,'(주요 사항)').forEach(function(n){ h+='<section class="need mn"><h2>'+(m+1)+'월 주요 사항</h2><p class="esc-nl">'+esc(n.why)+'</p></section>'; });
   return h;
@@ -489,6 +496,7 @@ function kpiOverviewHtml(m){
 function bindKpiNav(){
   document.querySelectorAll('[data-cat]').forEach(function(b){ b.onclick=function(){ kpiCat=b.dataset.cat; kxOpen=null; if(route!=='kpi'){ go('kpi/'+kpiCat); return; } var y=window.scrollY; renderKpi(); window.scrollTo(0,y); }; });
   document.querySelectorAll('[data-mo]').forEach(function(b){ b.onclick=function(){ kpiMonth=+b.dataset.mo; renderKpi(); }; });
+  document.querySelectorAll('[data-nd]').forEach(function(b){ b.onclick=function(){ var n=b.dataset.nd, y=window.scrollY; ndOpen=ndOpen===n?null:n; renderKpi(); window.scrollTo(0,y); [].some.call(document.querySelectorAll('[data-nd]'),function(e){ if(e.dataset.nd===n){ e.focus({preventScroll:true}); return true; } }); }; });
   document.querySelectorAll('[data-kgo]').forEach(function(b){ b.onclick=function(){ var k=D.kpi[+b.dataset.kgo]; if(kpiCat!=='all') kpiCat=k.cat; kxOpen=k.name; kxTab='chart';
     if(route!=='kpi') go('kpi/'+k.cat); else renderKpi();
     var el=$('kx'+D.kpi.indexOf(k)); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }; });

@@ -1121,3 +1121,11 @@ button.kit:hover{border-color:var(--main)}
 .pl-m b{font-size:12pt}.pl-m p{font-size:11pt;line-height:1.6;margin:2mm 0 0;word-break:keep-all}
 .pl-h{display:flex;align-items:baseline;gap:4mm;font-size:11pt}.pl-h b{font-size:13pt;font-weight:800}.pl-h span{color:var(--ink-2)}.pl-h strong{color:var(--ink);font-size:13pt}.pl-h em{margin-left:auto;font-style:normal;font-weight:800;color:#B81C3E}
 .pl .plan{margin:2mm 0 0;padding:2.5mm 3.5mm}.pl .plan dl{font-size:11pt;grid-template-columns:11mm minmax(0,1fr);gap:1.5mm 3mm;line-height:1.5}.pl .plan p{font-size:10pt;margin-top:1.5mm}.pl .ps{font-size:9.5pt}
+
+/* 미달 지표 한 줄 보기 */
+.nd{grid-template-columns:minmax(0,260px) minmax(0,1fr) auto 16px}
+.nd em{display:flex;transition:transform .2s}.nw.on .nd em{transform:rotate(180deg)}
+.nw .plan{margin:0 0 10px}.ps.none{background:#fff;box-shadow:inset 0 0 0 1px #C9CED7;color:var(--ink-2)}
+.nd-g{border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:4px 0 16px}
+.nd-t{margin:0;padding:12px 0;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
+@media(max-width:899px){ .nd{grid-template-columns:minmax(0,1fr) auto 16px}.nd b{grid-column:1;grid-row:1}.nd span.g{grid-column:1;grid-row:2}.nd span.s{grid-column:2;grid-row:1/3}.nd em{display:flex;grid-column:3;grid-row:1/3} }
