@@ -1,0 +1,25 @@
+# 서버 코드(Apps Script) 자동 배포 — apps-script/Code.gs 가 바뀌면 실행
+name: apps-script
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/Code.gs', '.github/deploy/**', '.github/workflows/apps-script.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: apps-script
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --check .github/deploy/deploy.js && cp apps-script/Code.gs /tmp/code.js && node --check /tmp/code.js
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: .github/deploy
+      - run: node .github/deploy/deploy.js
+        env:
+          APPS_SCRIPT_KEY: ${{ secrets.APPS_SCRIPT_KEY }}
