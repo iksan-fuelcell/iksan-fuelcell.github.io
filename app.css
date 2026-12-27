@@ -903,6 +903,7 @@ table.kt tbody th{background:#FAFBFC;color:var(--ink)}table.kt td.sel{background
 }
 @media(max-width:619px){
   .kpi-head{padding:22px 0 14px}.kpi-head h1{font-size:24px}
+  .kpi-head #kfBtn{display:none}
   .kpi-head .rbtn{width:44px;padding:0;font-size:0}.kpi-head .rbtn svg{width:21px;height:21px}
   .ksum>div{padding:18px 16px}.ks-v b{font-size:52px}.ks-v b small{font-size:24px}
   .trend{gap:3px}.tm-b .c{height:72px}.tm-b .l{font-size:12px}.tm-b .l u{display:none}
@@ -1142,3 +1143,5 @@ button.kit:hover{border-color:var(--main)}
 .hc.mc{margin-top:12px}
 .mp small{display:flex;flex-wrap:wrap;gap:0 12px}.mp small span{white-space:nowrap}.mp small span+span{color:var(--ink-3)}
 #hK.hz-s:has(button:nth-child(6)){display:grid;grid-template-columns:repeat(3,1fr)}
+.kf-o{margin:10px 0 0;padding-left:22px;line-height:1.6;color:var(--ink-2)}.kf-o li{margin-bottom:8px}.kf-o b{color:var(--ink)}
+#kfL,#kuL{margin-top:14px}
