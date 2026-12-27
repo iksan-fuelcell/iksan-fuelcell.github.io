@@ -63,12 +63,12 @@
     var now=new Date(), month=stamp(now,'yyyy-MM-'), today=+stamp(now,'dd'), back=function(n){ var d=today-n; return month+('0'+(d<1?1:d)).slice(-2); }, last=stamp(new Date(new Date(month+'15T00:00:00Z').getTime()-30*864e5),'yyyy-MM-');
     var g=function(n){ return [P[n]]; }, hz=function(){ return sheets['잠재위험'].g; };
     var add=function(d,o,img,act,n1,n2){ var r=run('addHazard',T.staff,Object.assign({photos:g(img+'0')},o)), q; if(act) run('doneHazard',T.other,Object.assign({id:r.id,action:act,photos:g(img+'1')},o.done||{})); q=hz().filter(function(x){ return String(x[0])===String(r.id); })[0]; q[2]=back(d)+' 09:10'; if(act) q[11]=back(Math.max(0,d-1))+' 15:00'; };
-    add(9,{area:'LOC',kind:'지게차',issue:'(예시) 교차 지점에서 지게차와 보행자가 마주침',why:'랙에 가려 서로 보이지 않음'},'fork','정지선을 긋고 보행 통로를 따로 표시함');
+    add(9,{area:'물류창고',kind:'지게차',issue:'(예시) 교차 지점에서 지게차와 보행자가 마주침',why:'랙에 가려 서로 보이지 않음'},'fork','정지선을 긋고 보행 통로를 따로 표시함');
     add(8,{type:'S',area:'공장동',kind:'정돈',issue:'(예시) 공구함에 공구가 섞여 있음',why:'공구마다 정해진 자리가 없음',done:{keep:'매일 퇴근 전 빈자리 확인'}},'tool','공구 모양대로 자리를 만들고 번호를 붙임');
-    add(6,{type:'M',area:'LOC',kind:'오불출',part:'EX-1003',qty:'2',issue:'(예시) 비슷한 품번을 잘못 불출함',done:{why:'품번 끝자리만 다른 자재가 나란히 있음',noti:'생산 담당 / 당일'}},'label','바른 자재로 교체함. 라벨에 색 띠를 붙이고 자리를 떨어뜨림');
+    add(6,{type:'M',area:'물류창고',kind:'오불출',part:'EX-1003',qty:'2',issue:'(예시) 비슷한 품번을 잘못 불출함',done:{why:'품번 끝자리만 다른 자재가 나란히 있음',noti:'생산 담당 / 당일'}},'label','바른 자재로 교체함. 라벨에 색 띠를 붙이고 자리를 떨어뜨림');
     add(4,{area:'공장동',kind:'환경',issue:'(예시) 배관에서 물이 떨어져 바닥이 젖음',why:'지나가다 미끄러질 수 있음'},'leak','연결부를 고치고 받침대를 설치함');
-    add(2,{type:'S',area:'LOC',kind:'정리',issue:'(예시) 통로에 자재가 놓여 있음',why:'임시로 둘 자리가 없음'},'aisle');
-    add(1,{area:'LOC',kind:'설비',issue:'(예시) 지게차가 부딪혀 랙 기둥이 휨',why:'랙이 무너질 수 있음'},'hit');
+    add(2,{type:'S',area:'물류창고',kind:'정리',issue:'(예시) 통로에 자재가 놓여 있음',why:'임시로 둘 자리가 없음'},'aisle');
+    add(1,{area:'물류창고',kind:'설비',issue:'(예시) 지게차가 부딪혀 랙 기둥이 휨',why:'랙이 무너질 수 있음'},'hit');
     var K=[['육각볼트 M8','bolt'],['평와셔 M8','washer'],['가스켓','gasket'],['호스 클램프','clamp'],['커넥터','conn'],['고정 브래킷','bracket'],['고무 호스','hose'],['필터','filter']];
     var rows=K.concat(K).map(function(k,i){ return ['EX-'+(1001+i),'(예시) '+k[0]+(i>7?' (B형)':''),'ABCD'[i>>2]+'-0'+(1+(i&3))+'-01',i<8?[120,500,36,64,45,18,22,30][i]:10]; }); rows.push(['EX-1001','(예시) 육각볼트 M8','D-05-02',10]);
     var cnt=function(id,i,v,who,memo){ run('saveStock',T[who],{id:id,p:rows[i][0],n:i+1,counts:[{n:i+1,qty:v}],memo:memo||''}); };
