@@ -166,6 +166,7 @@ function enter(){
     var lm=D&&D.kpi?latestMonth():null; D=compat(r); if(kpiMonth===lm) kpiMonth=null;   // 직접 고른 달이 아니면 새 자료의 마지막 달로
     var t=saveShell(); showApp();
     if(!sh) go(first,true); else siteFresh(t===sh.t);
+    if(/[?&]kpi=sample\b/.test(location.search)&&can('report')&&D.kpiUpload){ try{ history.replaceState(history.state,'',location.pathname+location.hash); }catch(e){} kuSample(); }   // 예시 화면 바로 열기 (관리자)
     xBoot();
   }).catch(function(e){ if(token!==mine||q!==siteSeq) return; if(!sh) loading(false); console.error(e);
     if(D) siteFail(); else showLogin('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주십시오.'); });
@@ -2272,23 +2273,28 @@ function kuParse(W){
 }
 /* 미리보기: 선택한 엑셀을 이 화면에만 표시. 서버와 휴대폰에 저장하지 않음 */
 var kuKeep=null;
+function kuSample(){
+  if(D.cached){ toast('자료를 불러온 뒤 이용할 수 있습니다.'); return; }
+  fetch('kpi-sample.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(x){ if(D.preview) kuEnd(); x.sample=true; kuPreview(x); }).catch(function(){ toast('예시를 불러오지 못했습니다. 잠시 후 다시 눌러 주십시오.'); });
+}
 function kuPreview(d){
-  kuKeep={kpi:D.kpi,activity:D.activity,year:D.info['KPI연도']}; D.preview=true; D.info['KPI연도']=String(d.year);
+  kuKeep={kpi:D.kpi,activity:D.activity,year:D.info['KPI연도']}; D.preview=d.sample?'예시 화면':'미리보기'; D.info['KPI연도']=String(d.year);
   D.kpi=d.kpis.map(function(k){ var o={}; for(var q in k) o[q]=k[q]; o.detail=d.detail.filter(function(x){ return x.name===k.name; }).map(function(x){ var p=x.item.split('|'); return {group:p.length>1?p[0]:'',item:p[p.length-1],months:x.months,prev:null}; }); return o; });
   D.activity=(d.acts||[]).map(function(a){ return {date:a[0],type:a[1],sub:a[2],place:a[3],problem:a[4],action:a[5],owner:a[6],status:a[7],done:a[8],count:a[9]===''?null:a[9],saving:a[10]===''?null:a[10],photo:''}; });
   kpiMonth=null; kpiCat='all'; kxOpen=null; go('kpi'); window.scrollTo(0,0);
 }
 function kuEnd(){ if(D&&D.preview&&kuKeep){ D.kpi=kuKeep.kpi; D.activity=kuKeep.activity; D.info['KPI연도']=kuKeep.year; delete D.preview; kpiMonth=null; kpiCat='all'; kxOpen=null; } kuKeep=null; kuBar(); }
 function kuBar(){ var b=$('kuPv'), on=!!(D&&D.preview); if(!on){ if(b) b.parentNode.removeChild(b); return; } if(b) return;
-  b=document.createElement('div'); b.id='kuPv'; b.className='noprint'; b.innerHTML='<span><b>미리보기</b> 저장되지 않으며 이 화면에서만 보입니다.</span><button type="button">끝내기</button>';
+  b=document.createElement('div'); b.id='kuPv'; b.className='noprint'; b.innerHTML='<span><b>'+D.preview+'</b> '+(D.preview==='예시 화면'?'실제 실적이 아닌 임의 숫자입니다. ':'')+'저장되지 않으며 이 화면에서만 보입니다.</span><button type="button">끝내기</button>';
   b.querySelector('button').onclick=function(){ kuEnd(); go(route==='home'?'home':'kpi'); }; var m=$('main'); m.parentNode.insertBefore(b,m); }
 function kuOpen(){
   if(D.preview){ kuEnd(); renderKpi(); }
-  var m=modal('<h2>KPI 엑셀 올리기</h2><p class="kinfo">엑셀에서 저장한 KPI 파일을 선택하면 바뀌는 숫자를 먼저 보여 드립니다. 엑셀 파일은 저장되지 않습니다.</p><label class="btn full ghost" id="kuL"><input type="file" id="kuF" accept=".xlsx,.xlsm" hidden><span>파일 선택</span></label><div id="kuB"></div><button type="button" class="btn full ghost hidden" id="kuV" style="margin-top:10px">화면으로 미리보기 (저장 안 함)</button><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>적용</button></div>',{locked:true,nofocus:true}), d=null, seq=0;
+  var m=modal('<h2>KPI 엑셀 올리기</h2><p class="kinfo">엑셀에서 저장한 KPI 파일을 선택하면 바뀌는 숫자를 먼저 보여 드립니다. 엑셀 파일은 저장되지 않습니다.</p><label class="btn full ghost" id="kuL"><input type="file" id="kuF" accept=".xlsx,.xlsm" hidden><span>파일 선택</span></label><button type="button" class="btn full ghost" id="kuS" style="margin-top:10px">예시 화면 보기 (임의 숫자)</button><div id="kuB"></div><button type="button" class="btn full ghost hidden" id="kuV" style="margin-top:10px">화면으로 미리보기 (저장 안 함)</button><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>적용</button></div>',{locked:true,nofocus:true}), d=null, seq=0;
   var go1=function(){ var y=$('kuY'); $('hG').disabled=!d||(y&&!y.checked); $('kuV').classList.toggle('hidden',!d||d.form!==2); };
   $('kuV').onclick=function(){ var x=d; m.close(); setTimeout(function(){ kuPreview(x); },0); };
+  $('kuS').onclick=function(){ m.close(); setTimeout(kuSample,0); };
   $('hX').onclick=m.close;
-  $('kuF').onchange=function(){ var f=this.files[0], me=++seq; this.value=''; if(!f) return; d=null; go1(); $('hE').textContent=''; $('kuB').innerHTML='<p class="kinfo">읽는 중…</p>'; $('kuL').querySelector('span').textContent=f.name;
+  $('kuF').onchange=function(){ var f=this.files[0], me=++seq; this.value=''; if(!f) return; $('kuS').classList.add('hidden'); d=null; go1(); $('hE').textContent=''; $('kuB').innerHTML='<p class="kinfo">읽는 중…</p>'; $('kuL').querySelector('span').textContent=f.name;
     new Response(f).arrayBuffer().then(function(b){ return readXlsx(b,KU_SHEETS); }).then(kuParse).then(function(x){ if(me!==seq||!$('kuB')) return; d=x; $('kuB').innerHTML=kuDiff(x); if($('kuY')) $('kuY').onchange=go1; go1(); })
       .catch(function(e){ if(me!==seq||!$('kuB')) return; console.error(e); $('kuB').innerHTML=''; $('hE').textContent=/[가-힣]/.test(e.message)?e.message:KU_BAD; }); };
   $('hG').onclick=function(){ var b=this, y=$('kuY'); b.disabled=true; $('kuF').disabled=true; b.textContent='적용 중…'; $('hE').textContent='';
