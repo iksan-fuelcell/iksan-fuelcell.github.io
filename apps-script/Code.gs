@@ -80,7 +80,7 @@ const ACTIONS = {
   getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
   getStock: getStock, getStockResult: getStockResult, startStock: startStock, assignStock: assignStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
-  getForks: getForks, saveFork: saveFork, deleteFork: deleteFork, addForkCheck: addForkCheck, fixForkCheck: fixForkCheck, deleteForkCheck: deleteForkCheck, getForkPhoto: getForkPhoto, getPostPhoto: getPostPhoto,
+  getForks: getForks, saveFork: saveFork, deleteFork: deleteFork, addForkCheck: addForkCheck, confirmForkCheck: confirmForkCheck, fixForkCheck: fixForkCheck, deleteForkCheck: deleteForkCheck, getForkPhoto: getForkPhoto, getPostPhoto: getPostPhoto,
   getParts: getParts, getPartThumbs: getPartThumbs, getPartPhoto: getPartPhoto, addPartPhoto: addPartPhoto, okPartPhoto: okPartPhoto, deletePartPhoto: deletePartPhoto,
   recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
@@ -385,7 +385,7 @@ function getSiteData(token, scope) {
   };
   if (p.stock && !s.guest && scope !== 'team') { out.stock = memo_('stock', () => { const o = stockList_().find(x => x.open); return o ? { title: o.title } : null; }); }
   if (p.hazard && work) out.hazard = { open: memo_('hazard', () => hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length) };
-  if (p.hazard && work) out.fork = memo_('fork', forkToday_);   // 오늘 지게차 점검 현황
+  if (p.hazard && !s.guest && (work || p.users)) out.fork = memo_('fork', forkToday_);   // 오늘 지게차 점검 현황 (관리자는 홈페이지에서도 이상을 봄)
   if (p.hazard && !s.guest) out.month = memo_('hzmonth', hazardMonth_);   // 이번 달 잠재위험·3정5S 진행 상황 (직원 이상)
   if (p.report) out.kpiUpload = true;   // 화면에서 'KPI 엑셀 올리기' 버튼을 보여도 되는지
   if (p.users) out.sheetUrl = ss_().getUrl();   // 구글 시트 바로가기: 회원 관리 권한이 있는 관리자에게만
@@ -1523,24 +1523,29 @@ function deleteHazard(token, id) {
 
 /* ===================== 지게차 작업 전 점검 =====================
  * [지게차] 탭: 지게차 목록 (관리자가 앱에서 등록) / [지게차점검] 탭: 하루에 한 대당 한 줄
- * 점검일·시각·점검자는 서버가 기록하므로 지난 날짜로 넣을 수 없음. 이상이 있으면 조치 내용을 등록할 때까지 '조치 필요'로 남음 */
-const FK = { ID: 0, DAY: 1, TM: 2, FID: 3, NAME: 4, SABUN: 5, WHO: 6, RES: 7, BAD: 8, NOTE: 9, FIX: 10, FAT: 11, FWHO: 12, FNOTE: 13, PIC: 14, FPIC: 15, ITEMS: 16, LIVE: 17 }, FKCOLS = 18;
-const FKHEAD = ['번호', '점검일', '시각', '지게차 번호', '지게차', '점검자 사번', '점검자', '결과', '이상 항목', '이상 내용', '조치 상태', '조치일시', '조치자', '조치 내용', '사진ID', '조치 사진ID', '항목별 결과', '표시(Y/N)'];
+ * 점검일·시각·점검자는 서버가 기록하므로 지난 날짜로 넣을 수 없음. 이상이 있으면 조치 상태가 '조치 필요'(관리자 확인 전) → '수리 중'(관리자 확인함) → '완료' 로 바뀜 */
+const FK = { ID: 0, DAY: 1, TM: 2, FID: 3, NAME: 4, SABUN: 5, WHO: 6, RES: 7, BAD: 8, NOTE: 9, FIX: 10, FAT: 11, FWHO: 12, FNOTE: 13, PIC: 14, FPIC: 15, ITEMS: 16, LIVE: 17, CAT: 18, CWHO: 19, CNOTE: 20 }, FKCOLS = 21;
+const FKHEAD = ['번호', '점검일', '시각', '지게차 번호', '지게차', '점검자 사번', '점검자', '결과', '이상 항목', '이상 내용', '조치 상태', '조치일시', '조치자', '조치 내용', '사진ID', '조치 사진ID', '항목별 결과', '표시(Y/N)', '관리자 확인일시', '확인한 관리자', '수리 방법'];
 function forkSheet_() { return ensureSheet_('지게차', ['번호', '이름', '차량번호·위치', '사용(Y/N)']); }
-function forkLogSheet_() { return ensureSheet_('지게차점검', FKHEAD); }
+function forkLogSheet_() {
+  const sh = ensureSheet_('지게차점검', FKHEAD);
+  if (sh.getRange(1, FKCOLS).getDisplayValues()[0][0] !== FKHEAD[FKCOLS - 1]) sh.getRange(1, 1, 1, FKCOLS).setValues([FKHEAD]);   // 예전에 만든 탭에 칸 추가
+  return sh;
+}
+function forkOpen_(r) { return r[FK.FIX] === '조치 필요' || r[FK.FIX] === '수리 중'; }
 function forkList_() { forkSheet_(); return rows_('지게차').filter(r => r[0] && r[1] && String(r[3]).toUpperCase() !== 'N').map(r => ({ id: String(r[0]), name: String(r[1]), memo: String(r[2] || '') })); }
 function forkRows_() {
   const sh = forkLogSheet_(); if (sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, FKCOLS).getDisplayValues().map((r, i) => ({ row: i + 2, r: r, id: String(r[FK.ID]) })).filter(x => x.id && x.r[FK.LIVE] !== 'N');
 }
 function forkToday_() {
-  const day = stamp_().slice(0, 10), L = forkList_(), rows = forkRows_(), has = f => rows.some(x => x.r[FK.DAY] === day && x.r[FK.FID] === f.id);
-  return { day: day, n: L.length, done: L.filter(has).length, bad: rows.filter(x => x.r[FK.FIX] === '조치 필요' && L.some(f => f.id === x.r[FK.FID])).length };
+  const day = stamp_().slice(0, 10), L = forkList_(), rows = forkRows_(), live = rows.filter(x => forkOpen_(x.r) && L.some(f => f.id === x.r[FK.FID])), has = f => rows.some(x => x.r[FK.DAY] === day && x.r[FK.FID] === f.id);
+  return { day: day, n: L.length, done: L.filter(has).length, bad: live.length, wait: live.filter(x => x.r[FK.FIX] === '조치 필요').length };
 }
 function forkOut_(x, me, admin, day) {
   const r = x.r; let it = []; try { it = JSON.parse(r[FK.ITEMS] || '[]'); } catch (e) {}
-  return { id: x.id, day: r[FK.DAY], tm: r[FK.TM], fork: r[FK.FID], name: r[FK.NAME], who: r[FK.WHO], res: r[FK.RES], note: r[FK.NOTE], fix: r[FK.FIX], fat: r[FK.FAT], fwho: r[FK.FWHO], fnote: r[FK.FNOTE],
-    items: it, n: hzIds_(r[FK.PIC]).length, fn: hzIds_(r[FK.FPIC]).length, canDel: admin || (r[FK.DAY] === day && r[FK.FIX] !== '완료' && String(r[FK.SABUN]).toUpperCase() === me) };
+  return { id: x.id, day: r[FK.DAY], tm: r[FK.TM], fork: r[FK.FID], name: r[FK.NAME], who: r[FK.WHO], res: r[FK.RES], note: r[FK.NOTE], fix: r[FK.FIX], fat: r[FK.FAT], fwho: r[FK.FWHO], fnote: r[FK.FNOTE], cat: r[FK.CAT], cwho: r[FK.CWHO], cnote: r[FK.CNOTE],
+    items: it, n: hzIds_(r[FK.PIC]).length, fn: hzIds_(r[FK.FPIC]).length, canDel: admin || (r[FK.DAY] === day && (!r[FK.FIX] || r[FK.FIX] === '조치 필요') && String(r[FK.SABUN]).toUpperCase() === me) };
 }
 /** ym 달의 점검 기록과, 달과 상관없이 아직 조치하지 않은 이상 건을 보냄 */
 function getForks(token, ym) {
@@ -1548,7 +1553,7 @@ function getForks(token, ym) {
   const day = stamp_().slice(0, 10), me = me_(u.s), admin = !!u.s.perms.users;
   ym = /^\d{4}-\d{2}$/.test(String(ym || '')) ? String(ym) : day.slice(0, 7);
   return { ok: true, day: day, ym: ym, forks: forkList_(), items: CONFIG.FORK_ITEMS, today: forkToday_(),
-    list: forkRows_().filter(x => x.r[FK.DAY].slice(0, 7) === ym || x.r[FK.DAY] === day || x.r[FK.FIX] === '조치 필요').map(x => forkOut_(x, me, admin, day)) };
+    list: forkRows_().filter(x => x.r[FK.DAY].slice(0, 7) === ym || x.r[FK.DAY] === day || forkOpen_(x.r)).map(x => forkOut_(x, me, admin, day)) };
 }
 function forkAdmin_(token) { const u = hazardUser_(token); return u.bad || u.s.perms.users ? u : { bad: { ok: false, message: '관리자만 이용할 수 있습니다.' } }; }
 function saveFork(token, d) {
@@ -1596,12 +1601,24 @@ function addForkCheck(token, d) {
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
-/** 이상 조치: d = {id, note, photos(선택), cid} */
+/** 관리자 확인: 이상 내용을 보고 수리 방법을 정함. d = {id, how(자체 수리/업체 수리), due(예정일, 선택), note(선택)}. 다시 누르면 내용만 고침 */
+function confirmForkCheck(token, d) {
+  const u = forkAdmin_(token); if (u.bad) return u.bad;
+  d = d || {}; const how = ['자체 수리', '업체 수리'].indexOf(d.how) >= 0 ? d.how : ''; if (!how) return { ok: false, message: '수리 방법을 선택해 주십시오.' };
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(String(d.due || '')) ? String(d.due) : '', note = String(d.note || '').trim().slice(0, 300);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const x = forkRows_().find(y => y.id === String(d.id)); if (!x || !forkOpen_(x.r)) return { ok: false, message: '이미 수리가 끝났거나 삭제된 건입니다.' };
+    const sh = forkLogSheet_(); sh.getRange(x.row, FK.CAT + 1, 1, 3).setValues([[txt_(stamp_()), txt_(u.s.name), txt_(how + (due ? ' · 예정일 ' + due : '') + (note ? '\n' + note : ''))]]); sh.getRange(x.row, FK.FIX + 1).setValue('수리 중');
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+/** 수리 완료: d = {id, note, photos(선택), cid}. 직원은 관리자가 확인한 뒤에만 등록할 수 있음 */
 function fixForkCheck(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
-  d = d || {}; const note = String(d.note || '').trim().slice(0, 500); if (!note) return { ok: false, message: '조치 내용을 입력해 주십시오.' };
+  d = d || {}; const note = String(d.note || '').trim().slice(0, 500); if (!note) return { ok: false, message: '수리 내용을 입력해 주십시오.' };
   const cache = CacheService.getScriptCache(), cid = 'fk_' + String(d.cid || '').slice(0, 40); if (d.cid && cache.get(cid)) return { ok: true };
-  const find = () => forkRows_().find(x => x.id === String(d.id)), no = x => !x ? '삭제되었거나 없는 자료입니다.' : x.r[FK.FIX] !== '조치 필요' ? '이미 조치가 끝난 건입니다.' : '', e = no(find()); if (e) return { ok: false, message: e };
+  const find = () => forkRows_().find(x => x.id === String(d.id)), no = x => !x ? '삭제되었거나 없는 자료입니다.' : !forkOpen_(x.r) ? '이미 수리가 끝난 건입니다.' : x.r[FK.FIX] === '조치 필요' && !u.s.perms.users ? '관리자가 이상을 확인한 뒤에 등록할 수 있습니다.' : '', e = no(find()); if (e) return { ok: false, message: e };
   const at = stamp_(), p = Array.isArray(d.photos) && d.photos.length ? hazardPhotos_(d.photos, '지게차조치_' + d.id + '_' + at.replace(/\D/g, '')) : { ids: [] }; if (p.message) return { ok: false, message: p.message };
   const lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (er) { hzTrash_(p.ids); throw er; }

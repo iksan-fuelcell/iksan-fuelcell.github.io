@@ -1181,3 +1181,6 @@ button.kit:hover{border-color:var(--main)}
 .ps-s{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0 0;padding:0}.ps-s li{border-top:5px solid #E3E5EA;padding-top:6px;font-size:13.5px;font-weight:600;color:var(--ink-3)}.ps-s .on{border-color:var(--main);color:var(--ink-2)}.ps-s .cur{color:var(--ink);font-weight:800}.ps-s li:last-child.cur{border-color:#0F7A4C;color:#0F7A4C}
 #wCat.hz-s{display:grid;grid-template-columns:repeat(3,1fr)}
 @media(max-width:819px){ .fk-l{grid-template-columns:minmax(0,1fr)} .bottomnav:has(a:nth-child(6)) a{font-size:11.5px;letter-spacing:-.04em} }
+.fk-bad{text-decoration:none}.fk-bad.run{border-color:#EBC445;border-left-color:#E0A800}.fk-bad.run b{color:#7A5200}a.fk-bad{margin:0 0 14px}
+.fk-s{grid-template-columns:repeat(3,1fr)!important;margin:10px 0 12px!important}.fk-n{margin-top:12px;padding:12px 14px;border-radius:9px;background:#FDECEA;font-size:15px;font-weight:600;line-height:1.5}
+#fkH.hz-s{display:grid;grid-template-columns:1fr 1fr}

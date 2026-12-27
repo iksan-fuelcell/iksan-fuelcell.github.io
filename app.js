@@ -265,6 +265,7 @@ function buildChrome(){
   if($('logoutLink')) $('logoutLink').onclick=logout;
   if($('pwLink')) $('pwLink').onclick=openMyInfo;
   $('footer').innerHTML=esc(info['회사명']||'')+' '+esc(info['팀명']||'')+(info['근무지']?' · '+esc(info['근무지']):'')+(info['문의']?'<br>문의 '+esc(info['문의']):'');
+  fkBadge();
 }
 /* 메뉴 이동: 구글 웹 앱 틀 안에서도 동작하도록 주소(#) 대신 직접 화면 전환 */
 document.addEventListener('click',function(e){
@@ -384,6 +385,7 @@ function renderHome(){
       (safe!=null?'<div><span>무재해</span><b>'+(safe>0?safe.toLocaleString('ko-KR')+'<small>일</small>':safeFrom(i['무재해기준일'])+'<small>시작</small>')+'</b></div>':'')+
       (D.kpi?'<div><span>'+(m+1)+'월 KPI 달성</span><b>'+s.G+'<small>/ '+total+'</small></b></div>':'')+
       '<div><span>인원</span><b>'+D.teamSize+'<small>명</small></b></div></div></section>';
+  if(D.fork&&can('users')&&D.fork.bad) h+='<a class="fk-bad'+(D.fork.wait?'':' run')+'" href="work.html#fork"><b>'+(D.fork.wait?'지게차 이상 확인 필요 '+D.fork.wait+'건':'지게차 수리 중 '+D.fork.bad+'건')+'</b><span>'+(D.fork.wait?'내용을 확인하고 수리 방법을 정해 주십시오.':'수리가 끝나면 완료로 등록해 주십시오.')+'</span></a>';
   h+='<div class="hgrid'+(D.notices&&D.events?'':' one')+'">';
   if(D.notices){
     var ns=sortedNotices();
@@ -415,7 +417,7 @@ function renderHome(){
 function renderFieldHome(){
   var b=function(on,r,ic,t,sub,cls,id){ return on?'<a class="wb'+(cls||'')+'" href="#'+r+'">'+ICON[ic]+'<b>'+t+'</b><span'+(id?' id="'+id+'"':'')+'>'+sub+'</span></a>':''; }, z=D.hazard?D.hazard.open:null;
   var K=D.fork&&D.fork.day===ymd(new Date())?D.fork:null;
-  var tiles=b(can('hazard'),'fork','fork','지게차 점검',!K||!K.n?'작업 전 점검':K.bad?'<i class="new">조치 필요 '+K.bad+'건</i> · 오늘 '+K.done+' / '+K.n+'대':K.done<K.n?'오늘 '+K.done+' / '+K.n+'대 점검':'오늘 점검 완료')+
+  var tiles=b(can('hazard'),'fork','fork','지게차 점검',!K||!K.n?'작업 전 점검':K.bad?'<i class="new">'+(K.wait?(can('users')?'이상 확인 필요 ':'이상 ')+K.wait+'건':'수리 중 '+K.bad+'건')+'</i> · 오늘 '+K.done+' / '+K.n+'대':K.done<K.n?'오늘 '+K.done+' / '+K.n+'대 점검':'오늘 점검 완료')+
     b(can('stock'),'stock','stock','재고실사',D.stock?'진행 중 · '+esc(D.stock.title):'진행 중인 실사 확인',D.stock?' on':'')+
     b(can('parts'),'parts','parts','자재 찾기','품번 · 사진 · 위치')+
     b(can('hazard'),'hazard','hazard','현장 등록',D.month?hzTs(D.month).map(function(t){ var x=D.month[t]; return t==='M'?'오불출 '+(x.done+x.open)+'건':HZN[t]+' '+x.done+(x.target==null?'건':'/'+x.target); }).join(' · '):z?'조치 필요 '+z+'건':'잠재위험 · 3정5S · 오불출')+
@@ -423,7 +425,7 @@ function renderFieldHome(){
   $('main').innerHTML='<div class="wh"><div><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><a class="btn ghost wt" href="index.html">'+ICON.home+'퓨얼셀팀</a></div>'+
     (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
     (tiles?'<div class="wt2">'+tiles+'</div>':'<div class="card empty">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>');
-  xUpdateBadge();
+  xUpdateBadge(); fkBadge();
 }
 /* 달성/개선 필요/미달 비율 막대 + 개수 */
 function bar3Html(s){
@@ -2560,19 +2562,22 @@ function kfInfo(W){
 
 /* =====================================================================
    지게차 작업 전 점검 (현장 앱): 하루에 한 대당 한 번. 점검일·시각·점검자는 서버가 기록
-   · 이상이 있으면 내용과 사진을 받고, 조치 내용을 등록할 때까지 '조치 필요'로 남음
+   · 이상이 있으면 내용과 사진을 받음 → 관리자가 확인하고 수리 방법을 정함(수리 중) → 수리 완료 등록
    · 월별 기록은 지게차 한 대에 A4 한 장짜리 점검표 엑셀로 내려받음 (관리자)
    ===================================================================== */
 var fk=null, fkTab='today', fkYm='', fkDraft={}, fkSeq=0;
 var FKR={'정상':['ok','정상'],'이상':['df','이상'],'미사용':['un','사용 안 함']};
-function fkOpenBad(f){ return fk.list.filter(function(x){ return x.fork===f.id&&x.fix==='조치 필요'; }); }
+function fkBad(x){ return x.fix==='조치 필요'||x.fix==='수리 중'; }
+function fkFix(x){ return x.fix==='완료'?'수리 완료':x.fix==='수리 중'?'수리 중':'확인 필요'; }
 function fkOn(f,day){ return fk.list.filter(function(x){ return x.fork===f.id&&x.day===day; })[0]; }
 function renderFork(){ if(fk&&!(fkTab==='today'&&fk.day!==ymd(new Date()))) fkDraw(); else $('main').innerHTML='<div class="page-h"><h1>지게차 점검</h1></div><div class="card empty">불러오는 중…</div>'; fkLoad(); }
 function fkLoad(){
   var q=++fkSeq;
-  return call('getForks',token,fkTab==='month'?fkYm:'').then(function(r){ if(!D||q!==fkSeq) return; if(!r.ok){ toast(r.message); return; } fk=r; fkYm=r.ym; D.fork=r.today; if(route==='fork') fkDraw(); })
+  return call('getForks',token,fkTab==='month'?fkYm:'').then(function(r){ if(!D||q!==fkSeq) return; if(!r.ok){ toast(r.message); return; } fk=r; fkYm=r.ym; D.fork=r.today; fkBadge(); if(route==='fork') fkDraw(); })
     .catch(function(){ if(route!=='fork'||q!==fkSeq) return; if(!fk) $('main').innerHTML='<div class="page-h"><h1>지게차 점검</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; else toast('인터넷 연결을 확인해 주십시오.'); });
 }
+/* 관리자에게만: 아직 확인하지 않은 이상 건수를 메뉴에 표시 */
+function fkBadge(){ var n=D&&can('users')&&D.fork&&D.fork.wait||0; document.querySelectorAll('[data-r=fork]').forEach(function(a){ var e=a.querySelector('.nb'); if(e) e.remove(); if(n) a.insertAdjacentHTML('beforeend','<em class="nb">'+n+'</em>'); }); }
 function fkDraw(){
   var h='<div class="page-h"><h1>지게차 점검</h1></div>', adm=can('users');
   if(!fk.forks.length&&!fk.list.length){
@@ -2591,8 +2596,8 @@ function fkDraw(){
 function fkToday(adm){
   var n=fk.forks.length, done=fk.forks.filter(function(f){ return fkOn(f,fk.day); }).length;
   var h='<div class="card kprog"><div class="kt"><b>'+(+fk.day.slice(5,7))+'월 '+(+fk.day.slice(8))+'일 작업 전 점검</b><span>'+done+' / '+n+'대</span></div><div class="kbar"><i style="width:'+(n?Math.round(done/n*100):0)+'%"></i></div></div>';
-  fk.list.filter(function(x){ return x.fix==='조치 필요'; }).forEach(function(x){ h+='<button class="fk-bad" data-fv="'+esc(x.id)+'"><b>'+esc(x.name)+' 조치 필요</b><span>'+esc(x.note)+'</span><small>'+esc(x.day.slice(5).replace('-','/'))+' '+esc(x.who)+' · 조치가 끝날 때까지 사용 금지</small></button>'; });
-  h+='<div class="fk-l">'+fk.forks.map(function(f){ var x=fkOn(f,fk.day), r=x&&(x.fix==='완료'?['ok','조치 완료']:FKR[x.res]); return '<button class="fk-i'+(r?' '+r[0]:'')+'" data-fk="'+esc(f.id)+'">'+ICON.fork+'<span><b>'+esc(f.name)+'</b><small>'+(x?esc(x.who)+' · '+esc(x.tm):esc(f.memo||'점검 전'))+'</small></span><em>'+(r?r[1]:'점검하기')+'</em></button>'; }).join('')+'</div>';
+  fk.list.filter(fkBad).forEach(function(x){ var w=x.fix==='조치 필요'; h+='<button class="fk-bad'+(w?'':' run')+'" data-fv="'+esc(x.id)+'"><b>'+esc(x.name)+' '+(w?(adm?'이상 확인 필요':'이상 · 관리자 확인 전'):'수리 중')+'</b><span>'+esc(x.note)+'</span><small>'+(w?esc(x.day.slice(5).replace('-','/'))+' '+esc(x.who):esc(x.cnote.split('\n')[0]))+' · 수리가 끝날 때까지 사용 금지</small></button>'; });
+  h+='<div class="fk-l">'+fk.forks.map(function(f){ var x=fkOn(f,fk.day), r=x&&(x.fix==='완료'?['ok','수리 완료']:x.fix==='수리 중'?['df','수리 중']:FKR[x.res]); return '<button class="fk-i'+(r?' '+r[0]:'')+'" data-fk="'+esc(f.id)+'">'+ICON.fork+'<span><b>'+esc(f.name)+'</b><small>'+(x?esc(x.who)+' · '+esc(x.tm):esc(f.memo||'점검 전'))+'</small></span><em>'+(r?r[1]:'점검하기')+'</em></button>'; }).join('')+'</div>';
   return h+(adm?'<div class="fk-a"><button class="btn sm ghost" id="fkSet">지게차 관리</button></div>':'');
 }
 /* 이 달 표에 나올 지게차: 지금 쓰는 것과, 지금은 뺐지만 이 달 기록이 있는 것 */
@@ -2602,7 +2607,7 @@ function fkMonth(){
   if(fk.ym!==fkYm) return h+'<div class="empty">불러오는 중…</div></div>';
   if(fkYm===fk.day.slice(0,7)) last=+fk.day.slice(8);
   h+='<div class="card fk-w"><table class="fk-m"><thead><tr><th>날짜</th>'+F.map(function(f){ return '<th>'+esc(f.name)+'</th>'; }).join('')+'</tr></thead><tbody>';
-  for(var d=last;d>=1;d--){ var day=fkYm+'-'+('0'+d).slice(-2), w=new Date(y,m-1,d).getDay(); h+='<tr><th class="'+(w===0?'su':w===6?'sa':'')+'">'+d+' <small>'+DOW[w]+'</small></th>'+F.map(function(f){ var x=fkOn(f,day); return '<td>'+(x?'<button data-fv="'+esc(x.id)+'" class="'+FKR[x.res][0]+(x.fix==='조치 필요'?' op':'')+'">'+(x.res==='정상'?'정상':x.res==='이상'?(x.fix==='완료'?'조치 완료':'이상'):'사용 안 함')+'</button>':'')+'</td>'; }).join('')+'</tr>'; }
+  for(var d=last;d>=1;d--){ var day=fkYm+'-'+('0'+d).slice(-2), w=new Date(y,m-1,d).getDay(); h+='<tr><th class="'+(w===0?'su':w===6?'sa':'')+'">'+d+' <small>'+DOW[w]+'</small></th>'+F.map(function(f){ var x=fkOn(f,day); return '<td>'+(x?'<button data-fv="'+esc(x.id)+'" class="'+FKR[x.res][0]+(fkBad(x)?' op':'')+'">'+(x.res==='정상'?'정상':x.res==='이상'?(x.fix==='완료'?'수리 완료':x.fix==='수리 중'?'수리 중':'이상'):'사용 안 함')+'</button>':'')+'</td>'; }).join('')+'</tr>'; }
   return h+'</tbody></table></div></div>';
 }
 function fkForm(f){
@@ -2619,23 +2624,29 @@ function fkForm(f){
     var miss=-1; fk.items.forEach(function(t,i){ if(miss<0&&d.v[i]==null) miss=i; });
     var e=miss>=0?(miss+1)+'번 항목을 선택해 주십시오.':pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':bad()&&!d.note.trim()?'이상 내용을 입력해 주십시오.':bad()&&!d.pics.length?'이상 부위 사진을 올려 주십시오.':'';
     if(e){ $('hE').textContent=e; if(miss>=0) m.el.querySelector('.fk-r[data-i="'+miss+'"]').scrollIntoView({block:'center',behavior:'smooth'}); return; }
-    hzSend(this,$('hE'),'addForkCheck',{fork:f.id,items:fk.items.map(function(t,i){ return [t,d.v[i]]; }),note:bad()?d.note:'',photos:d.pics,cid:d.cid},end(bad()?'이상을 등록했습니다. 조치가 끝날 때까지 사용하지 마십시오.':'점검을 등록했습니다.'));
+    hzSend(this,$('hE'),'addForkCheck',{fork:f.id,items:fk.items.map(function(t,i){ return [t,d.v[i]]; }),note:bad()?d.note:'',photos:d.pics,cid:d.cid},end(bad()?'이상을 등록했습니다. 관리자 확인과 수리가 끝날 때까지 사용하지 마십시오.':'점검을 등록했습니다.'));
   };
   $('fkO').onclick=function(){ if(confirm(f.name+'을(를) 오늘 사용하지 않는 것으로 기록하시겠습니까?')) hzSend(this,$('hE'),'addForkCheck',{fork:f.id,off:true,cid:d.cid+'o'},end('오늘 사용 안 함으로 기록했습니다.')); };
 }
 function fkView(x){
   if(!x) return;
   var ph=function(k,n){ var h=''; for(var i=0;i<n;i++) h+='<div class="hz-ph" data-fp="'+k+'_'+i+'">'+hzImg('','사진')+'</div>'; return n?'<div class="hz-g">'+h+'</div>':''; }, row=function(l,v){ return '<div class="hz-r"><span>'+l+'</span><p class="esc-nl">'+esc(v)+'</p></div>'; }, f=fk.forks.filter(function(y){ return y.id===x.fork; })[0];
-  var h='<h2>'+esc(x.name)+' 점검 기록</h2><div class="hz-m" style="margin:8px 0 10px"><span class="kst '+(x.res==='이상'?'R':x.res==='정상'?'G':'')+'">'+FKR[x.res][1]+'</span>'+(x.fix?'<span class="kst '+(x.fix==='완료'?'G':'R')+'">'+(x.fix==='완료'?'조치 완료':'조치 필요')+'</span>':'')+'</div>'+row('점검일',x.day+' '+x.tm)+row('점검자',x.who);
+  var h='<h2>'+esc(x.name)+' 점검 기록</h2><div class="hz-m" style="margin:8px 0 10px"><span class="kst '+(x.res==='이상'?'R':x.res==='정상'?'G':'')+'">'+FKR[x.res][1]+'</span>'+'</div>'+(x.fix?'<ol class="ps-s fk-s">'+['이상 등록','관리자 확인','수리 완료'].map(function(t,i){ var c=x.fix==='완료'?2:x.fix==='수리 중'?1:0; return '<li class="'+(i<=c?'on':'')+(i===c?' cur':'')+'"'+(i===c?' aria-current="step"':'')+'>'+t+'</li>'; }).join('')+'</ol>':'')+row('점검일',x.day+' '+x.tm)+row('점검자',x.who);
   if(x.items.length) h+='<div class="fk-c">'+x.items.map(function(t){ return '<div class="'+(t[1]?'':'no')+'"><span>'+esc(t[0].split(' (')[0])+'</span><b>'+(t[1]?'정상':'이상')+'</b></div>'; }).join('')+'</div>';
   if(x.note) h+=row('이상 내용',x.note); h+=ph(0,x.n);
-  if(x.fix==='완료') h+=row('조치 내용',x.fnote)+row('조치자',x.fwho+' · '+x.fat)+ph(1,x.fn);
-  if(x.fix==='조치 필요') h+='<label class="f" for="fkD">조치 내용</label><textarea class="inp" id="fkD" maxlength="500" placeholder="예: 정비 업체에서 경보기 교체, 작동 확인"></textarea><label class="f">조치 후 사진 (선택)</label><div id="hP"></div>';
-  h+='<div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button>'+(x.fix==='조치 필요'?'<button class="btn" id="hG">조치 완료</button>':x.res==='미사용'&&x.day===fk.day&&f?'<button class="btn" id="fkU">사용 전 점검</button>':'')+'</div>'+(x.canDel?'<button class="fk-off" id="fkK">기록 삭제</button>':'');
-  var m=modal(h,{locked:x.fix==='조치 필요',nofocus:true}), pics=[], cid=newCid(); $('hX').onclick=m.close;
+  var adm=can('users'), wait=x.fix==='조치 필요', fin=x.fix==='수리 중';
+  if(x.cwho) h+=row('관리자 확인',x.cwho+' · '+x.cat)+row('수리 방법',x.cnote);
+  if(x.fix==='완료') h+=row('수리 내용',x.fnote)+row('등록자',x.fwho+' · '+x.fat)+ph(1,x.fn);
+  if(wait&&!adm) h+='<p class="fk-n">관리자가 확인하면 수리가 진행됩니다. 그때까지 사용하지 마십시오.</p>';
+  if(wait&&adm) h+='<label class="f">수리 방법</label><div class="hz-s" id="fkH"><button type="button" data-v="자체 수리">자체 수리</button><button type="button" data-v="업체 수리">업체 수리</button></div><label class="f" for="fkE">수리 예정일 (선택)</label><input class="inp" id="fkE" type="date" min="'+esc(fk.day)+'"><label class="f" for="fkM">전달할 내용 (선택)</label><textarea class="inp" id="fkM" maxlength="300" placeholder="예: 정비 업체에 연락함. 그동안 3호기 사용"></textarea>';
+  if(fin) h+='<label class="f" for="fkD">수리 내용</label><textarea class="inp" id="fkD" maxlength="500" placeholder="예: 정비 업체에서 경보기 교체, 작동 확인"></textarea><label class="f">수리 후 사진 (선택)</label><div id="hP"></div>';
+  h+='<div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button>'+(fin?'<button class="btn" id="hG">수리 완료</button>':wait&&adm?'<button class="btn" id="fkC">확인 · 수리 진행</button>':x.res==='미사용'&&x.day===fk.day&&f?'<button class="btn" id="fkU">사용 전 점검</button>':'')+'</div>'+(x.canDel?'<button class="fk-off" id="fkK">기록 삭제</button>':'');
+  var m=modal(h,{locked:fin||(wait&&adm),nofocus:true}), pics=[], cid=newCid(); $('hX').onclick=m.close;
   m.el.querySelectorAll('[data-fp]').forEach(function(b){ var a=b.dataset.fp.split('_'); call('getForkPhoto',token,x.id,+a[0],+a[1]).then(function(r){ if(r.ok) b.innerHTML='<img src="data:image/jpeg;base64,'+r.data+'" alt="사진">'; }).catch(function(){}); });
+  if($('fkC')){ var how=''; $('fkH').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ how=b.dataset.v; $('fkH').querySelectorAll('button').forEach(function(c){ c.classList.toggle('on',c===b); }); }; });
+    $('fkC').onclick=function(){ if(!how){ $('hE').textContent='수리 방법을 선택해 주십시오.'; return; } hzSend(this,$('hE'),'confirmForkCheck',{id:x.id,how:how,due:$('fkE').value,note:$('fkM').value.trim()},function(){ m.close(); toast('이상을 확인했습니다. 직원 화면에 수리 중으로 표시됩니다.'); fkLoad(); }); }; }
   if($('fkU')) $('fkU').onclick=function(){ m.close(); fkForm(f); };
-  if($('hG')){ var pk=hzPicker($('hP'),pics,4); $('hG').onclick=function(){ var t=$('fkD').value.trim(), e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!t?'조치 내용을 입력해 주십시오.':''; if(e){ $('hE').textContent=e; return; } hzSend(this,$('hE'),'fixForkCheck',{id:x.id,note:t,photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); fkLoad(); }); }; }
+  if($('hG')){ var pk=hzPicker($('hP'),pics,4); $('hG').onclick=function(){ var t=$('fkD').value.trim(), e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!t?'수리 내용을 입력해 주십시오.':''; if(e){ $('hE').textContent=e; return; } hzSend(this,$('hE'),'fixForkCheck',{id:x.id,note:t,photos:pics,cid:cid},function(){ m.close(); toast('수리 완료로 등록했습니다.'); fkLoad(); }); }; }
   if($('fkK')) $('fkK').onclick=function(){ if(!confirm('이 점검 기록을 삭제하시겠습니까?')) return; var b=this; b.disabled=true; call('deleteForkCheck',token,x.id).then(function(r){ if(!r.ok){ b.disabled=false; toast(r.message); return; } m.close(); toast('삭제했습니다.'); fkLoad(); }).catch(function(){ b.disabled=false; toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); };
 }
 function fkManage(){
@@ -2669,8 +2680,8 @@ function fkXlsx(){
     r++; line(16,[c(0,'',5),c(1,'점검 시각',4)].concat(days(7,function(d){ return [on[d]?on[d].tm:'']; })));
     r++; line(24,[c(0,'',5),c(1,'점검자',4)].concat(days(7,function(d){ return [on[d]?on[d].who:'']; })));
     r++; span(18,[[0,32,'○ 정상    × 이상    – 사용 안 함    빈칸: 점검 기록 없음',0]]);
-    r++; span(20,[[0,1,'점검일',3],[2,11,'이상 항목 · 내용',3],[12,22,'조치 내용',3],[23,27,'조치자',3],[28,32,'조치일시',3]]);
-    var B=L.filter(function(k){ return k.res==='이상'; }); (B.length?B:[null]).forEach(function(k){ r++; var a=k?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note:'이상 없음', b=k?(k.fix==='완료'?k.fnote:'조치 전'):''; if(!k&&!L.length) a=''; span(k?Math.max(32,Math.min(200,Math.max(fkLines(a,38),fkLines(b,42))*14+6)):22,[[0,1,k?k.day:'',5],[2,11,a,8],[12,22,b,8],[23,27,k?k.fwho:'',5],[28,32,k?k.fat:'',5]]); });
+    r++; span(20,[[0,1,'점검일',3],[2,11,'이상 항목 · 내용',3],[12,22,'관리자 확인 · 수리 내용',3],[23,27,'수리 등록자',3],[28,32,'수리 완료',3]]);
+    var B=L.filter(function(k){ return k.res==='이상'; }); (B.length?B:[null]).forEach(function(k){ r++; var a=k?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note:'이상 없음', b=k?(k.cwho?'확인: '+k.cwho+' '+k.cat+' · '+k.cnote+'\n':'')+(k.fix==='완료'?'수리: '+k.fnote:k.fix==='수리 중'?'수리 중':'관리자 확인 전'):''; if(!k&&!L.length) a=''; span(k?Math.max(32,Math.min(200,Math.max(fkLines(a,38),fkLines(b,42))*14+6)):22,[[0,1,k?k.day:'',5],[2,11,a,8],[12,22,b,8],[23,27,k?k.fwho:'',5],[28,32,k?k.fat:'',5]]); });
     var nm=f.name.replace(/[\\\/?*\[\]:']/g,' ').slice(0,25)||'지게차', n0=nm, z=2; while(used[nm.toLowerCase()]) nm=n0+' '+z++; used[nm.toLowerCase()]=1;
     return [nm,X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><cols><col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="30" customWidth="1"/><col min="3" max="33" width="4.6" customWidth="1"/></cols><sheetData>'+rows+'</sheetData><mergeCells count="'+mg.length+'">'+mg.map(function(q){ return '<mergeCell ref="'+q+'"/>'; }).join('')+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>'];
   });
