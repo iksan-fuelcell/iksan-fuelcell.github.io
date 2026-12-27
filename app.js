@@ -71,7 +71,7 @@ function getFieldApp(){
 }
 /* 휴대폰 상단 아이콘 → 바로 열기 / 다운로드 선택 */
 function openFieldApp(){
-  var m=modal('<h2>직원용 앱</h2><p class="kinfo">재고실사 · 자재 찾기 · 잠재위험 · 자료실</p><div class="acts"><button class="btn ghost" id="faGet">다운로드</button><a class="btn" id="faOpen" href="work.html">바로 열기</a></div>');
+  var m=modal('<h2>직원용 앱</h2><p class="kinfo">재고실사 · 자재 찾기 · 잠재위험 · 3정5S · 자료실</p><div class="acts"><button class="btn ghost" id="faGet">다운로드</button><a class="btn" id="faOpen" href="work.html">바로 열기</a></div>');
   $('faGet').onclick=function(){ m.close(); getFieldApp(); };
 }
 /* 직원용 앱 다운로드 버튼으로 들어온 경우: 설치 안내를 바로 표시 */
@@ -197,7 +197,7 @@ function compat(r){
   return r;
 }
 function showLogin(msg){ $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('err').textContent=msg||''; window.scrollTo(0,0); }
-function logout(){ clearShell(); parts=null; partBy={}; ptQ=''; ptF='all'; ptTh={}; ptFull={}; ptWait=[]; hz=null; hzOpen=null; hzDraft=null; hzPhotoCache={}; document.body.classList.add('noprint-user'); clearInterval(xTimer); clearInterval(stkTimer); stk=null; stkPast=null; stkDraft=null; stkQ=''; stkTab='board'; stkF='todo'; xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token).catch(function(){}); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
+function logout(){ clearShell(); parts=null; partBy={}; ptQ=''; ptF='all'; ptTh={}; ptFull={}; ptWait=[]; hz=null; hzOpen=null; hzDraft={}; hzT='H'; hzPhotoCache={}; document.body.classList.add('noprint-user'); clearInterval(xTimer); clearInterval(stkTimer); stk=null; stkPast=null; stkDraft=null; stkQ=''; stkTab='board'; stkF='todo'; xOpen=false; if($("xPanel")) $("xPanel").remove(); document.body.classList.remove("noscroll"); X=null; xSel=[]; xPick=[]; xBlobs={}; call('logout',token).catch(function(){}); var st=store(), ss=sstore(); if(st) st.removeItem(TOKEN_KEY); if(ss) ss.removeItem(TOKEN_KEY); token=null; D=null; try{history.replaceState(null,'',location.pathname);}catch(e){} showLogin(); }
 
 /* ---------- 메뉴 ---------- */
 var ICON={
@@ -228,7 +228,7 @@ ICON.link='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 ICON.image='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4 4"/></svg>';
 ICON.doc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>';
 var CHEV_L='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3L5 8l5 5"/></svg>', CHEV_R='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l5 5-5 5"/></svg>', DOW=['일','월','화','수','목','금','토'];
-var ALL_MENU=FIELD?[['home','홈','home'],['stock','재고실사','stock'],['parts','자재 찾기','parts'],['hazard','잠재위험','hazard'],['library','자료실','library']]
+var ALL_MENU=FIELD?[['home','홈','home'],['stock','재고실사','stock'],['parts','자재 찾기','parts'],['hazard','위험·3정5S','hazard'],['library','자료실','library']]
   :[['home','홈','home'],['notice','공지','notice'],['kpi','KPI','kpi'],['schedule','일정','schedule'],['praise','칭찬','praise'],['org','조직도','org'],['voice','건의함','voice'],['admin','관리','users']];
 var MENU=[];
 function sheetUrl(){ var u=isAdmin()&&D.sheetUrl||''; return /^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)?u:''; }
@@ -399,6 +399,7 @@ function renderHome(){
     h+='</section>';
   }
   h+='</div>';
+  if(D.month&&can('hazard')) h+='<section class="card hc mc"><div class="hc-h"><b>'+(+D.month.ym.slice(5))+'월 진행 상황</b><span class="mp-l">'+monLeft(D.month.ym)+'</span></div><div class="mps">'+monHtml(D.month)+'</div></section>';
   if(D.kpi) h+='<section class="card hc hk"><div class="hc-h"><b>'+(m+1)+'월 KPI 현황</b>'+(can('kpi')?'<a href="#kpi">더보기</a>':'')+'</div>'+kpiMiniHtml(m)+'</section>';
   h+='<section class="card hc about"><div class="hc-h"><b>담당 업무</b></div>'+(i['팀소개']?'<p class="esc-nl">'+esc(i['팀소개'])+'</p>':'')+'<div class="svcs">'+
     D.services.map(function(sv){ return '<div class="sv"><small>'+esc(sv.group||'')+'</small><b>'+esc(sv.title)+'</b><span>'+esc(sv.desc)+'</span></div>'; }).join('')+'</div></section>';
@@ -410,7 +411,7 @@ function renderFieldHome(){
   var b=function(on,r,ic,t,sub,cls,id){ return on?'<a class="wb'+(cls||'')+'" href="#'+r+'">'+ICON[ic]+'<b>'+t+'</b><span'+(id?' id="'+id+'"':'')+'>'+sub+'</span></a>':''; }, z=D.hazard?D.hazard.open:null;
   var tiles=b(can('stock'),'stock','stock','재고실사',D.stock?'진행 중 · '+esc(D.stock.title):'진행 중인 실사 확인',D.stock?' on':'')+
     b(can('parts'),'parts','parts','자재 찾기','품번 · 사진 · 위치')+
-    b(can('hazard'),'hazard','hazard','잠재위험',z?'조치 필요 '+z+'건':'발굴 등록 · 조치 완료')+
+    b(can('hazard'),'hazard','hazard','잠재위험 · 3정5S',D.month?'이번 달 '+['H','S'].map(function(t){ var x=D.month[t]; return HZN[t]+' '+x.done+(x.target==null?'건':'/'+x.target); }).join(' · '):z?'조치 필요 '+z+'건':'발굴 등록 · 조치 완료')+
     b(can('library'),'library','library','자료실','표준작업서 · 교육자료');
   $('main').innerHTML='<div class="wh"><div><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><a class="btn ghost wt" href="index.html">'+ICON.home+'퓨얼셀팀</a></div>'+
     (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
@@ -2046,35 +2047,43 @@ function ptOpen(x){
 }
 
 /* =====================================================================
-   잠재위험 (현장 앱): 발굴 등록 → 조치 완료 등록
+   잠재위험·3정5S (현장 앱): 발굴 등록 → 조치 완료 등록
    · 작성자와 날짜는 로그인 정보로 서버가 기록
    · 사진은 휴대폰에서 줄여서 보냄 (긴 쪽 1600px)
    ===================================================================== */
-var hz=null, hzF='open', hzOpen=null, hzMax=40, hzDraft=null, hzPhotoCache={};
+var hz=null, hzF='open', hzOpen=null, hzMax=40, hzT='H', hzDraft={}, hzPhotoCache={};
 var HZ_TABS=[['open','조치 필요'],['done','조치 완료'],['all','전체']];
+var HZN={H:'잠재위험',S:'3정5S'};
+/* 이번 달 진행 상황 칸 (현장 앱: 종류 고르기를 겸함, 팀 앱 홈: 바로가기) */
+function monLeft(ym){ var d=new Date(); if(ymd(d).slice(0,7)!==ym) return ''; var n=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate(); return n?n+'일 남음':'오늘 마감'; }
+function monHtml(M,on){
+  return ['H','S'].map(function(t){ var x=M[t], T=x.target, ok=T!=null&&x.done>=T, need=T==null?'':ok?'목표 달성':(T-x.done)+'건 더 필요';
+    var a='<b>'+HZN[t]+'</b><span class="mp-v"><strong>'+x.done+'</strong>'+(T==null?'건':' / '+T+'건')+'</span>'+(T?'<span class="mp-b"><i style="width:'+Math.min(100,Math.round(x.done/T*100))+'%"></i></span>':'')+'<small>'+[need,x.open?'조치 중 '+x.open+'건':''].filter(Boolean).map(function(q){ return '<span>'+q+'</span>'; }).join('')+'</small>';
+    return on?'<button type="button" class="mp'+(ok?' ok':'')+(on===t?' on':'')+'" data-ht="'+t+'" aria-pressed="'+(on===t)+'">'+a+'</button>':'<a class="mp'+(ok?' ok':'')+'" href="work.html#hazard">'+a+'</a>'; }).join(''); }
 function hzChip(x){ return x.done?'<span class="kst G">조치 완료</span>':'<span class="kst R">조치 필요</span>'; }
 function hzImg(t,alt){ return t?'<img src="'+t+'" alt="'+esc(alt)+'" loading="lazy">':'<span class="hz-no">'+ICON.image+'</span>'; }
 function renderHazard(){
   if(hzOpen) return hzDetail(hzOpen);
-  if(hz) hzList(); else $('main').innerHTML='<div class="page-h"><h1>잠재위험</h1></div><div class="card empty">불러오는 중…</div>';
+  if(hz) hzList(); else $('main').innerHTML='<div class="page-h"><h1>잠재위험 · 3정5S</h1></div><div class="card empty">불러오는 중…</div>';
   hzLoad();
 }
 function hzLoad(){
   return call('getHazards',token).then(function(r){ if(!D) return;
     if(!r.ok){ toast(r.message); return; }
-    hz=r; D.hazard={open:r.items.filter(function(x){ return !x.done; }).length}; if(route==='hazard'&&!hzOpen) hzList();
-  }).catch(function(){ if(route!=='hazard'||hzOpen) return; if(!hz) $('main').innerHTML='<div class="page-h"><h1>잠재위험</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; else toast('인터넷 연결을 확인해 주십시오.'); });
+    hz=r; D.hazard={open:r.items.filter(function(x){ return !x.done; }).length}; if(r.month) D.month=r.month; if(route==='hazard'&&!hzOpen) hzList();
+  }).catch(function(){ if(route!=='hazard'||hzOpen) return; if(!hz) $('main').innerHTML='<div class="page-h"><h1>잠재위험 · 3정5S</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; else toast('인터넷 연결을 확인해 주십시오.'); });
 }
 function hzList(){
-  var all=hz.items, ym=ymd(new Date()).slice(0,7), open=all.filter(function(x){ return !x.done; }), mon=all.filter(function(x){ return x.at.slice(0,7)===ym; });
+  if(!hz.month) hzT='H';   // 서버가 아직 예전 버전일 때
+  var all=hz.items.filter(function(x){ return (x.type||'H')===hzT; }), open=all.filter(function(x){ return !x.done; });
   var n={open:open.length,done:all.length-open.length,all:all.length}, L=hzF==='all'?all:hzF==='open'?open:all.filter(function(x){ return x.done; });
-  var t=function(l,v){ return '<div class="ktile"><span>'+l+'</span><b>'+v+'<small>건</small></b></div>'; };
-  var h='<div class="page-h"><h1>잠재위험</h1></div><div class="ktiles hz-t">'+t('조치 필요',n.open)+t('이번 달 발굴',mon.length)+t('이번 달 조치 완료',all.filter(function(x){ return x.done&&x.dat.slice(0,7)===ym; }).length)+'</div>'+
+  var h='<div class="page-h"><h1>잠재위험 · 3정5S</h1></div>'+(hz.month?'<div class="mp-h"><b>'+(+hz.month.ym.slice(5))+'월 진행 상황</b><span>'+monLeft(hz.month.ym)+'</span></div><div class="mps">'+monHtml(hz.month,hzT)+'</div>':'')+
     '<div class="filters">'+HZ_TABS.map(function(f){ return '<button data-hf="'+f[0]+'" class="'+(hzF===f[0]?'on':'')+'">'+f[1]+' '+n[f[0]]+'</button>'; }).join('')+(can('users')&&all.length?'<button id="hzX">엑셀 내려받기</button>':'')+'</div>';
-  if(!L.length) h+='<div class="card empty">'+(hzF==='open'?'조치가 필요한 잠재위험이 없습니다.':'등록된 잠재위험이 없습니다.')+'</div>';
+  if(!L.length) h+='<div class="card empty">'+(hzF==='open'?'조치가 필요한 '+HZN[hzT]+' 건이 없습니다.':'등록된 '+HZN[hzT]+' 건이 없습니다.')+'</div>';
   else h+='<div class="hz-l">'+L.slice(0,hzMax).map(function(x){ return '<button class="hz-i" data-hz="'+esc(x.id)+'"><span class="hz-p">'+hzImg(x.pics[0],'발굴 사진')+(x.done?hzImg(x.dpics[0],'조치 사진'):'')+'</span><span class="hz-b"><span class="hz-m">'+hzChip(x)+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i></span><b>'+esc(x.issue)+'</b><small>'+esc(x.who)+' · '+esc(x.at.slice(0,10))+'</small></span></button>'; }).join('')+'</div>'+(L.length>hzMax?'<button class="btn ghost kmore" id="hzMore">더 보기 ('+(L.length-hzMax)+')</button>':'');
-  h+='<button class="btn fab" id="hzNew">잠재위험 등록</button>';
+  h+='<button class="btn fab" id="hzNew">'+HZN[hzT]+' 등록</button>';
   $('main').innerHTML=h;
+  document.querySelectorAll('[data-ht]').forEach(function(b){ b.onclick=function(){ hzT=b.dataset.ht; hzMax=40; hzList(); }; });
   document.querySelectorAll('[data-hf]').forEach(function(b){ b.onclick=function(){ hzF=b.dataset.hf; hzMax=40; hzList(); }; });
   document.querySelectorAll('[data-hz]').forEach(function(b){ b.onclick=function(){ hzOpen=b.dataset.hz; hzDetail(hzOpen); window.scrollTo(0,0); }; });
   if($('hzMore')) $('hzMore').onclick=function(){ hzMax+=60; hzList(); };
@@ -2086,9 +2095,9 @@ function hzDetail(id){
   var draw=function(x,full){
     var pics=function(k,n,th){ var h=''; for(var i=0;i<n;i++) h+='<button class="hz-ph" data-hp="'+k+'" data-hi="'+i+'">'+hzImg(th[i],'사진 '+(i+1))+'</button>'; return '<div class="hz-g">'+h+'</div>'; };
     var row=function(l,v){ return '<div class="hz-r"><span>'+l+'</span><p class="esc-nl">'+esc(v)+'</p></div>'; };
-    var h='<div class="page-h"><a href="#hazard" id="hzBack" class="back">‹ 목록</a></div><div class="card hz-d"><div class="hz-m">'+hzChip(x)+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i><em>No.'+esc(x.id)+'</em></div>'+
-      pics(0,x.n,x.pics)+row('문제',x.issue)+row('위험한 이유',x.why)+row('작성자',x.who)+row('작성일',x.at)+'</div>';
-    if(x.done) h+='<div class="card hz-d"><h2>조치 결과</h2>'+pics(1,x.dn,x.dpics)+row('조치 내용',x.action)+row('조치자',x.dwho)+row('완료일',x.dat)+'</div>';
+    var h='<div class="page-h"><a href="#hazard" id="hzBack" class="back">‹ 목록</a></div><div class="card hz-d"><div class="hz-m">'+hzChip(x)+(x.type==='S'?'<i>3정5S</i>':'')+'<i>'+esc(x.area)+'</i><i>'+esc(x.kind)+'</i><em>No.'+esc(x.id)+'</em></div>'+
+      pics(0,x.n,x.pics)+row('문제',x.issue)+(x.why?row(x.type==='S'?'원인':'위험한 이유',x.why):'')+row('작성자',x.who)+row('작성일',x.at)+'</div>';
+    if(x.done) h+='<div class="card hz-d"><h2>조치 결과</h2>'+pics(1,x.dn,x.dpics)+row(x.type==='S'?'활동 내용':'조치 내용',x.action)+(x.keep?row('유지 관리',x.keep):'')+row('조치자',x.dwho)+row('완료일',x.dat)+'</div>';
     else h+='<button class="btn full" id="hzDone">조치 완료 등록</button>';
     if(x.canReopen||x.canDel) h+='<div class="hz-a">'+(x.canReopen?'<button class="btn sm ghost" id="hzRe">완료 취소</button>':'')+(x.canDel?'<button class="btn sm ghost danger" id="hzDel">삭제</button>':'')+'</div>';
     $('main').innerHTML=h;
@@ -2096,7 +2105,7 @@ function hzDetail(id){
     if($('hzDone')) $('hzDone').onclick=function(){ hzDoneForm(x); };
     var act=function(fn,msg,q){ if(!confirm(q)) return; loading(true); call(fn,token,x.id).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } toast(msg); if(fn==='deleteHazard') hzOpen=null; hz=null; renderHazard(); }).catch(function(){ loading(false); toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); };
     if($('hzRe')) $('hzRe').onclick=function(){ act('reopenHazard','조치 필요로 되돌렸습니다.','조치 완료를 취소하시겠습니까? 조치 내용과 조치 사진이 지워집니다.'); };
-    if($('hzDel')) $('hzDel').onclick=function(){ act('deleteHazard','삭제했습니다.','이 잠재위험을 삭제하시겠습니까?'); };
+    if($('hzDel')) $('hzDel').onclick=function(){ act('deleteHazard','삭제했습니다.','이 '+HZN[x.type||'H']+' 건을 삭제하시겠습니까?'); };
     document.querySelectorAll('[data-hp]').forEach(function(b){ b.onclick=function(){ hzView(x,+b.dataset.hp,+b.dataset.hi); }; });
     if(full&&route==='hazard') document.querySelectorAll('[data-hp]').forEach(function(b){ hzPhoto(x.id,+b.dataset.hp,+b.dataset.hi).then(function(u){ var im=b.querySelector('img'); if(im) im.src=u; else b.innerHTML='<img src="'+u+'" alt="사진">'; }).catch(function(){}); });
   };
@@ -2136,39 +2145,39 @@ function hzSend(btn,err,fn,d,done){
     .catch(function(){ btn.disabled=false; btn.textContent=t; err.textContent='등록하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오. 입력한 내용은 그대로 있습니다.'; });
 }
 function hzForm(){
-  var d=hzDraft||(hzDraft={area:'',kind:'',issue:'',why:'',pics:[],cid:newCid()}), max=hz.maxPics;
+  var T=hzT, S=T==='S', d=hzDraft[T]||(hzDraft[T]={type:T,area:'',kind:'',issue:'',why:'',pics:[],cid:newCid()}), max=hz.maxPics;
   var seg=function(id,list,v){ return '<div class="hz-s" id="'+id+'">'+list.map(function(x){ return '<button type="button" data-v="'+esc(x)+'" class="'+(v===x?'on':'')+'">'+esc(x)+'</button>'; }).join('')+'</div>'; };
-  var m=modal('<h2>잠재위험 등록</h2><label class="f">사진 (최대 '+max+'장)</label><div id="hP"></div><label class="f">공정</label>'+seg('hA',hz.areas,d.area)+'<label class="f">분류</label>'+seg('hK',hz.kinds,d.kind)+
-    '<label class="f" for="hI">무엇이 문제인가</label><textarea class="inp" id="hI" maxlength="1000" placeholder="예: 3번 랙 앞 바닥에 기름이 흘러 있음">'+esc(d.issue)+'</textarea>'+
-    '<label class="f" for="hW">왜 위험한가</label><textarea class="inp" id="hW" maxlength="1000" placeholder="예: 지게차와 작업자가 미끄러질 수 있음">'+esc(d.why)+'</textarea>'+
+  var m=modal('<h2>'+HZN[T]+' 등록</h2><label class="f">'+(S?'활동 전 사진':'사진')+' (최대 '+max+'장)</label><div id="hP"></div><label class="f">'+(S?'장소':'공정')+'</label>'+seg('hA',hz.areas,d.area)+'<label class="f">'+(S?'해당 항목':'분류')+'</label>'+seg('hK',S?hz.s5kinds:hz.kinds,d.kind)+
+    '<label class="f" for="hI">무엇이 문제인가</label><textarea class="inp" id="hI" maxlength="1000" placeholder="'+(S?'예: 공구함에 공구가 섞여 있어 찾는 데 시간이 걸림':'예: 3번 랙 앞 바닥에 기름이 흘러 있음')+'">'+esc(d.issue)+'</textarea>'+
+    '<label class="f" for="hW">'+(S?'원인 (선택)':'왜 위험한가')+'</label><textarea class="inp" id="hW" maxlength="1000" placeholder="'+(S?'예: 공구마다 정해진 자리가 없음':'예: 지게차와 작업자가 미끄러질 수 있음')+'">'+esc(d.why)+'</textarea>'+
     '<p class="kinfo">작성자 '+esc(D.user.name)+' · 날짜는 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">등록</button></div>',{locked:true,nofocus:true});
   var pk=hzPicker($('hP'),d.pics,max);
   [['hA','area'],['hK','kind']].forEach(function(s){ $(s[0]).querySelectorAll('button').forEach(function(b){ b.onclick=function(){ d[s[1]]=b.dataset.v; $(s[0]).querySelectorAll('button').forEach(function(c){ c.classList.toggle('on',c===b); }); }; }); });
   $('hI').oninput=function(){ d.issue=this.value; }; $('hW').oninput=function(){ d.why=this.value; };
   $('hX').onclick=m.close;
   $('hG').onclick=function(){
-    var e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!d.pics.length?'사진을 1장 이상 올려 주십시오.':!d.area?'공정을 선택해 주십시오.':!d.kind?'분류를 선택해 주십시오.':!d.issue.trim()?'무엇이 문제인지 입력해 주십시오.':!d.why.trim()?'왜 위험한지 입력해 주십시오.':'';
+    var e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!d.pics.length?'사진을 1장 이상 올려 주십시오.':!d.area?(S?'장소를':'공정을')+' 선택해 주십시오.':!d.kind?(S?'해당 항목을':'분류를')+' 선택해 주십시오.':!d.issue.trim()?'무엇이 문제인지 입력해 주십시오.':!S&&!d.why.trim()?'왜 위험한지 입력해 주십시오.':'';
     if(e){ $('hE').textContent=e; return; }
-    hzSend(this,$('hE'),'addHazard',{area:d.area,kind:d.kind,issue:d.issue,why:d.why,photos:d.pics,cid:d.cid},function(){ hzDraft=null; m.close(); hzF='open'; toast('잠재위험을 등록했습니다.'); hzLoad(); });
+    hzSend(this,$('hE'),'addHazard',{type:T,area:d.area,kind:d.kind,issue:d.issue,why:d.why,photos:d.pics,cid:d.cid},function(){ delete hzDraft[T]; m.close(); hzF='open'; toast(HZN[T]+' 등록을 마쳤습니다. 조치 후 사진을 올리면 이번 달 건수에 포함됩니다.'); hzLoad(); });
   };
 }
 function hzDoneForm(x){
-  var pics=[], cid=newCid(), max=(hz&&hz.maxPics)||4;
-  var m=modal('<h2>조치 완료 등록</h2><p class="muted" style="margin-top:4px">'+esc(x.issue)+'</p><label class="f">조치 후 사진 (최대 '+max+'장)</label><div id="hP"></div><label class="f" for="hC">어떻게 조치했는가</label><textarea class="inp" id="hC" maxlength="1000" placeholder="예: 기름 제거 후 미끄럼 방지 테이프 부착"></textarea>'+
+  var S=x.type==='S', pics=[], cid=newCid(), max=(hz&&hz.maxPics)||4;
+  var m=modal('<h2>조치 완료 등록</h2><p class="muted" style="margin-top:4px">'+esc(x.issue)+'</p><label class="f">조치 후 사진 (최대 '+max+'장)</label><div id="hP"></div><label class="f" for="hC">'+(S?'어떻게 바꾸었는가':'어떻게 조치했는가')+'</label><textarea class="inp" id="hC" maxlength="1000" placeholder="'+(S?'예: 공구 모양대로 자리를 만들고 번호를 붙임':'예: 기름 제거 후 미끄럼 방지 테이프 부착')+'"></textarea>'+(S?'<label class="f" for="hU">유지 관리 방법 (선택)</label><input class="inp" id="hU" maxlength="300" placeholder="예: 매일 퇴근 전 빈자리 확인">':'')+
     '<p class="kinfo">조치자 '+esc(D.user.name)+' · 날짜는 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG">조치 완료</button></div>',{locked:true,nofocus:true});
   var pk=hzPicker($('hP'),pics,max); $('hX').onclick=function(){ if((pics.length||$('hC').value.trim())&&!confirm('입력한 내용이 사라집니다. 닫으시겠습니까?')) return; m.close(); };
   $('hG').onclick=function(){
     var a=$('hC').value.trim(), e=pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':!pics.length?'조치 후 사진을 1장 이상 올려 주십시오.':!a?'조치 내용을 입력해 주십시오.':''; if(e){ $('hE').textContent=e; return; }
-    hzSend(this,$('hE'),'doneHazard',{id:x.id,action:a,photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); hz=null; hzDetail(x.id); hzLoad(); });
+    hzSend(this,$('hE'),'doneHazard',{id:x.id,action:a,keep:S?$('hU').value.trim():'',photos:pics,cid:cid},function(){ m.close(); toast('조치 완료로 등록했습니다.'); hz=null; hzDetail(x.id); hzLoad(); });
   };
 }
-/* 엑셀 내려받기: 2027 KPI 엑셀 [잠재위험] 시트와 양식(한 건에 10줄, B~I열)·너비·높이가 같고, 사진은 칸 안에 넣음 */
+/* 엑셀 내려받기: 2027 KPI 엑셀 [잠재위험]·[3정5S] 시트와 양식(한 건에 10줄, B~I열)·너비·높이가 같고, 사진은 칸 안에 넣음 */
 function hzExport(){
-  var ms=[]; hz.items.forEach(function(x){ var m=x.at.slice(0,7); if(ms.indexOf(m)<0) ms.push(m); }); ms.sort().reverse();
-  var m=modal('<h2>엑셀 내려받기</h2><label class="f" for="hM">발굴한 달</label><select class="inp" id="hM">'+ms.map(function(v){ return '<option value="'+v+'">'+v.slice(0,4)+'년 '+(+v.slice(5))+'월</option>'; }).join('')+'<option value="">전체</option></select>'+
+  var T=hzT, all=hz.items.filter(function(x){ return (x.type||'H')===T; }), ms=[]; all.forEach(function(x){ var m=x.at.slice(0,7); if(ms.indexOf(m)<0) ms.push(m); }); ms.sort().reverse();
+  var m=modal('<h2>'+HZN[T]+' 엑셀 내려받기</h2><label class="f" for="hM">등록한 달</label><select class="inp" id="hM">'+ms.map(function(v){ return '<option value="'+v+'">'+v.slice(0,4)+'년 '+(+v.slice(5))+'월</option>'; }).join('')+'<option value="">전체</option></select>'+
     '<p class="kinfo" id="hN"></p><div class="xprog hidden" id="hPr"><div><i id="hBar"></i></div><span id="hPt"></span></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">내려받기</button></div>',{locked:true,nofocus:true});
-  var stop=false, pick=function(){ var v=$('hM').value; return hz.items.filter(function(x){ return !v||x.at.slice(0,7)===v; }).reverse(); };
-  var info=function(){ var L=pick(); $('hN').textContent='잠재위험 '+L.length+'건, 사진 '+L.reduce(function(a,x){ return a+x.n+x.dn; },0)+'장'; }; info();
+  var stop=false, pick=function(){ var v=$('hM').value; return all.filter(function(x){ return !v||x.at.slice(0,7)===v; }).reverse(); };
+  var info=function(){ var L=pick(); $('hN').textContent=HZN[T]+' '+L.length+'건, 사진 '+L.reduce(function(a,x){ return a+x.n+x.dn; },0)+'장. KPI 엑셀로 옮긴 뒤 증빙 확인을 선택한 건만 실적에 집계됩니다.'; }; info();
   $('hM').onchange=info; $('hX').onclick=function(){ stop=true; m.close(); };
   $('hG').onclick=function(){
     var btn=this, ym=$('hM').value, L=pick(), jobs=[], pics={}, done=0, bad=0, at=0;
@@ -2180,13 +2189,14 @@ function hzExport(){
       return get(j,true).then(function(p){ pics[j.join('_')]=p; },function(){ bad++; }).then(function(){ done++; if(!stop) step(); return work(); }); };
     Promise.all([work(),work(),work(),work()]).then(function(){ if(stop) return;
       if(jobs.length&&bad===jobs.length) throw new Error('사진을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.');
-      saveBlob({blob:hzXlsx(L,pics,ym),name:'잠재위험_'+(ym||'전체')+'.xlsx'}); m.close();
+      saveBlob({blob:hzXlsx(L,pics,ym,T),name:HZN[T]+'_'+(ym||'전체')+'.xlsx'}); m.close();
       if(bad) alert('사진 '+bad+'장을 불러오지 못했습니다. 엑셀에 「사진 누락」으로 표시했으니 다시 내려받아 주십시오.'); else toast('엑셀을 내려받았습니다.');
     }).catch(function(e){ if(stop) return; btn.disabled=$('hM').disabled=false; $('hPr').classList.add('hidden'); $('hE').textContent=e.message; });
   };
 }
 function hzShrink(b64){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){ var d=drawTo(im,1000,0.8); canvasBlob(d).then(function(b){ return new Response(b).arrayBuffer(); }).then(function(a){ res({w:d.c.width,h:d.c.height,b:new Uint8Array(a)}); }).catch(rej); }; im.onerror=rej; im.src='data:image/jpeg;base64,'+b64; }); }
-function hzXlsx(L,pics,ym){
+function hzXlsx(L,pics,ym,T){
+  var S=T==='S';
   var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS='http://schemas.openxmlformats.org/', R=NS+'officeDocument/2006/relationships', DR=NS+'drawingml/2006/', PK=NS+'package/2006/';
   var t=function(v){ return esc(String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')); }, media=[], anc='';
   var cell=function(c,r,s,v){ return v==null||v===''?'<c r="'+c+r+'" s="'+s+'"/>':typeof v==='number'?'<c r="'+c+r+'" s="'+s+'"><v>'+v+'</v></c>':'<c r="'+c+r+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+t(v)+'</t></is></c>'; };
@@ -2203,13 +2213,13 @@ function hzXlsx(L,pics,ym){
     return miss?'사진 누락 '+miss+'장':null; };
   var C='BCDEFGHI'.split(''), last=Math.max(4,L.length*10+4), mg=['B2:I2','B3:I3'], brk='';
   var line=function(r,h,a){ return '<row r="'+r+'" ht="'+h+'" customHeight="1">'+a.map(function(q,c){ return cell(C[c],r,q[0],q[1]); }).join('')+'</row>'; }, two=function(st,a,b){ return [[st,a],[st],[st],[st],[st,b],[st],[st],[st]]; }, wide=function(a,b){ return [[3,a],[7,b],[7],[7],[7],[7],[7],[7]]; }, risk=function(r,a,b){ return '<c r="'+a+r+'" s="6"><f>IF(OR('+b+r+'="",'+String.fromCharCode(b.charCodeAt(0)+1)+r+'=""),"",'+b+r+'*'+String.fromCharCode(b.charCodeAt(0)+1)+r+')</f></c>'; };
-  var rows='<row r="1" ht="8" customHeight="1"/><row r="2" ht="32" customHeight="1">'+cell('B',2,1,'잠재위험 발굴·조치')+'</row><row r="3" ht="20" customHeight="1">'+cell('B',3,2,(ym?ym.slice(0,4)+'년 '+(+ym.slice(5))+'월':'전체')+'  ·  발굴 '+L.length+'건, 조치 완료 '+L.filter(function(x){ return x.done; }).length+'건')+'</row><row r="4" ht="8" customHeight="1"/>';
-  L.forEach(function(x,i){ var r=5+i*10, nl=x.issue.split('\n'), title=nl[0].length>45?nl[0].slice(0,44)+'…':nl[0], body=(title===x.issue?'':x.issue+'\n')+'위험: '+x.why;
+  var rows='<row r="1" ht="8" customHeight="1"/><row r="2" ht="32" customHeight="1">'+cell('B',2,1,S?'3정5S 활동':'잠재위험 발굴·조치')+'</row><row r="3" ht="20" customHeight="1">'+cell('B',3,2,(ym?ym.slice(0,4)+'년 '+(+ym.slice(5))+'월':'전체')+'  ·  '+(S?'등록 ':'발굴 ')+L.length+'건, 조치 완료 '+L.filter(function(x){ return x.done; }).length+'건')+'</row><row r="4" ht="8" customHeight="1"/>';
+  L.forEach(function(x,i){ var r=5+i*10, nl=x.issue.split('\n'), title=nl[0].length>45?nl[0].slice(0,44)+'…':nl[0], body=(title===x.issue&&(x.why||!S)?'':x.issue+'\n')+(x.why?(S?'원인: ':'위험: ')+x.why:''); body=body.replace(/\n$/,'');
     rows+=line(r,18,['번호','날짜','장소','발굴자','조치 담당','상태','완료일','증빙 확인'].map(function(h){ return [3,h]; }))+
-      line(r+1,24,[[5,i+1],[8,day(x.at)],[4,x.area==='LOC'?'물류창고':x.area],[4,x.who],[4,x.dwho],[4,x.done?'완료':'진행 중'],[8,day(x.dat)],[4]])+line(r+2,24,wide('제목',title))+line(r+3,18,two(9,'조치 전','조치 후'))+
-      line(r+4,150,two(10,put(x,0,1,r+4),put(x,1,5,r+4)))+line(r+5,18,two(3,'위험 내용 · 원인','조치 내용 · 결과'))+line(r+6,Math.min(400,Math.max(56,Math.max(lines(body),lines(x.action||''))*14+8)),two(7,body,x.action))+
-      '<row r="'+(r+7)+'" ht="24" customHeight="1">'+cell('B',r+7,3,'조치 전 위험도')+cell('C',r+7,4)+cell('D',r+7,4)+risk(r+7,'E','C')+cell('F',r+7,3,'조치 후 위험도')+cell('G',r+7,4)+cell('H',r+7,4)+risk(r+7,'I','G')+'</row>'+line(r+8,24,wide('효과 확인'))+'<row r="'+(r+9)+'" ht="20" customHeight="1"/>';
-    [[2,'C','I'],[3,'B','E'],[3,'F','I'],[4,'B','E'],[4,'F','I'],[5,'B','E'],[5,'F','I'],[6,'B','E'],[6,'F','I'],[8,'C','I']].forEach(function(m){ mg.push(m[1]+(r+m[0])+':'+m[2]+(r+m[0])); });
+      line(r+1,24,[[5,i+1],[8,day(x.at)],[4,x.area==='LOC'?'물류창고':x.area],[4,x.who],[4,x.dwho],[4,x.done?'완료':'진행 중'],[8,day(x.dat)],[4]])+line(r+2,24,wide('제목',title))+line(r+3,18,two(9,S?'활동 전':'조치 전',S?'활동 후':'조치 후'))+
+      line(r+4,150,two(10,put(x,0,1,r+4),put(x,1,5,r+4)))+line(r+5,18,two(3,S?'문제점 · 원인':'위험 내용 · 원인',S?'활동 내용 · 결과':'조치 내용 · 결과'))+line(r+6,Math.min(400,Math.max(56,Math.max(lines(body),lines(x.action||''))*14+8)),two(7,body,x.action))+
+      (S?line(r+7,24,[[3,'해당 항목'],[4,x.kind],[4],[4],[3,'유지 관리 방법'],[7,x.keep],[7],[7]]):'<row r="'+(r+7)+'" ht="24" customHeight="1">'+cell('B',r+7,3,'조치 전 위험도')+cell('C',r+7,4)+cell('D',r+7,4)+risk(r+7,'E','C')+cell('F',r+7,3,'조치 후 위험도')+cell('G',r+7,4)+cell('H',r+7,4)+risk(r+7,'I','G')+'</row>')+line(r+8,24,wide('효과 확인'))+'<row r="'+(r+9)+'" ht="20" customHeight="1"/>';
+    [[2,'C','I'],[3,'B','E'],[3,'F','I'],[4,'B','E'],[4,'F','I'],[5,'B','E'],[5,'F','I'],[6,'B','E'],[6,'F','I'],[8,'C','I']].concat(S?[[7,'C','E'],[7,'G','I']]:[]).forEach(function(m){ mg.push(m[1]+(r+m[0])+':'+m[2]+(r+m[0])); });
     if(i%2&&i<L.length-1) brk+='<brk id="'+(r+9)+'" max="16383" man="1"/>'; });
   var W=[2,13.4,13.4,13.4,13.4,13.4,13.4,13.4,13.4], fill=function(c){ return '<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/></patternFill></fill>'; }, font=function(z,c,b){ return '<font>'+(b?'<b/>':'')+'<sz val="'+z+'"/><color rgb="FF'+c+'"/><name val="맑은 고딕"/><family val="3"/><charset val="129"/></font>'; };
   var xf=function(f,l,b,n,h,w){ return '<xf xfId="0" fontId="'+f+'" fillId="'+l+'" borderId="'+b+'" numFmtId="'+n+'" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"'+(h?' horizontal="'+h+'"':'')+(w?' wrapText="1"':'')+'/></xf>'; }, side=function(n){ return '<'+n+' style="thin"><color rgb="FFDDE0E6"/></'+n+'>'; };
@@ -2218,7 +2228,7 @@ function hzXlsx(L,pics,ym){
   var ov=function(p,c){ return '<Override PartName="/xl/'+p+'.xml" ContentType="application/vnd.openxmlformats-officedocument.'+c+'+xml"/>'; }, rel=function(a){ return X+'<Relationships xmlns="'+PK+'relationships">'+a.map(function(q,i){ return '<Relationship Id="rId'+(i+1)+'" Type="'+R+'/'+q[0]+'" Target="'+q[1]+'"/>'; }).join('')+'</Relationships>'; }, pic=media.length>0;
   var f=[['[Content_Types].xml',X+'<Types xmlns="'+PK+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>'+ov('workbook','spreadsheetml.sheet.main')+ov('styles','spreadsheetml.styles')+ov('worksheets/sheet1','spreadsheetml.worksheet')+(pic?ov('drawings/drawing1','drawing'):'')+'</Types>'],
     ['_rels/.rels',rel([['officeDocument','xl/workbook.xml']])],
-    ['xl/workbook.xml',X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets><sheet name="잠재위험" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/workbook.xml',X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets><sheet name="'+HZN[T||'H']+'" sheetId="1" r:id="rId1"/></sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels',rel([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']])],['xl/styles.xml',X+styles],
     ['xl/worksheets/sheet1.xml',X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="B2:I'+last+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><cols>'+W.map(function(w,i){ return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join('')+'</cols><sheetData>'+rows+'</sheetData><mergeCells count="'+mg.length+'">'+mg.map(function(m){ return '<mergeCell ref="'+m+'"/>'; }).join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToHeight="0"/>'+(brk?'<rowBreaks count="'+brk.split('<brk').slice(1).length+'" manualBreakCount="'+brk.split('<brk').slice(1).length+'">'+brk+'</rowBreaks>':'')+(pic?'<drawing r:id="rId1"/>':'')+'</worksheet>']];
   if(pic){ f.push(['xl/worksheets/_rels/sheet1.xml.rels',rel([['drawing','../drawings/drawing1.xml']])],['xl/drawings/drawing1.xml',X+'<xdr:wsDr xmlns:xdr="'+DR+'spreadsheetDrawing" xmlns:a="'+DR+'main" xmlns:r="'+R+'">'+anc+'</xdr:wsDr>'],['xl/drawings/_rels/drawing1.xml.rels',rel(media.map(function(p,i){ return ['image','../media/image'+(i+1)+'.jpeg']; }))]);

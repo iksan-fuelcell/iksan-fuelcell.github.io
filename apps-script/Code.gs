@@ -32,6 +32,7 @@ const CONFIG = {
   STOCK_MAX_ROWS: 5000,          // 재고실사: 한 번에 등록할 수 있는 줄 수
   HAZARD_AREAS: ['LOC', '공장동', '전극동', '사무실', '기타'],        // 잠재위험: 공정 (엑셀 [설정] 시트와 같게)
   HAZARD_KINDS: ['설비', '지게차', '작업방법', '환경', '기타'],       // 잠재위험: 분류 (엑셀 [설정] 시트와 같게)
+  S5_KINDS: ['정리', '정돈', '청소', '청결', '습관화', '3정'],          // 3정5S: 해당 항목
   HAZARD_MAX_PICS: 4             // 잠재위험: 한 번에 올릴 수 있는 사진 수
 };
 
@@ -380,6 +381,7 @@ function getSiteData(token, scope) {
   };
   if (p.stock && !s.guest && scope !== 'team') { out.stock = memo_('stock', () => { const o = stockList_().find(x => x.open); return o ? { title: o.title } : null; }); }
   if (p.hazard && work) out.hazard = { open: memo_('hazard', () => hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length) };
+  if (p.hazard && !s.guest) out.month = memo_('hzmonth', hazardMonth_);   // 이번 달 잠재위험·3정5S 진행 상황 (직원 이상)
   if (p.report) out.kpiUpload = true;   // 화면에서 'KPI 엑셀 올리기' 버튼을 보여도 되는지
   if (p.users) out.sheetUrl = ss_().getUrl();   // 구글 시트 바로가기: 회원 관리 권한이 있는 관리자에게만
   if (p.users) out.pendingUsers = USERS_SEEN.filter(u => status_(u) === ST.WAIT).length;
@@ -1364,12 +1366,12 @@ function partEdit_(token, id, may, fn) {
   } finally { lock.releaseLock(); }
 }
 
-/* ===================== 잠재위험 =====================
- * [잠재위험] 탭: 발굴 한 건에 한 줄. 등록(사진·문제·위험한 이유) → 조치 완료(사진·조치 내용)
+/* ===================== 잠재위험·3정5S =====================
+ * [잠재위험] 탭: 한 건에 한 줄. '종류' 칸이 '3정5S'면 3정5S, 비어 있으면 잠재위험. 등록(사진·문제·위험한 이유) → 조치 완료(사진·조치 내용)
  * 사진은 드라이브 폴더에 저장하고 현장 앱을 거쳐서만 보여 줌 (게스트에게는 보내지 않음) */
-const HZ = { ID: 0, ST: 1, AT: 2, AREA: 3, KIND: 4, SABUN: 5, WHO: 6, ISSUE: 7, WHY: 8, PIC: 9, TH: 10, DAT: 11, DSABUN: 12, DWHO: 13, ACTION: 14, DPIC: 15, DTH: 16, LIVE: 17 };
-const HZCOLS = 18;
-function hazardSheet_() { return ensureSheet_('잠재위험', ['번호', '상태', '등록일시', '공정', '분류', '작성자 사번', '작성자', '문제', '위험한 이유', '사진ID', '미리보기', '완료일시', '조치자 사번', '조치자', '조치 내용', '조치 사진ID', '조치 미리보기', '표시(Y/N)']); }
+const HZ = { ID: 0, ST: 1, AT: 2, AREA: 3, KIND: 4, SABUN: 5, WHO: 6, ISSUE: 7, WHY: 8, PIC: 9, TH: 10, DAT: 11, DSABUN: 12, DWHO: 13, ACTION: 14, DPIC: 15, DTH: 16, LIVE: 17, TYPE: 18, KEEP: 19 };
+const HZCOLS = 20, S5 = '3정5S', HZHEAD = ['번호', '상태', '등록일시', '공정', '분류', '작성자 사번', '작성자', '문제', '위험한 이유', '사진ID', '미리보기', '완료일시', '조치자 사번', '조치자', '조치 내용', '조치 사진ID', '조치 미리보기', '표시(Y/N)', '종류', '유지 관리 방법'];
+function hazardSheet_() { return ensureSheet_('잠재위험', HZHEAD); }
 function hazardFolder_() {
   const props = PropertiesService.getScriptProperties(), id = props.getProperty('hazard_folder');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
@@ -1388,18 +1390,25 @@ function hazardRows_() {
   if (sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, HZCOLS).getDisplayValues().map((r, i) => ({ row: i + 2, r: r, id: String(r[HZ.ID]) })).filter(x => x.id && x.r[HZ.LIVE] !== 'N');
 }
+/** 이번 달 진행 상황: 이번 달에 등록해 조치까지 마친 건수와 목표. KPI 엑셀도 등록한 날짜의 달로 집계함 */
+function hazardMonth_() {
+  const ym = stamp_().slice(0, 7), kpi = memo_('kpi0', () => readKpi_(false)), rows = hazardRows_().filter(x => x.r[HZ.AT].slice(0, 7) === ym);
+  const one = (s5, re) => { const L = rows.filter(x => (x.r[HZ.TYPE] === S5) === s5), k = kpi.find(x => re.test(x.name)), done = L.filter(x => x.r[HZ.ST] === '완료').length;
+    return { done: done, open: L.length - done, target: k ? k.target : null }; };
+  return { ym: ym, H: one(false, /잠재위험/), S: one(true, /3정\s*5S/) };
+}
 function hzThumbs_(v) { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function hzIds_(v) { return String(v || '').split(',').filter(x => x); }
 function hazardOut_(x, me, admin, full) {
   const r = x.r, a = hzThumbs_(r[HZ.TH]), b = hzThumbs_(r[HZ.DTH]), mine = String(r[HZ.SABUN]).toUpperCase() === me, done = r[HZ.ST] === '완료';
-  return { id: x.id, done: done, at: r[HZ.AT], area: r[HZ.AREA], kind: r[HZ.KIND], who: r[HZ.WHO], issue: r[HZ.ISSUE], why: r[HZ.WHY], dat: r[HZ.DAT], dwho: r[HZ.DWHO], action: r[HZ.ACTION],
+  return { id: x.id, type: r[HZ.TYPE] === S5 ? 'S' : 'H', keep: r[HZ.KEEP], done: done, at: r[HZ.AT], area: r[HZ.AREA], kind: r[HZ.KIND], who: r[HZ.WHO], issue: r[HZ.ISSUE], why: r[HZ.WHY], dat: r[HZ.DAT], dwho: r[HZ.DWHO], action: r[HZ.ACTION],
     pics: full === 0 ? [] : full ? a : a.slice(0, 1), dpics: full === 0 ? [] : full ? b : b.slice(0, 1), n: hzIds_(r[HZ.PIC]).length, dn: hzIds_(r[HZ.DPIC]).length, canDel: admin || (mine && !done), canReopen: admin && done };
 }
 /** 목록: 미리보기 사진은 최근 60건만 보냄 (휴대폰에서 가볍게) */
 function getHazards(token) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   const me = me_(u.s), admin = !!u.s.perms.users;
-  return { ok: true, items: hazardRows_().reverse().slice(0, 1000).map((x, i) => hazardOut_(x, me, admin, i < 60 ? false : 0)), areas: CONFIG.HAZARD_AREAS, kinds: CONFIG.HAZARD_KINDS, maxPics: CONFIG.HAZARD_MAX_PICS };
+  return { ok: true, items: hazardRows_().reverse().slice(0, 1000).map((x, i) => hazardOut_(x, me, admin, i < 60 ? false : 0)), areas: CONFIG.HAZARD_AREAS, kinds: CONFIG.HAZARD_KINDS, s5kinds: CONFIG.S5_KINDS, month: hazardMonth_(), maxPics: CONFIG.HAZARD_MAX_PICS };
 }
 function getHazard(token, id) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
@@ -1428,27 +1437,28 @@ function hazardPhotos_(list, name) {
     thumbs: list.map(p => { const t = String(p.thumb || ''); return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t) && t.length <= 11000 ? t : ''; }) };
 }
 function hzTrash_(ids) { ids.forEach(id => { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }); }
-/** 등록: d = {area, kind, issue, why, photos:[{data, thumb}], cid}. 작성자와 날짜는 서버가 기록 */
+/** 등록: d = {type:'S'면 3정5S, area, kind, issue, why(3정5S는 선택), photos:[{data, thumb}], cid}. 작성자와 날짜는 서버가 기록 */
 function addHazard(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   d = d || {};
   const cache = CacheService.getScriptCache(), cid = 'hz_' + String(d.cid || '').slice(0, 40), old = d.cid && cache.get(cid);
   if (old) return { ok: true, id: old };   // 응답을 못 받아 다시 보낸 경우 두 번 등록하지 않음
-  const area = String(d.area || ''), kind = String(d.kind || ''), issue = String(d.issue || '').trim().slice(0, 1000), why = String(d.why || '').trim().slice(0, 1000);
-  if (CONFIG.HAZARD_AREAS.indexOf(area) < 0 || CONFIG.HAZARD_KINDS.indexOf(kind) < 0) return { ok: false, message: '공정과 분류를 선택해 주십시오.' };
-  if (!issue || !why) return { ok: false, message: '문제와 위험한 이유를 입력해 주십시오.' };
-  const at = stamp_(), p = hazardPhotos_(d.photos, '발굴_' + at.replace(/\D/g, '')); if (p.message) return { ok: false, message: p.message };
+  const s5 = d.type === 'S', area = String(d.area || ''), kind = String(d.kind || ''), issue = String(d.issue || '').trim().slice(0, 1000), why = String(d.why || '').trim().slice(0, 1000);
+  if (CONFIG.HAZARD_AREAS.indexOf(area) < 0 || (s5 ? CONFIG.S5_KINDS : CONFIG.HAZARD_KINDS).indexOf(kind) < 0) return { ok: false, message: s5 ? '장소와 해당 항목을 선택해 주십시오.' : '공정과 분류를 선택해 주십시오.' };
+  if (!issue || (!why && !s5)) return { ok: false, message: s5 ? '무엇이 문제인지 입력해 주십시오.' : '문제와 위험한 이유를 입력해 주십시오.' };
+  const at = stamp_(), p = hazardPhotos_(d.photos, (s5 ? '3정5S_' : '발굴_') + at.replace(/\D/g, '')); if (p.message) return { ok: false, message: p.message };
   const lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (e) { hzTrash_(p.ids); throw e; }
   try {
     const again = d.cid && cache.get(cid); if (again) { hzTrash_(p.ids); return { ok: true, id: again }; }
     const sh = hazardSheet_(), id = nextId_(sh);
-    sh.appendRow([id, '조치 필요', txt_(at), area, kind, txt_(me_(u.s)), txt_(u.s.name), txt_(issue), txt_(why), txt_(p.ids.join(',')), JSON.stringify(p.thumbs), '', '', '', '', '', '', 'Y']);
+    if (sh.getRange(1, HZ.TYPE + 1).getDisplayValues()[0][0] !== '종류') sh.getRange(1, HZ.TYPE + 1, 1, 2).setValues([['종류', '유지 관리 방법']]);   // 예전에 만든 탭에 칸 추가
+    sh.appendRow([id, '조치 필요', txt_(at), area, kind, txt_(me_(u.s)), txt_(u.s.name), txt_(issue), txt_(why), txt_(p.ids.join(',')), JSON.stringify(p.thumbs), '', '', '', '', '', '', 'Y', s5 ? S5 : '', '']);
     if (d.cid) cache.put(cid, String(id), 21600);
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
-/** 조치 완료: d = {id, action, photos, cid} */
+/** 조치 완료: d = {id, action, keep(3정5S 유지 관리 방법, 선택), photos, cid} */
 function doneHazard(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   d = d || {};
@@ -1467,6 +1477,7 @@ function doneHazard(token, d) {
     const x = find(); if (no(x)) { hzTrash_(p.ids); return { ok: false, message: no(x) }; }
     const sh = hazardSheet_();
     sh.getRange(x.row, HZ.DAT + 1, 1, 6).setValues([[txt_(at), txt_(me_(u.s)), txt_(u.s.name), txt_(action), txt_(p.ids.join(',')), JSON.stringify(p.thumbs)]]);
+    if (x.r[HZ.TYPE] === S5) sh.getRange(x.row, HZ.KEEP + 1).setValue(txt_(String(d.keep || '').trim().slice(0, 300)));
     sh.getRange(x.row, HZ.ST + 1).setValue('완료');
     if (d.cid) cache.put(cid, '1', 21600);
     return { ok: true };
@@ -1480,7 +1491,7 @@ function reopenHazard(token, id) {
   try {
     const x = hazardRows_().find(y => y.id === String(id)); if (!x) return { ok: false, message: '삭제되었거나 없는 자료입니다.' };
     const sh = hazardSheet_(); hzTrash_(hzIds_(x.r[HZ.DPIC]));
-    sh.getRange(x.row, HZ.DAT + 1, 1, 6).setValues([['', '', '', '', '', '']]); sh.getRange(x.row, HZ.ST + 1).setValue('조치 필요');
+    sh.getRange(x.row, HZ.DAT + 1, 1, 6).setValues([['', '', '', '', '', '']]); if (x.r[HZ.KEEP]) sh.getRange(x.row, HZ.KEEP + 1).setValue(''); sh.getRange(x.row, HZ.ST + 1).setValue('조치 필요');
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
