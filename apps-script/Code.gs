@@ -77,7 +77,7 @@ const ACTIONS = {
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
-  getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer,
+  getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer, deleteTransfers: deleteTransfers,
   getStock: getStock, getStockResult: getStockResult, startStock: startStock, assignStock: assignStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
   getForks: getForks, saveFork: saveFork, deleteFork: deleteFork, addForkCheck: addForkCheck, confirmForkCheck: confirmForkCheck, fixForkCheck: fixForkCheck, deleteForkCheck: deleteForkCheck, getForkPhoto: getForkPhoto, getPostPhoto: getPostPhoto,
@@ -91,7 +91,7 @@ const ACTIONS = {
  * · 앱에서 등록·수정·삭제하면 바로 새로 읽음 (MEMO_KEEP 에 없는 기능은 모두 '바꾸는 기능'으로 봄)
  * · 시트를 직접 고치면 onEdit 가 새로 읽게 함. 줄 삭제처럼 onEdit 가 모르는 변경은 늦어도 MEMO_SEC 초 뒤 반영 */
 const MEMO_SEC = 300, MEMO_CHUNK = 30000, MEMO_MAX = 12;
-const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'deleteTransfer',
+const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'deleteTransfer', 'deleteTransfers',
   'getStock', 'getStockResult', 'claimStock', 'releaseStock', 'saveStock', 'assignStock', 'recheckStock', 'getHazards', 'getHazard', 'getHazardPhoto', 'getForks', 'getForkPhoto', 'getPostPhoto',
   'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers'];
 let MEMO = null, MEMO_OFF = true;   // doPost 의 읽기 기능에서만 켬
@@ -1004,6 +1004,20 @@ function deleteTransfer(token, id) {
   try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
   xferSheet_().getRange(x.row, 11, 1, 2).setValues([['', 'N']]);
   return { ok: true };
+}
+
+/** 여러 개 한 번에 지우기 (한 번에 100개까지). 지울 권한이 없는 것은 건너뜀 */
+function deleteTransfers(token, ids) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '권한이 없습니다.' };
+  const want = {}, me = me_(s); (Array.isArray(ids) ? ids : []).slice(0, 100).forEach(i => { want[String(i)] = 1; });
+  const sh = xferSheet_(); let n = 0, no = 0;
+  xferRows_().filter(x => want[x.id] && x.live).forEach(x => {
+    if (x.from !== me && !(s.perms.users && xferVisible_(x, me))) { no++; return; }
+    try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
+    sh.getRange(x.row, 11, 1, 2).setValues([['', 'N']]); n++;
+  });
+  return { ok: true, n: n, skipped: no };
 }
 
 /* ===================== 재고실사 =====================
