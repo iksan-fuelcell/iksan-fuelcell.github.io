@@ -2986,7 +2986,7 @@ function csStkForm(t){
   $('hG').onclick=function(){ var L=[]; m.el.querySelectorAll('[data-si]').forEach(function(i){ var x=K[+i.dataset.si], v=i.value.replace(/[,\s]/g,''); if(v!==x.v) L.push({t:x.t,r:x.r,c:x.c,v:v,was:x.v}); }); if(!L.length){ m.close(); return; } hzSend(this,$('hE'),'saveCsaStock',{list:L},function(){ m.close(); toast('저장했습니다.'); csLoad(true); }); };
 }
 /* ---------- 일일재고 엑셀 만들기 ----------
-   한 시트에 모두 넣음. 배치도 칸에 번호를 적고 CSA 목록에서 상태를 고르면 색, 위치, 수량이 수식으로 따라 바뀜. 다시 올릴 때 쓰는 자리 정보는 숨긴 열(CSH부터)에 있음 */
+   한 시트에 모두 넣음. 배치도 칸에 번호만 적으면 목록, 색, 위치, 수량이 수식으로 따라 바뀜. 새 CSA만 상태를 고름. 다시 올릴 때 쓰는 자리 정보는 숨긴 열(CSH부터)에 있음 */
 var CSN='일일재고', CSH=101;
 function csBook(){
   var fonts=[], fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'], bds=['<border><left/><right/><top/><bottom/><diagonal/></border>'], xfs=[], keys={}, idx=function(L,x){ var i=L.indexOf(x); return i<0?L.push(x)-1:i; }, B={sheets:[],dxf:[]};
@@ -3012,33 +3012,40 @@ function csXlsx(d,inc){
   var B=csBook(), areas=cs.areas.filter(function(a){ return inc.indexOf(a.n)>=0; }), at={}, ord={}, q=function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; }, ink='1B1F28', A=csColL;
   areas.forEach(function(a,i){ ord[a.n]=i; }); var items=d.items.filter(function(x){ return x.area in ord; }), skip=d.items.length-items.length;
   items.sort(function(a,b){ return ord[a.area]-ord[b.area]||+a.slot.slice(1)-+b.slot.slice(1)||(a.slot<b.slot?-1:1); }); items.forEach(function(x){ at[x.area+'|'+x.slot]=x; });
-  /* 왼쪽 B~F: 상태별 수량과 목록(번호, 상태, 메모를 적고 위치는 자동) / 가운데 I부터: 위치별 수량과 배치도 (I 왼쪽 시설, J 줄 번호, K부터 A칸) / 오른쪽 R부터: 기타 재고, 입고·반출 / 숨긴 CSH열부터: 자리 정보와 계산용 */
-  var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, hide=X+8+most, F=[], N=B.sheet(CSN,{one:1,a3:1,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[19,R,R],[9.7,R+1,R+8],[3,R+9,X-1],[3,X,hide,1]]});
+  /* 왼쪽 B~F: 상태별 수량과 목록(이미 있던 CSA는 번호별 한 줄, 새 CSA는 배치도 칸마다 정해진 줄에 자동으로 나와서 고른 상태가 다른 번호로 밀리지 않음) / 가운데 I부터: 위치별 수량과 배치도 (I 왼쪽 시설, J 줄 번호, K부터 A칸) / 오른쪽 R부터: 기타 재고, 입고·반출 / 숨긴 CSH열부터: 자리 정보와 계산용 */
+  var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, hide=X+8+most, F=[], N=B.sheet(CSN,{one:1,a3:1,fz:3,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[19,R,R],[9.7,R+1,R+8],[3,R+9,X-1],[3,X,hide,1]]});
   var HD={b:1,c:'FFFFFF',g:ink}, SB={b:1,g:'E9EBEF'}, TX={}, SUM={b:1,g:'F4F5F7',f:0}, IN={g:'FFF8DC',f:0}, NT={n:1,a:'left',c:'5B6270',z:9}, LB={b:1,g:'E3E6EB',c:'4A5160',w:1,z:9}, HX={n:1,f:'x'}, H2={n:1,b:1,z:12,a:'left'}, day=d.day.slice(0,4)+'년 '+ +d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일', meta={v:4,day:d.day,inc:inc,stock:[],lab:[]};
   B.dxf=cs.st.map(function(s){ var c=csCol(s.n).slice(1); return '<dxf><font><color rgb="FF'+csInk('#'+c).replace('#fff','#FFFFFF').slice(1)+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor rgb="FF'+c+'"/></patternFill></fill></dxf>'; }); var bad=B.dxf.push('<dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFC02A15"/><bgColor rgb="FFC02A15"/></patternFill></fill></dxf>')-1, pr=1;
   var cf=function(sq,L){ return '<conditionalFormatting sqref="'+sq+'">'+L.map(function(r){ return '<cfRule type="expression" dxfId="'+r[0]+'" priority="'+(pr++)+'"><formula>'+esc(r[1])+'</formula></cfRule>'; }).join('')+'</conditionalFormatting>'; };
   var g=[], G={}; cs.st.forEach(function(s){ var k=s.grp||'CSA 상태별'; if(!G[k]){ G[k]=[]; g.push(k); } G[k].push(s); });
-  var r0=4+g.reduce(function(t,k){ return t+G[k].length+4; },0)+2, NEW=10, rz=r0+NEW+items.length+19, rg=function(c){ return '$'+c+'$'+r0+':$'+c+'$'+rz; }, nF=areas.reduce(function(t,a){ return t+a.rows*a.cols; },0)+1, fg=function(i){ var c=A(X+3+i); return '$'+c+'$2:$'+c+'$'+nF; }, cnt=function(k,v){ return items.filter(function(x){ return x[k]===v; }).length; }, sums=[], r=4, c, y;
-  N.H[1]=30; N.set(2,1,'일일 재고 현황',{n:1,b:1,z:18,a:'left'}); N.set(6,1,day,{n:1,b:1,z:12,a:'left'}); N.set(2,2,'자리는 배치도 칸에 번호를 적어 바꾸고, 상태는 CSA 목록에서 고릅니다. 색, 위치, 수량은 자동으로 바뀝니다.',NT);
+  var r0=4+g.reduce(function(t,k){ return t+G[k].length+4; },0)+2, rk=r0+Math.max(items.length,1)-1, r1=rk+3, rg=function(c){ return '$'+c+'$'+r0+':$'+c+'$'+rk; }, nF=areas.reduce(function(t,a){ var ds=csDoors(a), n=0; for(var y=1;y<=a.rows;y++) for(var c=0;c<a.cols;c++) if(!csDoorAt(ds,c,y)) n++; return t+n; },0)+1, rz=r1+nF-2, fg=function(i){ var c=A(X+3+i); return '$'+c+'$2:$'+c+'$'+nF; }, cnt=function(k,v){ return items.filter(function(x){ return x[k]===v; }).length; }, sums=[], r=4, c, y;
+  N.H[1]=30; N.set(2,1,'일일 재고 현황',{n:1,b:1,z:18,a:'left'}); N.set(6,1,day,{n:1,b:1,z:12,a:'left'}); N.set(2,2,'배치도 칸의 번호만 고치면 됩니다. 목록, 색, 수량은 자동으로 바뀝니다.',NT);
   /* 상태별 수량 */
   g.forEach(function(k){ N.set(2,r,k,{n:1,b:1,a:'left'}); r++; N.box(2,r,3,r,'상태',HD); N.set(4,r,'수량',HD); N.box(5,r,6,r,'비고',HD); var a=++r; G[k].forEach(function(s){ var h=csCol(s.n).slice(1); N.box(2,r,3,r,s.n,{b:1,g:h,c:csInk('#'+h)==='#fff'?'FFFFFF':ink}); N.set(4,r,cnt('st',s.n),{f:0},'COUNTIF('+fg(3)+',B'+r+')'); N.box(5,r,6,r,s.note||'',{z:9,c:'C02A15'}); r++; }); N.box(2,r,3,r,'소계',SUM); N.set(4,r,G[k].reduce(function(t,s){ return t+cnt('st',s.n); },0),SUM,'SUM(D'+a+':D'+(r-1)+')'); N.box(5,r,6,r,'',SUM); sums.push('D'+r); r+=2; });
   /* CSA 목록 */
-  N.set(2,r0-2,'CSA 목록',H2); N.set(4,r0-2,'새로 들어온 CSA는 노란 줄에 번호와 상태를 적습니다.',NT); ['No','CSA 번호','상태','메모','위치 (자동)'].forEach(function(h,i){ N.set(i+2,r0-1,h,HD); });
-  var GONE='배치도에 없음', AU={c:'5B6270',g:'F4F5F7'}; for(r=r0;r<=rz;r++){ var x=items[r-r0-NEW]||{}, nw=r<r0+NEW, C='$C'+r, look=function(i,no){ return 'IF('+C+'="","",IFERROR(INDEX('+fg(i)+',MATCH('+C+'&"",'+fg(0)+',0)),'+q(no)+'))'; }; N.set(2,r,x.no?r-r0-NEW+1:'',AU,'IF('+C+'="","",COUNTA($C$'+r0+':'+C+'))'); N.set(3,r,x.no||'',nw?{b:1,f:'@',g:'FFF8DC'}:{b:1,f:'@'}); N.set(4,r,x.st||'',nw?{g:'FFF8DC'}:TX); N.set(5,r,x.memo||'',nw?{a:'left',f:'@',g:'FFF8DC'}:{a:'left',f:'@'}); N.set(6,r,x.area||'',AU,look(1,GONE)); }
-  N.cf=cf('D'+r0+':D'+rz,cs.st.map(function(s,i){ return [i,'$D'+r0+'='+q(s.n)]; }))+cf('C'+r0+':C'+rz,[[bad,'AND($C'+r0+'<>"",COUNTIF('+rg('C')+',$C'+r0+')>1)']])+cf('F'+r0+':F'+rz,[[bad,'$F'+r0+'='+q(GONE)]]);
-  N.dv='<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="상태" error="목록에 있는 상태를 선택해 주십시오." sqref="D'+r0+':D'+rz+'"><formula1>$'+A(X+1)+'$2:$'+A(X+1)+'$'+(cs.st.length+1)+'</formula1></dataValidation></dataValidations>';
+  N.set(2,r0-2,'CSA 목록',H2); N.set(4,r0-2,'번호와 위치는 자동입니다. 상태가 바뀌면 상태만 고릅니다.',NT); ['No','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,r0-1,h,HD); });
+  var GONE='반출', AU={c:'5B6270',g:'F4F5F7'}, x; B.dxf.push('<dxf><font><strike/><color rgb="FF9AA1AE"/></font></dxf>'); var gone=B.dxf.length-1, neu=B.dxf.push('<dxf><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1B8"/><bgColor rgb="FFFFF1B8"/></patternFill></fill></dxf>')-1;
+  for(r=r0;r<=rk;r++){ x=items[r-r0]||{}; N.set(2,r,x.no?r-r0+1:'',AU); N.set(3,r,x.no||'',{b:1,f:'@',g:'F4F5F7'}); N.set(4,r,x.st||'',TX); N.set(5,r,x.memo||'',{a:'left',f:'@'}); N.set(6,r,x.area||'',AU,'IF($C'+r+'="","",IFERROR(INDEX('+fg(1)+',MATCH($C'+r+','+fg(0)+',0)),'+q(GONE)+'))'); }
+  N.set(2,r1-1,'새로 들어온 CSA',H2); N.set(4,r1-1,'배치도에 새 번호를 적으면 아래에 자동으로 나옵니다.',NT);
+  for(r=r1;r<=rz;r++){ x=r-r1+2; var n1='$'+A(X+3)+'$'+x; N.set(3,r,'',{n:1,b:1},'IF('+n1+'="","",IF(COUNTIF('+rg('C')+','+n1+')>0,"",'+n1+'))'); N.set(4,r,'',{n:1}); N.set(5,r,'',{n:1,a:'left',f:'@'}); N.set(6,r,'',{n:1,c:'5B6270'},'IF($C'+r+'="","",$'+A(X+4)+'$'+x+')'); }
+  N.cf=cf('D'+r0+':D'+rk,cs.st.map(function(s,i){ return [i,'$D'+r0+'='+q(s.n)]; }))+cf('C'+r0+':C'+rk+' F'+r0+':F'+rk,[[gone,'$F'+r0+'='+q(GONE)]])+cf('D'+r1+':D'+rz,[[bad,'AND($C'+r1+'<>"",$D'+r1+'="")']].concat(cs.st.map(function(s,i){ return [i,'AND($C'+r1+'<>"",$D'+r1+'='+q(s.n)+')']; })))+cf('C'+r1+':F'+rz,[[neu,'$C'+r1+'<>""']]);
+  N.dv='<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="상태" error="목록에 있는 상태를 선택해 주십시오." sqref="D'+r0+':D'+rk+' D'+r1+':D'+rz+'"><formula1>$'+A(X+1)+'$2:$'+A(X+1)+'$'+(cs.st.length+1)+'</formula1></dataValidation></dataValidations>';
   cs.st.forEach(function(s,i){ N.set(X+1,i+2,s.n,HX); });
+  /* 맨 위에 늘 보이는 안내: 겹친 번호 → 상태를 골라야 하는 번호 → 없으면 빈칸. 누르면 그 줄로 이동 */
+  var NO='상태 없음', DUP='겹침', pick=function(k){ return 'INDEX('+fg(0)+',MATCH('+q(k)+','+fg(3)+',0))'; };
+  N.box(9,1,16,1,'',{n:1,b:1,z:13,a:'left',c:'C02A15'},'IF(COUNTIF('+fg(3)+','+q(DUP)+')>0,"번호 겹침: "&'+pick(DUP)+'&" 이(가) 배치도에 두 번 있습니다.",IF(COUNTIF('+fg(3)+','+q(NO)+')>0,HYPERLINK("#D"&IFERROR(MATCH('+pick(NO)+','+rg('C')+',0)+'+(r0-1)+',MATCH('+q(NO)+','+fg(3)+',0)+'+(r1-1)+'),"▶ "&'+pick(NO)+'&" 상태 고르기 (여기를 누르십시오)"),""))');
   /* 위치별 수량 */
-  r=5; N.box(9,r,12,r,'위치',HD); N.box(13,r,14,r,'수량',HD); var p0=++r; areas.forEach(function(a){ N.box(9,r,12,r,a.n,TX); N.box(13,r,14,r,cnt('area',a.n),{f:0},'COUNTIFS('+fg(1)+',I'+r+','+fg(0)+',"?*")'); r++; }); var no=items.filter(function(x){ return !x.st; }).length; N.box(9,r,12,r,'합계',SUM); N.box(13,r,14,r,items.length,SUM,'SUM(M'+p0+':M'+(r-1)+')'); var tot='M'+r, warn='빨간 칸을 확인하고 상태를 골라 주십시오.'; r++; N.set(9,r,no?warn:'',{n:1,a:'left',c:'C02A15',b:1,z:9},'IF(AND('+sums.join('+')+'='+tot+',COUNTIF('+rg('F')+','+q(GONE)+')=0),"",'+q(warn)+')'); r+=2;
+  r=5; N.box(9,r,12,r,'위치',HD); N.box(13,r,14,r,'수량',HD); var p0=++r; areas.forEach(function(a){ N.box(9,r,12,r,a.n,TX); N.box(13,r,14,r,cnt('area',a.n),{f:0},'COUNTIFS('+fg(1)+',I'+r+','+fg(0)+',"?*")'); r++; }); N.box(9,r,12,r,'합계',SUM); N.box(13,r,14,r,items.length,SUM,'SUM(M'+p0+':M'+(r-1)+')'); r+=3;
   /* 배치도 */
   var sq=[], fr=2;
+  N.box(9,2,12,2,'배치도로 이동',{n:1,z:9,a:'left',c:'5B6270'},'HYPERLINK("#K'+(r+3)+'","▲ 배치도로 이동")'); N.C[2][9][0]='▲ 배치도로 이동';
   areas.forEach(function(a){
     var ds=csDoors(a), T=ds.some(function(z){ return z.r1<1; })?1:0, D=ds.some(function(z){ return z.r1>a.rows; })?1:0, top=r+1+T, w=10+a.cols, f='K'+(top+1), l=A(w)+(top+a.rows), ab='$K$'+(top+1)+':$'+A(w)+'$'+(top+a.rows);
     N.box(10,r,w-1,r,a.n,{b:1,c:'FFFFFF',g:ink,z:11}); N.set(w,r,cnt('area',a.n),{b:1,c:'FFFFFF',g:ink,z:11,f:'대'},'COUNTIFS('+fg(1)+','+q(a.n)+','+fg(0)+',"?*")');
     N.set(10,r+1,'',SB); for(c=0;c<a.cols;c++) N.set(11+c,r+1,String.fromCharCode(65+c),SB);
-    for(y=1;y<=a.rows;y++){ N.set(10,top+y,y,SB); for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,y)) continue; var s=String.fromCharCode(65+c)+y, u=at[a.n+'|'+s], n0='$'+A(X+3)+'$'+fr; N.set(11+c,top+y,u?u.no:'',{b:1,f:'@'}); N.set(X+3,fr,u?u.no:'',HX,'UPPER(TRIM(INDEX('+ab+','+y+','+(c+1)+')&""))'); N.set(X+4,fr,a.n,HX); N.set(X+5,fr,s,HX); N.set(X+6,fr,u?u.st:'',HX,'IF('+n0+'="","",IF(COUNTIF('+fg(0)+','+n0+')>1,"!",IFERROR(INDEX('+rg('D')+',MATCH('+n0+','+rg('C')+',0))&"","!")))'); N.set(X+8+c,top+y,u?u.st:'',HX,'$'+A(X+6)+'$'+fr); fr++; } }
+    for(y=1;y<=a.rows;y++){ N.set(10,top+y,y,SB); for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,y)) continue; var s=String.fromCharCode(65+c)+y, u=at[a.n+'|'+s], n0='$'+A(X+3)+'$'+fr; N.set(11+c,top+y,u?u.no:'',{b:1,f:'@'}); N.set(X+3,fr,u?u.no:'',HX,'UPPER(SUBSTITUTE(INDEX('+ab+','+y+','+(c+1)+')&""," ",""))'); N.set(X+4,fr,a.n,HX); N.set(X+5,fr,s,HX); N.set(X+6,fr,u?u.st||NO:'',HX,'IF('+n0+'="","",IF(COUNTIF('+fg(0)+','+n0+')>1,'+q(DUP)+',IF(IFERROR(INDEX('+rg('D')+',MATCH('+n0+','+rg('C')+',0)),$D$'+(r1+fr-2)+')="",'+q(NO)+',IFERROR(INDEX('+rg('D')+',MATCH('+n0+','+rg('C')+',0)),$D$'+(r1+fr-2)+'))))'); N.set(X+8+c,top+y,u?u.st||NO:'',HX,'$'+A(X+6)+'$'+fr); fr++; } }
     ds.forEach(function(z){ N.box(z.c1<0?9:11+z.c1,top+z.r1,z.c1<0?9:11+z.c2,top+z.r2,z.t,LB); }); sq.push(f+':'+l); r=top+a.rows+D+2; });
-  var e2=r; N.cf+=cf(sq.join(' '),cs.st.map(function(s,i){ return [i,A(X+8)+sq[0].match(/\d+/)[0]+'='+q(s.n)]; }).concat([[bad,A(X+8)+sq[0].match(/\d+/)[0]+'="!"']]));
+  var e2=r; N.cf+=cf(sq.join(' '),cs.st.map(function(s,i){ return [i,A(X+8)+sq[0].match(/\d+/)[0]+'='+q(s.n)]; }).concat([[bad,'OR('+A(X+8)+sq[0].match(/\d+/)[0]+'='+q(NO)+','+A(X+8)+sq[0].match(/\d+/)[0]+'='+q(DUP)+')']]));
   /* 기타 재고 */
   r=5; csStk(d.stock).forEach(function(t){ var one=t.rows.length===1&&!t.rows[0], off=one?0:1, nC=t.cols.length, wd=off+nC+(t.sum?1:0); N.box(R,r,R-1+wd,r,t.t,HD); r++;
     var sc=one&&t.sum?R:t.sum?R+off+nC:0, fc=R+off+(one&&t.sum?1:0); if(!one) N.set(R,r,'구분',SB); if(sc) N.set(sc,r,t.sum,SB); t.cols.forEach(function(c,i){ N.set(fc+i,r,c,SB); meta.lab.push([A(fc+i)+r,c]); }); r++; var a=r, S=function(Q,C){ return Q.reduce(function(s,y){ return C.reduce(function(p,c){ return p+(+(t.v[y+'|'+c]||{}).v||0); },s); },0); };
@@ -3049,19 +3056,19 @@ function csXlsx(d,inc){
   var by={}, ks=[]; d.log.slice().reverse().forEach(function(z){ if(z.kind!=='입고'&&z.kind!=='반출') return; if(!areas.some(function(a){ return (z.from||z.to).indexOf(a.n+' ')===0; })) return; var k=z.site||'Site 안 적음'; if(!by[k]){ by[k]={o:[],i:[]}; ks.push(k); } by[k][z.kind==='반출'?'o':'i'].push(z.no); });
   while(ks.length<8) ks.push(''); ks.forEach(function(k){ var b=by[k]||{o:[],i:[]}, e=r+Math.max(Math.ceil(b.i.length/3),Math.ceil(b.o.length/3),1)-1; N.box(R,r,R,e,k,{w:1}); N.box(R+1,r,R+1,e,b.i.length||'',{f:0}); N.box(R+2,r,R+2,e,b.o.length||'',{f:0}); N.box(R+3,r,R+5,e,b.i.join(', '),{a:'left',w:1}); N.box(R+6,r,R+8,e,b.o.join(', '),{a:'left',w:1}); r=e+1; });
   N.set(X,1,JSON.stringify(meta),HX);
-  return {b:B.blob([['_xlnm.Print_Area',CSN+'!$A$1:$'+A(R+9)+'$'+Math.max(r0+NEW+items.length+2,e2,r),0]]),skip:skip};
+  return {b:B.blob([['_xlnm.Print_Area',CSN+'!$A$1:$'+A(R+9)+'$'+Math.max(r1+3,e2,r),0]]),skip:skip};
 }
 /* 앱에서 내려받은 일일재고 엑셀 읽기 */
 function csMeta(W){ var m=null; Object.keys(W.T).forEach(function(n){ var v=W.T[n].val(csColL(CSH)+1); if(!m&&/^\{"v":4,/.test(v)) try{ m=JSON.parse(v); m.S=W.T[n]; }catch(e){} }); return m; }
 function csRead2(W){
   var meta=csMeta(W), S=meta.S, hr=0, col={}, L=[], T={}, seen={}, miss=[], fix=function(v){ return v.toUpperCase().replace(/\s/g,''); }, last=Math.max.apply(null,Object.keys(S.R).map(Number)), r, c;
   for(r=1;r<80&&!hr;r++) if([2,3,4,5,6,7].some(function(c){ return S.val(csColL(c)+r)==='CSA 번호'; })) hr=r; if(!hr) throw new Error('CSA 목록의 제목 줄을 찾지 못했습니다.'); for(c=2;c<8;c++) col[S.val(csColL(c)+hr)]=csColL(c); ['상태','메모'].forEach(function(k){ if(!col[k]) throw new Error('CSA 목록에 '+k+' 칸이 없습니다.'); });
-  for(r=hr+1;r<=last;r++){ var no=fix(S.val(col['CSA 번호']+r)); if(!no) continue; if(T[no]) throw new Error('CSA 목록에 '+no+'이(가) 두 번 있습니다. 한 줄을 지워 주십시오.'); T[no]={st:S.val(col['상태']+r),memo:S.val(col['메모']+r)}; }
+  for(r=hr+1;r<=last;r++){ var no=fix(S.val(col['CSA 번호']+r)); if(!no) continue; if(T[no]&&T[no].st) continue; T[no]={st:S.val(col['상태']+r),memo:S.val(col['메모']+r)}; }
   meta.inc.forEach(function(n){
     var a=cs.areas.filter(function(x){ return x.n===n; })[0], r=1, y; if(!a) throw new Error(n+': 앱에 없는 구역입니다. 엑셀을 새로 내려받아 주십시오.'); while(r<=last&&!(S.val('J'+r)===n&&S.val('K'+(r+1))==='A')) r++; if(r>last) throw new Error(n+' 배치도를 찾지 못했습니다. 배치도 제목과 A, B, C 줄은 그대로 두어 주십시오.');
     var ds=csDoors(a); for(y=1,r+=2;y<=a.rows;r++){ if(r>last) throw new Error(n+' 배치도의 줄 번호가 빠졌습니다.'); if(S.val('J'+r)!==String(y)){ if(y>1||S.val('K'+r)==='A') throw new Error(n+' 배치도의 줄 번호가 빠졌습니다.'); continue; }
       for(var c=0;c<a.cols;c++){ if(csDoorAt(ds,c,y)) continue; var no=fix(S.val(csColL(11+c)+r)), k=String.fromCharCode(65+c)+y; if(!no) continue; if(seen[no]) throw new Error(no+'이(가) 배치도에 두 번 있습니다. ('+seen[no]+', '+n+' '+k+')'); seen[no]=n+' '+k; if(!T[no]||!T[no].st){ miss.push(no); continue; } L.push({no:no,area:n,slot:k,st:T[no].st,memo:T[no].memo}); } y++; } });
-  if(miss.length) throw new Error('CSA 목록에 번호와 상태를 적어 주십시오: '+miss.slice(0,6).join(', ')+(miss.length>6?' 외 '+(miss.length-6)+'대':''));
+  if(miss.length) throw new Error('CSA 목록에서 상태를 골라 주십시오: '+miss.slice(0,6).join(', ')+(miss.length>6?' 외 '+(miss.length-6)+'대':''));
   var move=meta.lab.some(function(q){ return S.val(q[0])!==q[1]; }), K={}; cs.stock.forEach(function(x){ K[[x.t,x.r,x.c].join('|')]=x; });
   return {v:2,day:meta.day,inc:meta.inc,items:L,move:move,stock:move?[]:meta.stock.map(function(q){ var x=K[q.slice(1).join('|')], v=S.val(q[0]).replace(/[,\s]/g,''); return x&&v!==x.v?{t:x.t,r:x.r,c:x.c,v:v,was:x.v}:null; }).filter(Boolean)};
 }
