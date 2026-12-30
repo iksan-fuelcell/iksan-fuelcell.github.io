@@ -3195,7 +3195,7 @@ function csXlsx(d,inc){
   areas.forEach(function(a,i){ ord[a.n]=i; }); var items=d.items.filter(function(x){ return x.area in ord; }), skip=d.items.length-items.length;
   items.sort(function(a,b){ return ord[a.area]-ord[b.area]||+a.slot.slice(1)-+b.slot.slice(1)||(a.slot<b.slot?-1:1); }); items.forEach(function(x){ at[x.area+'|'+x.slot]=x; });
   /* 왼쪽 B~F: 상태별 수량, 상태 바꾸기 표, 자동으로 정렬되는 목록 / 가운데 I부터: 위치별 수량과 배치도 (I 왼쪽 시설, J 줄 번호, K부터 A칸) / 오른쪽 R부터: 기타 재고, 입고·반출 / 숨긴 CSH열부터: 자리 정보와 계산용 */
-  var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, E0=X+9+most, hide=E0+5, F=[], N=B.sheet(CSN,{txt:'A1:'+A(hide)+'600',one:1,a3:1,fz:3,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[19,R,R],[9.7,R+1,R+8],[3,R+9,X-1],[3,X,hide,1]]});
+  var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, E0=X+9+most, hide=E0+5, F=[], N=B.sheet(CSN,{txt:'A1:'+A(hide)+'600',one:1,a3:1,fz:3,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[8.6,R,R+11],[3,R+12,X-1],[3,X,hide,1]]});
   var HD={b:1,c:'FFFFFF',g:ink}, SB={b:1,g:'E9EBEF'}, TX={}, SUM={b:1,g:'F4F5F7',f:0}, IN={g:'FFF8DC',f:0}, NT={n:1,a:'left',c:'5B6270',z:9}, LB={b:1,g:'E3E6EB',c:'4A5160',w:1,z:9}, HX={n:1,f:'x'}, H2={n:1,b:1,z:12,a:'left'}, day=d.day.slice(0,4)+'년 '+ +d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일', meta={v:5,day:d.day,inc:inc,stock:[],lab:[]}; meta.e=E0;
   B.dxf=cs.st.map(function(s){ var c=csCol(s.n).slice(1); return '<dxf><font><color rgb="FF'+csInk('#'+c).replace('#fff','#FFFFFF').slice(1)+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor rgb="FF'+c+'"/></patternFill></fill></dxf>'; }); var bad=B.dxf.push('<dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFC02A15"/><bgColor rgb="FFC02A15"/></patternFill></fill></dxf>')-1, pr=1;
   var cf=function(sq,L){ return '<conditionalFormatting sqref="'+sq+'">'+L.map(function(r){ return '<cfRule type="expression" dxfId="'+r[0]+'" priority="'+(pr++)+'"><formula>'+esc(r[1])+'</formula></cfRule>'; }).join('')+'</conditionalFormatting>'; };
@@ -3203,7 +3203,7 @@ function csXlsx(d,inc){
   var t0=4+g.reduce(function(t,k){ return t+G[k].length+4; },0)+2, t1=t0+24, r0=t1+4, tg=function(c){ return '$'+c+'$'+t0+':$'+c+'$'+t1; }, nF=areas.reduce(function(t,a){ var ds=csDoors(a), n=0; for(var y=1;y<=a.rows;y++) for(var c=0;c<a.cols;c++) if(!csDoorAt(ds,c,y)) n++; return t+n; },0)+1, nK=0, rk, fg=function(i){ var c=A(X+3+i); return '$'+c+'$2:$'+c+'$'+nF; }, cnt=function(k,v){ return items.filter(function(x){ return x[k]===v; }).length; }, sums=[], r=4, c, y; rk=r0+nF-2;
   N.H[1]=30; N.set(2,1,'일일 재고 현황',{n:1,b:1,z:18,a:'left'}); N.set(6,1,day,{n:1,b:1,z:12,a:'left'}); N.set(2,2,'배치도 칸의 번호만 고치면 됩니다. 목록, 색, 수량은 자동으로 바뀝니다.',NT);
   /* 상태별 수량 */
-  g.forEach(function(k){ N.set(2,r,k,{n:1,b:1,a:'left'}); r++; N.box(2,r,3,r,'상태',HD); N.set(4,r,'수량',HD); N.box(5,r,6,r,'비고',HD); var a=++r; G[k].forEach(function(s){ var h=csCol(s.n).slice(1); N.box(2,r,3,r,s.n,{b:1,g:h,c:csInk('#'+h)==='#fff'?'FFFFFF':ink}); N.set(4,r,cnt('st',s.n),{f:0},'COUNTIF('+fg(3)+',B'+r+')'); N.box(5,r,6,r,s.note||'',{z:9,c:'C02A15'}); r++; }); N.box(2,r,3,r,'소계',SUM); N.set(4,r,G[k].reduce(function(t,s){ return t+cnt('st',s.n); },0),SUM,'SUM(D'+a+':D'+(r-1)+')'); N.box(5,r,6,r,'',SUM); sums.push('D'+r); r+=2; });
+  g.forEach(function(k){ N.set(2,r,k,H2); r++; N.box(2,r,3,r,'상태',HD); N.set(4,r,'수량',HD); N.box(5,r,6,r,'비고',HD); var a=++r; G[k].forEach(function(s){ var h=csCol(s.n).slice(1); N.box(2,r,3,r,s.n,{b:1,g:h,c:csInk('#'+h)==='#fff'?'FFFFFF':ink}); N.set(4,r,cnt('st',s.n),{f:0},'COUNTIF('+fg(3)+',B'+r+')'); N.box(5,r,6,r,s.note||'',{z:9,c:'C02A15'}); r++; }); N.box(2,r,3,r,'소계',SUM); N.set(4,r,G[k].reduce(function(t,s){ return t+cnt('st',s.n); },0),SUM,'SUM(D'+a+':D'+(r-1)+')'); N.box(5,r,6,r,'',SUM); sums.push('D'+r); r+=2; });
   /* 상태 바꾸기: 번호와 상태를 적는 표. 번호로 찾으므로 목록이 다시 정렬되어도 상태가 다른 번호로 밀리지 않음 */
   var GR={b:1,f:'@',g:'FFF8DC'}, nb=B.dxf.push('<dxf><fill><patternFill patternType="solid"><fgColor rgb="FFF4F5F7"/><bgColor rgb="FFF4F5F7"/></patternFill></fill><border><left style="thin"><color rgb="FFBFC4CE"/></left><right style="thin"><color rgb="FFBFC4CE"/></right><top style="thin"><color rgb="FFBFC4CE"/></top><bottom style="thin"><color rgb="FFBFC4CE"/></bottom></border></dxf>')-1, x, hc=function(c,r){ return '$'+A(c)+'$'+r; }, hr=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+nF; }, hb=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+Math.max(2,d.items.length+1); };
   N.set(2,t0-2,'상태 바꾸기',H2); N.set(4,t0-2,'상태가 바뀐 CSA와 처음 들어온 CSA만 번호와 상태를 고릅니다.',NT); ['','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,t0-1,h,HD); });
@@ -3221,14 +3221,13 @@ function csXlsx(d,inc){
   /* 맨 위에 늘 보이는 안내: 겹친 번호 → 상태를 골라야 하는 번호 → 없으면 빈칸. 누르면 그 줄로 이동 */
   var NO='상태 없음', DUP='겹침', pick=function(k){ return 'INDEX('+fg(0)+',MATCH('+q(k)+','+fg(3)+',0))'; };
   N.box(9,1,16,1,'',{n:1,b:1,z:13,a:'left',c:'C02A15'},'IF(COUNTIF('+fg(3)+','+q(DUP)+')>0,"번호 겹침: "&'+pick(DUP)+'&" 이(가) 배치도에 두 번 있습니다.",IF(COUNTIF('+fg(3)+','+q(NO)+')>0,HYPERLINK("#C"&MIN('+t1+','+t0+'+COUNTA('+tg('C')+')),"▶ "&'+pick(NO)+'&" 상태 고르기 (여기를 누르십시오)"),""))');
-  /* 위치별 수량 */
-  r=5; N.box(9,r,12,r,'위치',HD); N.box(13,r,14,r,'수량',HD); var p0=++r; areas.forEach(function(a){ N.box(9,r,12,r,a.n,TX); N.box(13,r,14,r,cnt('area',a.n),{f:0},'COUNTIFS('+fg(1)+',I'+r+','+fg(0)+',"?*")'); r++; }); N.box(9,r,12,r,'합계',SUM); N.box(13,r,14,r,items.length,SUM,'SUM(M'+p0+':M'+(r-1)+')'); r+=3;
   /* 배치도 */
-  var sq=[], fr=2;
-  N.box(9,2,12,2,'배치도로 이동',{n:1,z:9,a:'left',c:'5B6270'},'HYPERLINK("#K'+(r+3)+'","▲ 배치도로 이동")'); N.C[2][9][0]='▲ 배치도로 이동';
+  var sq=[], fr=2, mR=11+most, BG={n:1,g:'F4F5F7'}, yy; r=5;
+  N.set(9,4,'배치도',H2); N.box(9,2,12,2,'배치도로 이동',{n:1,z:9,a:'left',c:'5B6270'},'HYPERLINK("#K6","▲ 배치도로 이동")'); N.C[2][9][0]='▲ 배치도로 이동';
   areas.forEach(function(a){
     var ds=csDoors(a), T=ds.some(function(z){ return z.r1<1; })?1:0, D=ds.some(function(z){ return z.r1>a.rows; })?1:0, top=r+1+T, w=10+a.cols, f='K'+(top+1), l=A(w)+(top+a.rows), ab='$K$'+(top+1)+':$'+A(w)+'$'+(top+a.rows);
-    N.box(10,r,w-1,r,a.n,{b:1,c:'FFFFFF',g:ink,z:11}); N.set(w,r,cnt('area',a.n),{b:1,c:'FFFFFF',g:ink,z:11,f:'대'},'COUNTIFS('+fg(1)+','+q(a.n)+','+fg(0)+',"?*")');
+    N.box(9,r,mR-1,r,a.n,{b:1,c:'FFFFFF',g:ink,z:11}); N.set(mR,r,cnt('area',a.n),{b:1,c:'FFFFFF',g:ink,z:11,f:'대'},'COUNTIFS('+fg(1)+','+q(a.n)+','+fg(0)+',"?*")');
+    for(yy=r+1;yy<=top+a.rows+D;yy++) for(c=9;c<=mR;c++) N.set(c,yy,'',BG);
     N.set(10,r+1,'',SB); for(c=0;c<a.cols;c++) N.set(11+c,r+1,String.fromCharCode(65+c),SB);
     for(y=1;y<=a.rows;y++){ N.set(10,top+y,y,SB); for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,y)) continue; var s=String.fromCharCode(65+c)+y, u=at[a.n+'|'+s], n0='$'+A(X+3)+'$'+fr; N.set(11+c,top+y,u?u.no:'',{b:1,f:'@'}); N.set(X+3,fr,u?u.no:'',HX,'UPPER(SUBSTITUTE(INDEX('+ab+','+y+','+(c+1)+')&""," ",""))'); N.set(X+4,fr,a.n,HX); N.set(X+5,fr,s,HX); N.set(X+6,fr,u?u.st||NO:'',HX,'IF('+n0+'="","",IF(COUNTIF('+fg(0)+','+n0+')>1,'+q(DUP)+',IF('+hc(X+7,fr)+'="",'+q(NO)+','+hc(X+7,fr)+')))');
       N.set(X+7,fr,u?u.st:'',HX,'IF('+n0+'="","",IFERROR(LOOKUP(2,1/(('+tg('C')+'='+n0+')*('+tg('D')+'<>"")),'+tg('D')+'),IFERROR(INDEX('+hb(E0+2)+',MATCH('+n0+','+hb(E0+1)+',0))&"","")))'); if(u) nK++;
@@ -3236,20 +3235,24 @@ function csXlsx(d,inc){
       N.set(X+8+c,top+y,u?u.st||NO:'',HX,'$'+A(X+6)+'$'+fr); fr++; } }
     ds.forEach(function(z){ N.box(z.c1<0?9:11+z.c1,top+z.r1,z.c1<0?9:11+z.c2,top+z.r2,z.t,LB); }); sq.push(f+':'+l); r=top+a.rows+D+2; });
   var e2=r; N.cf+=cf(sq.join(' '),cs.st.map(function(s,i){ return [i,A(X+8)+sq[0].match(/\d+/)[0]+'='+q(s.n)]; }).concat([[bad,'OR('+A(X+8)+sq[0].match(/\d+/)[0]+'='+q(NO)+','+A(X+8)+sq[0].match(/\d+/)[0]+'='+q(DUP)+')']]));
+  /* 오른쪽 표는 모두 같은 너비(12칸)를 나누어 씀 */
+  var W12={1:[12],2:[6,6],3:[4,4,4],4:[3,3,3,3],5:[4,2,2,2,2],6:[2,2,2,2,2,2]}, split=function(n){ if(W12[n]) return W12[n]; var L=[], i; for(i=0;i<n;i++) L.push(Math.max(1,Math.floor(12/n)+(i<12%n?1:0))); return L; }, rowOf=function(ws,r,e){ var p=R, P=ws.map(function(w){ var o=[p,p+w-1]; p+=w; return o; }); return function(i,v,st,f){ N.box(P[i][0],r,P[i][1],e||r,v,st,f); return A(P[i][0])+r; }; };
+  r=5; N.set(R,4,'위치별 수량',H2); var c1=rowOf([8,4],r); c1(0,'위치',HD); c1(1,'수량',HD); var p0=++r, vc=A(R+8); areas.forEach(function(a){ c1=rowOf([8,4],r); c1(0,a.n,TX); c1(1,cnt('area',a.n),{f:0},'COUNTIFS('+fg(1)+','+A(R)+r+','+fg(0)+',"?*")'); r++; }); c1=rowOf([8,4],r); c1(0,'합계',SUM); c1(1,items.length,SUM,'SUM('+vc+p0+':'+vc+(r-1)+')'); r+=2;
   /* 기타 재고 */
-  r=5; csStk(d.stock).forEach(function(t){ var one=t.rows.length===1&&!t.rows[0], off=one?0:1, nC=t.cols.length, wd=off+nC+(t.sum?1:0); N.box(R,r,R-1+wd,r,t.t,HD); r++;
-    var sc=one&&t.sum?R:t.sum?R+off+nC:0, fc=R+off+(one&&t.sum?1:0); if(!one) N.set(R,r,'구분',SB); if(sc) N.set(sc,r,t.sum,SB); t.cols.forEach(function(c,i){ N.set(fc+i,r,c,SB); meta.lab.push([A(fc+i)+r,c]); }); r++; var a=r, S=function(Q,C){ return Q.reduce(function(s,y){ return C.reduce(function(p,c){ return p+(+(t.v[y+'|'+c]||{}).v||0); },s); },0); };
-    t.rows.forEach(function(y){ if(!one){ N.set(R,r,y,TX); meta.lab.push([A(R)+r,y]); } t.cols.forEach(function(c,i){ var x=t.v[y+'|'+c], v=x?x.v:''; N.set(fc+i,r,v===''?'':+v,IN); if(x) meta.stock.push([A(fc+i)+r,x.t,x.r,x.c]); }); if(sc) N.set(sc,r,S([y],t.cols),SUM,'SUM('+A(fc)+r+':'+A(fc+nC-1)+r+')'); r++; });
-    if(t.sum&&!one){ N.set(R,r,'합계',SUM); t.cols.concat(['']).forEach(function(c,i){ var k=A(fc+i); N.set(fc+i,r,S(t.rows,c?[c]:t.cols),SUM,'SUM('+k+a+':'+k+(r-1)+')'); }); r++; } r++; });
+  N.set(R,r,'기타 재고',H2); r++; csStk(d.stock).forEach(function(t){ var one=t.rows.length===1&&!t.rows[0], off=one?0:1, nC=t.cols.length, ws=split(off+nC+(t.sum?1:0)), at0=one&&t.sum?0:t.sum?off+nC:-1, f0=off+(one&&t.sum?1:0), co=ws.map(function(w,i){ return R+ws.slice(0,i).reduce(function(s,v){ return s+v; },0); }), k=rowOf(ws,r); N.box(R,r,R-1+ws.reduce(function(s,v){ return s+v; },0),r,t.t,HD); r++;
+    k=rowOf(ws,r); if(!one) k(0,'구분',SB); if(at0>=0) k(at0,t.sum,SB); t.cols.forEach(function(c,i){ meta.lab.push([k(f0+i,c,SB),c]); }); r++; var a=r, S=function(Q,C){ return Q.reduce(function(s,y){ return C.reduce(function(p,c){ return p+(+(t.v[y+'|'+c]||{}).v||0); },s); },0); };
+    t.rows.forEach(function(y){ var k=rowOf(ws,r); if(!one) meta.lab.push([k(0,y,TX),y]); t.cols.forEach(function(c,i){ var x=t.v[y+'|'+c], v=x?x.v:'', z=k(f0+i,v===''?'':+v,IN); if(x) meta.stock.push([z,x.t,x.r,x.c]); }); if(at0>=0) k(at0,S([y],t.cols),SUM,'SUM('+A(co[f0])+r+':'+A(co[f0+nC-1])+r+')'); r++; });
+    if(t.sum&&!one){ k=rowOf(ws,r); k(0,'합계',SUM); t.cols.concat(['']).forEach(function(c,i){ var z=A(co[f0+i]); k(f0+i,S(t.rows,c?[c]:t.cols),SUM,'SUM('+z+a+':'+z+(r-1)+')'); }); r++; } r++; });
   /* 입고·반출 */
-  N.box(R,r,R+8,r,'CSA 입고·반출',HD); r++; [[0,0,'Site 구분'],[1,1,'입고'],[2,2,'반출'],[3,5,'입고 CSA'],[6,8,'반출 CSA']].forEach(function(h){ N.box(R+h[0],r,R+h[1],r,h[2],SB); }); r++;
+  var ln=function(ws,L,st,e){ var k=rowOf(ws,r,e); L.forEach(function(v,i){ k(i,v,Array.isArray(st)?st[i]:st); }); }, w5=[2,1,1,4,4];
+  N.box(R,r,R+11,r,'CSA 입고·반출',HD); r++; ln(w5,['Site 구분','입고','반출','입고 CSA','반출 CSA'],SB); r++;
   var by={}, ks=[]; d.log.slice().reverse().forEach(function(z){ if(z.kind!=='입고'&&z.kind!=='반출') return; if(!areas.some(function(a){ return (z.from||z.to).indexOf(a.n+' ')===0; })) return; var k=z.site||'Site 안 적음'; if(!by[k]){ by[k]={o:[],i:[]}; ks.push(k); } by[k][z.kind==='반출'?'o':'i'].push(z.no); });
-  while(ks.length<8) ks.push(''); ks.forEach(function(k){ var b=by[k]||{o:[],i:[]}, e=r+Math.max(Math.ceil(b.i.length/3),Math.ceil(b.o.length/3),1)-1; N.box(R,r,R,e,k,{w:1}); N.box(R+1,r,R+1,e,b.i.length||'',{f:0}); N.box(R+2,r,R+2,e,b.o.length||'',{f:0}); N.box(R+3,r,R+5,e,b.i.join(', '),{a:'left',w:1}); N.box(R+6,r,R+8,e,b.o.join(', '),{a:'left',w:1}); r=e+1; });
+  while(ks.length<8) ks.push(''); ks.forEach(function(k){ var b=by[k]||{o:[],i:[]}, e=r+Math.max(Math.ceil(b.i.length/3),Math.ceil(b.o.length/3),1)-1; ln(w5,[k,b.i.length||'',b.o.length||'',b.i.join(', '),b.o.join(', ')],[{w:1},{f:0},{f:0},{a:'left',w:1},{a:'left',w:1}],e); r=e+1; });
   /* 그날의 상·하역 (있을 때만) */
-  var dq=(d.docks||[]).filter(function(z){ return areas.some(function(a){ return z.loc.indexOf(a.n+' ')===0; }); }); if(dq.length){ r++; N.box(R,r,R+8,r,'CSA 상·하역',HD); r++; [[0,0,'시각'],[1,1,'구분'],[2,3,'CSA 번호'],[4,6,'위치'],[7,8,'이름']].forEach(function(h){ N.box(R+h[0],r,R+h[1],r,h[2],SB); }); r++;
-    dq.forEach(function(z){ [[0,0,z.at.slice(11)],[1,1,z.k],[2,3,z.no],[4,6,z.loc],[7,8,z.who]].forEach(function(h){ N.box(R+h[0],r,R+h[1],r,h[2],{f:'@'}); }); r++; }); }
+  var dq=(d.docks||[]).filter(function(z){ return areas.some(function(a){ return z.loc.indexOf(a.n+' ')===0; }); }), w6=[2,2,2,4,2]; if(dq.length){ r++; N.box(R,r,R+11,r,'CSA 상·하역',HD); r++; ln(w6,['시각','구분','CSA 번호','위치','이름'],SB); r++;
+    dq.forEach(function(z){ ln(w6,[z.at.slice(11),z.k,z.no,z.loc,z.who],{f:'@'}); r++; }); }
   N.set(X,1,JSON.stringify(meta),HX);
-  return {b:B.blob([['_xlnm.Print_Area',CSN+'!$A$1:$'+A(R+9)+'$'+Math.max(r0+items.length+11,e2,r),0]]),skip:skip};
+  return {b:B.blob([['_xlnm.Print_Area',CSN+'!$A$1:$'+A(R+11)+'$'+Math.max(r0+items.length+11,e2,r),0]]),skip:skip};
 }
 /* 앱에서 내려받은 일일재고 엑셀 읽기 */
 function csMeta(W){ var m=null; Object.keys(W.T).forEach(function(n){ var v=W.T[n].val(csColL(CSH)+1); if(!m&&/^\{"v":[45],/.test(v)) try{ m=JSON.parse(v); m.S=W.T[n]; }catch(e){} }); return m; }
@@ -3262,7 +3265,7 @@ function csRead2(W){
   for(r=1;r<80&&!hr;r++) if([2,3,4,5,6,7].some(function(c){ return S.val(csColL(c)+r)==='CSA 번호'; })) hr=r; if(!hr) throw new Error('CSA 목록의 제목 줄을 찾지 못했습니다.'); for(c=2;c<8;c++) col[S.val(csColL(c)+hr)]=csColL(c); ['상태','메모'].forEach(function(k){ if(!col[k]) throw new Error('CSA 목록에 '+k+' 칸이 없습니다.'); });
   for(r=hr+1;r<=last;r++){ var no=fix(S.val(col['CSA 번호']+r)); if(!no) continue; if(T[no]&&T[no].st) continue; T[no]={st:S.val(col['상태']+r),memo:S.val(col['메모']+r)}; } }
   meta.inc.forEach(function(n){
-    var a=cs.areas.filter(function(x){ return x.n===n; })[0], r=1, y; if(!a) throw new Error(n+': 앱에 없는 구역입니다. 엑셀을 새로 내려받아 주십시오.'); while(r<=last&&!(S.val('J'+r)===n&&S.val('K'+(r+1))==='A')) r++; if(r>last) throw new Error(n+' 배치도를 찾지 못했습니다. 배치도 제목과 A, B, C 줄은 그대로 두어 주십시오.');
+    var a=cs.areas.filter(function(x){ return x.n===n; })[0], r=1, y; if(!a) throw new Error(n+': 앱에 없는 구역입니다. 엑셀을 새로 내려받아 주십시오.'); while(r<=last&&!((S.val('I'+r)===n||S.val('J'+r)===n)&&S.val('K'+(r+1))==='A')) r++; if(r>last) throw new Error(n+' 배치도를 찾지 못했습니다. 배치도 제목과 A, B, C 줄은 그대로 두어 주십시오.');
     var ds=csDoors(a); for(y=1,r+=2;y<=a.rows;r++){ if(r>last) throw new Error(n+' 배치도의 줄 번호가 빠졌습니다.'); if(S.val('J'+r)!==String(y)){ if(y>1||S.val('K'+r)==='A') throw new Error(n+' 배치도의 줄 번호가 빠졌습니다.'); continue; }
       for(var c=0;c<a.cols;c++){ if(csDoorAt(ds,c,y)) continue; var no=fix(S.val(csColL(11+c)+r)), k=String.fromCharCode(65+c)+y; if(!no) continue; if(seen[no]) throw new Error(no+'이(가) 배치도에 두 번 있습니다. ('+seen[no]+', '+n+' '+k+')'); seen[no]=n+' '+k; if(!T[no]||!T[no].st){ miss.push(no); continue; } L.push({no:no,area:n,slot:k,st:T[no].st,memo:T[no].memo}); } y++; } });
   if(miss.length) throw new Error((meta.v===5?'상태 바꾸기 표':'CSA 목록')+'에서 상태를 골라 주십시오: '+miss.slice(0,6).join(', ')+(miss.length>6?' 외 '+(miss.length-6)+'대':''));
