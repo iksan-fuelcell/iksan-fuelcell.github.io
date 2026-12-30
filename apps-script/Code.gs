@@ -1703,6 +1703,8 @@ function csaPut_(sh, rows, n) { const k = sh.getLastRow() - 1; if (k > 0) sh.get
 function csaAreaPut_(L) { const sh = csaAreaSheet_(); sh.getRange(1, 1, 1, 7).setValues([CSAHEAD]); csaPut_(sh, L.map((a, i) => [i + 1, txt_(a.n), Math.min(99, Number(a.rows) || 0), Math.min(26, Number(a.cols) || 0), a.own ? 'Y' : '', a.xl === false ? 'N' : 'Y', txt_(a.door)]), 7); }
 function csaRows_() { return csaLive_(csaBody_(csaSheet_(), CSCOLS)); }
 function csaLive_(rows) { return rows.map((r, i) => ({ row: i + 2, r: r, id: String(r[CS.ID]) })).filter(x => x.id && x.r[CS.LIVE] !== 'N'); }
+/** 번호 앞의 #은 예전 엑셀에서 날짜로 바뀌지 않게 붙인 글자라서 뗌 */
+function csaNo_(v) { return String(v == null ? '' : v).toUpperCase().replace(/\s+/g, '').replace(/^#+/, ''); }
 function csaTail_(r) { return [0, 1, 2, 3].map(i => txt_(r[CS.DK + i] || '')); }
 function csaState_(r) { return { no: r[CS.NO], area: r[CS.AREA], slot: r[CS.SLOT], st: r[CS.ST], memo: r[CS.MEMO] }; }
 function csaLoc_(x) { return x ? x.area + ' ' + x.slot : ''; }
@@ -1792,7 +1794,7 @@ function csaSave_(u, d) {
     if (d.cid && cache.get(cid)) return { ok: true, id: cache.get(cid) };
     /* 읽기를 먼저 모두 끝낸 다음 한꺼번에 씀 (읽기와 쓰기가 섞이면 구글이 그때마다 기다림) */
     const sh = csaSheet_(), lg = csaLogSheet_(), all = csaBody_(sh, CSCOLS), n = Math.max(1, lg.getLastRow());
-    const L = csaLive_(all), x = op === 'in' ? null : L.find(y => y.id === String(d.id)), old = x ? csaState_(x.r) : null, no = String(d.no == null ? '' : d.no).toUpperCase().replace(/\s+/g, '');
+    const L = csaLive_(all), x = op === 'in' ? null : L.find(y => y.id === String(d.id)), old = x ? csaState_(x.r) : null, no = csaNo_(d.no);
     if (op !== 'in' && !x) return { ok: false, stale: true, message: '이미 반출되었거나 없는 CSA입니다.' };
     if (x && d.was != null && String(d.was) !== [old.area, old.slot, old.st].join('|')) return { ok: false, stale: true, message: x.r[CS.WHO] + '님이 먼저 바꾸었습니다. 바뀐 내용을 확인해 주십시오.' };
     const dk = op === 'edit' || op === 'undock' ? '' : String(d.dock || ''); if ((dk || op === 'dock') && CSDK.indexOf(dk) < 0) return { ok: false, message: '하역 또는 상역을 선택해 주십시오.' };
@@ -1807,7 +1809,7 @@ function csaSave_(u, d) {
     }
     const b = op === 'out' ? null : Object.assign({}, old || {});
     if (op === 'in' || (op === 'edit' && d.no != null)) {
-      if (!/^[#A-Z0-9][A-Z0-9-]{1,19}$/.test(no)) return { ok: false, message: 'CSA 번호는 영문, 숫자, #, - 로 입력해 주십시오.' };
+      if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no)) return { ok: false, message: 'CSA 번호는 영문, 숫자, - 로 입력해 주십시오.' };
       const dup = L.find(y => y !== x && y.r[CS.NO] === no); if (dup) return { ok: false, dup: op === 'in', message: no + '은(는) ' + csaLoc_(csaState_(dup.r)) + '에 이미 있습니다.' + (op === 'in' ? ' 이 자리에 있는 것이 맞으면 이 자리로 옮기기를 눌러 주십시오.' : '') };
       b.no = no;
     }
@@ -1862,7 +1864,7 @@ function saveCsaArea(token, d) {
  *  그 뒤: d = {v:2, inc:[구역 이름], items:[{no, area, slot, st, memo}], stock:[{t, r, c, v, was}]}. 앱에서 내려받아 고친 엑셀. inc 에 없는 구역과 배치도는 그대로 둠 */
 function importCsa(token, d) {
   const u = csaAdmin_(token); if (u.bad) return u.bad;
-  d = d || {}; const v2 = d.v === 2, items = Array.isArray(d.items) ? d.items : [], okA = {}, seen = {}, cell = {};
+  d = d || {}; const v2 = d.v === 2, items = (Array.isArray(d.items) ? d.items : []).map(i => Object.assign({}, i, { no: csaNo_(i.no) })), okA = {}, seen = {}, cell = {};
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const now = csaAreas_(); if (!v2 && now.length) return { ok: false, message: '이미 만든 배치도가 있습니다. 앱에서 내려받은 일일재고 엑셀을 올려 주십시오.' }; if (v2 && !now.length) return { ok: false, message: '배치도를 먼저 만들어 주십시오.' };
@@ -1870,7 +1872,7 @@ function importCsa(token, d) {
     if (!areas.length || !st.length || areas.length > 40 || st.length > 40 || items.length > 2000) return { ok: false, message: '엑셀에서 배치도를 찾지 못했습니다.' };
     areas.forEach(a => { okA[a.n] = { a: a, door: csaDoor_(a.door) || {} }; });
     for (const i of items) {
-      const no = String(i.no), slot = String(i.slot), at = i.area + ' ' + slot, m = slot.match(/^([A-Z])([1-9]\d?)$/), q = okA[i.area]; if (!no || no.length > 20 || (v2 && !/^[#A-Z0-9][A-Z0-9-]{1,19}$/.test(no))) return { ok: false, message: 'CSA 번호를 확인해 주십시오. (' + no.slice(0, 20) + ')' };
+      const no = String(i.no), slot = String(i.slot), at = i.area + ' ' + slot, m = slot.match(/^([A-Z])([1-9]\d?)$/), q = okA[i.area]; if (!no || no.length > 20 || (v2 && !/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no))) return { ok: false, message: 'CSA 번호를 확인해 주십시오. (' + no.slice(0, 20) + ')' };
       if (!q || !m || m[1].charCodeAt(0) - 64 > q.a.cols || Number(m[2]) > q.a.rows) return { ok: false, message: no + ': 배치도에 없는 칸입니다. (' + at.slice(0, 40) + ')' }; if (q.door[slot]) return { ok: false, message: no + ': 문이나 시설 자리입니다. (' + at + ')' };
       if (v2 && i.st && !st.some(x => x.n === i.st)) return { ok: false, message: no + ': 없는 상태입니다. (' + String(i.st).slice(0, 20) + ')' };
       if (seen[no]) return { ok: false, message: no + '이(가) 엑셀에 두 번 있습니다. 한 곳을 지우고 다시 올려 주십시오.' }; if (cell[at]) return { ok: false, message: at + ' 칸에 ' + cell[at] + '와(과) ' + no + '이(가) 겹칩니다.' }; seen[no] = 1; cell[at] = no;
