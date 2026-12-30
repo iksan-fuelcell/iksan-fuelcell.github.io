@@ -156,11 +156,11 @@ function saveShell(){ if(D&&D.preview) return ''; var t=''; try{ t=shellPack(); 
 function clearShell(){ [store(),sstore()].forEach(function(b){ try{ ['field_last','team_last','work_shell'].forEach(function(k){ b.removeItem(k); }); }catch(e){} }); }
 function loadShell(){ try{ var x=JSON.parse(shellBox().getItem(SHELL_KEY)||'null'); if(!x||Date.now()-x.at>14*864e5) return null; var d=JSON.parse(x.d); return d&&d.user&&d.user.perms&&d.config?{t:x.d,d:d}:null; }catch(e){ return null; } }
 /* 새로고침해도 보던 자리 그대로: 화면을 떠날 때 보던 창고, 탭, 날짜, 위치를 적어 두고 새로고침일 때만 되돌림 (탭을 닫으면 사라짐) */
-var VIEW_KEY=FIELD?'field_view':'team_view', viewOld=null, viewT=null;
+var VIEW_KEY=FIELD?'field_view':'team_view', viewOld=null, viewT=null, fullRe=false, xRe=false;
 function viewSave(){
   var b=sstore(); if(!b) return;
   try{ if(!D||!token||$('appView').classList.contains('hidden')){ b.removeItem(VIEW_KEY); return; }
-    b.setItem(VIEW_KEY,JSON.stringify({r:route,y:Math.round(window.scrollY),nav:bkNav,v:[csArea,csTab,csSt,csDay,/^new_/.test(hzOpen||'')?null:hzOpen,hzT,hzF,fkTab,fkYm,libOpen,libCat,stkTab,stkF,stkPast?stkPastId:null,kpiMonth,kpiCat,kxOpen,kxTab,calY,calM,calSel,adminTab,noticeOpen,postFilter,openPost]})); }catch(e){}
+    b.setItem(VIEW_KEY,JSON.stringify({r:route,y:Math.round(window.scrollY),nav:bkNav,v:[csArea,csTab,csSt,csDay,/^new_/.test(hzOpen||'')?null:hzOpen,hzT,hzF,fkTab,fkYm,libOpen,libCat,stkTab,stkF,stkPast?stkPastId:null,kpiMonth,kpiCat,kxOpen,kxTab,calY,calM,calSel,adminTab,noticeOpen,postFilter,openPost,prMonth,repOpt,libQ,ptQ,ptF,stkQ,stkAF,stkMax,stkA,hzMax,ptMax,csQ,/^new_/.test(csMv||'')?null:csMv,csFull,ndOpen,xOpen&&!!$('xPanel'),xView]})); }catch(e){}
 }
 function viewTake(){
   var b=sstore(), x=null, n; try{ x=JSON.parse(b.getItem(VIEW_KEY)||'null'); b.removeItem(VIEW_KEY); n=performance.getEntriesByType('navigation')[0]; }catch(e){}
@@ -168,7 +168,7 @@ function viewTake(){
 }
 function viewBack(first){
   var x=viewOld, v; viewOld=null; if(!x||x.r!==first) return; v=x.v; bkNav=x.nav||[];
-  csArea=v[0]; csTab=v[1]; csSt=v[2]; csDay=v[3]; hzRe=v[4]; hzT=v[5]; hzF=v[6]; fkTab=v[7]; fkYm=v[8]; libOpen=v[9]; libCat=v[10]; stkTab=v[11]; stkF=v[12]; stkRe=v[13]; kpiMonth=v[14]; kpiCat=v[15]; kxOpen=v[16]; kxTab=v[17]; calY=v[18]; calM=v[19]; calSel=v[20]; adminTab=v[21]; noticeOpen=v[22]; postFilter=v[23]; openPost=v[24];
+  csArea=v[0]; csTab=v[1]; csSt=v[2]; csDay=v[3]; hzRe=v[4]; hzT=v[5]; hzF=v[6]; fkTab=v[7]; fkYm=v[8]; libOpen=v[9]; libCat=v[10]; stkTab=v[11]; stkF=v[12]; stkRe=v[13]; kpiMonth=v[14]; kpiCat=v[15]; kxOpen=v[16]; kxTab=v[17]; calY=v[18]; calM=v[19]; calSel=v[20]; adminTab=v[21]; noticeOpen=v[22]; postFilter=v[23]; openPost=v[24]; prMonth=v[25]; repOpt=v[26]; libQ=v[27]; ptQ=v[28]; ptF=v[29]; stkQ=v[30]; stkAF=v[31]; stkMax=v[32]; stkA=v[33]; hzMax=v[34]; ptMax=v[35]; csQ=v[36]; csMv=v[37]; fullRe=v[38]; ndOpen=v[39]; xRe=v[40]; xView=v[41];
   /* 자료가 와서 화면이 길어지면 보던 위치로. 그 전에 손을 대면 그만둠 */
   if(x.y>0){ var n=0, off=function(){ clearInterval(viewT); ['touchstart','wheel','keydown','mousedown'].forEach(function(e){ window.removeEventListener(e,off,true); }); }; ['touchstart','wheel','keydown','mousedown'].forEach(function(e){ window.addEventListener(e,off,true); });
     viewT=setInterval(function(){ if(++n>80||route!==first){ off(); return; } if(document.documentElement.scrollHeight-window.innerHeight>=x.y-2){ window.scrollTo(0,x.y); off(); } },100); }
@@ -197,7 +197,7 @@ function siteFail(){ D.failed=true; if(route==='home'||route==='voice') go(route
 /* 새 자료 도착: 바뀐 것이 있을 때만, 보던 위치 그대로 다시 그림 */
 function siteFresh(same){
   var a=document.activeElement, typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('main').contains(a), ok=route==='home'||MENU.some(function(m){ return m[0]===route; })||route==='report';
-  if(ok&&(typing||['stock','parts','hazard','fork','csa','admin'].indexOf(route)>=0||(same&&['home','notice','schedule','praise','library'].indexOf(route)>=0))){ markNav(); return; }
+  if(ok&&(typing||['stock','parts','hazard','fork','csa','admin'].indexOf(route)>=0||(same&&['home','notice','schedule','praise','library'].indexOf(route)>=0))){ markNav(); if(route==='admin'&&$('aTabs')){ document.querySelector('#main .page-h').innerHTML=admHead(); document.querySelector('[data-at=users]').textContent=admUsers(); } return; }   // 시트 주소와 대기 인원은 휴대폰에 두지 않아 새 자료가 온 뒤에 채움
   var y=window.scrollY; go(route,true); window.scrollTo(0,y);
 }
 function showApp(){ $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); buildChrome(); }
@@ -307,7 +307,8 @@ function go(r,back){
   if(ids.indexOf(r)<0&&r!=='report') r=ids[0]||'none';
   if(r==='stock') stkPast=null;
   if(r==='hazard'){ hzOpen=hzRe; hzRe=null; }
-  csFull=false; document.body.classList.remove('cs-full');
+  csFull=fullRe; fullRe=false; document.body.classList.remove('cs-full');
+  if(xRe){ xRe=false; setTimeout(openXPanel,0); }
   if(r==='csa'&&!back){ csArea=csMv=null; csTab='map'; csQ=csSt=''; }
   if(!back) bkPush(r);
   kuBar();
@@ -826,9 +827,11 @@ function openPwChange(forced){
 /* =====================================================================
    관리 (회원·권한) — '회원 관리' 권한이 있는 사람만
    ===================================================================== */
+function admHead(){ return '<h1>회원 관리</h1>'+(sheetUrl()?'<a class="btn ghost wt on" href="'+esc(sheetUrl())+'" target="_blank" rel="noopener">'+ICON.sheet+'구글 시트 열기</a>':''); }
+function admUsers(){ return '회원 목록'+(D.pendingUsers?' ('+D.pendingUsers+' 대기)':''); }
 function renderAdmin(){
-  var h='<div class="page-h"><h1>회원 관리</h1>'+(sheetUrl()?'<a class="btn ghost wt on" href="'+esc(sheetUrl())+'" target="_blank" rel="noopener">'+ICON.sheet+'구글 시트 열기</a>':'')+'</div>'+
-    '<div class="filters" id="aTabs">'+[['users','회원 목록'+(D.pendingUsers?' ('+D.pendingUsers+' 대기)':'')],['add','직원 등록'],['roles','권한 설정']].map(function(t){
+  var h='<div class="page-h">'+admHead()+'</div>'+
+    '<div class="filters" id="aTabs">'+[['users',admUsers()],['add','직원 등록'],['roles','권한 설정']].map(function(t){
       return '<button data-at="'+t[0]+'" class="'+(adminTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div><div id="aBody"><div class="card empty">불러오는 중…</div></div>';
   $('main').innerHTML=h;
   document.querySelectorAll('[data-at]').forEach(function(b){ b.onclick=function(){ adminTab=b.dataset.at; renderAdmin(); }; });
@@ -3004,7 +3007,7 @@ function csBar(){
 /* 앱을 내리거나 닫을 때 남은 것을 모두 보냄. 같은 저장이 두 번 가도 서버가 한 번만 저장함 */
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'&&D&&csJ.length) csSend(csJ.slice(0,30)).catch(function(){}); });
 window.addEventListener('online',function(){ if(csJ.length) csRun(); });
-window.addEventListener('beforeunload',function(e){ if(D&&(csJ.length&&(csJ.length>1||csJ[0].off)||bgJ.some(function(j){ return j.mem; }))){ e.preventDefault(); e.returnValue=''; } });
+window.addEventListener('beforeunload',function(e){ if(D&&(csJ.length&&(csJ.length>1||csJ[0].off)||bgJ.some(function(j){ return j.mem; })||[].some.call(document.querySelectorAll('.modal'),function(m){ return m.bkDirty; }))){ e.preventDefault(); e.returnValue=''; } });
 /* 번호 앞의 #은 예전 엑셀에서 번호가 날짜로 바뀌지 않게 붙인 글자라서 뗌 */
 function csNoFix(v){ return String(v==null?'':v).toUpperCase().replace(/\s+/g,'').replace(/^#+/,''); }
 /* CSA 번호 입력: 앞 글자(K·C·없음)와 자주 쓰는 끝 글자는 누르고 숫자만 적음. 번호 전체를 적거나 붙여 넣어도 알아서 나눔 */
