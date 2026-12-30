@@ -557,7 +557,7 @@ body.noscroll{overflow:hidden}
 .xpp small{font-size:12px;color:var(--ink-3);font-weight:500;margin-left:2px}
 .xpp.on{background:var(--main);border-color:var(--main);color:#fff}
 .xpp.on small{color:#C9CDD6}
-.xmemo{margin-top:12px;height:46px}
+.inp.xmemo{height:84px;padding:11px 14px;line-height:1.5;resize:none}.xm-l{margin-top:14px}
 .xq{display:flex;gap:16px;flex-wrap:wrap;margin:12px 2px;font-size:14px;color:var(--ink-2)}
 .xq input{accent-color:var(--main)}
 .xprog{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:13.5px;color:var(--main);font-weight:700}
@@ -573,7 +573,7 @@ body.noscroll{overflow:hidden}
 }
 .xg-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 .xg-h b{display:block;font-size:15px;font-weight:800;color:#16191F}
-.xg-m{margin-top:4px;font-size:14px;color:var(--ink-2)}
+.xg-m{margin-top:10px;font-size:15px;line-height:1.55;color:#16191F;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}.xg-g:empty{display:none}
 .xg-a{display:flex;gap:6px}
 .xg-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:12px}
 .xt{aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:#F0F2F5;cursor:pointer}

@@ -974,16 +974,18 @@ function addTransfer(token, d) {
     if (!list.length) return { ok: false, message: '받는 사람을 골라주세요.' };
     to = list.join(',');
   }
-  const bytes = Utilities.base64Decode(String(d.data || ''));
-  if (!bytes.length) return { ok: false, message: '파일이 비어 있습니다.' };
+  const memo = String(d.memo == null ? '' : d.memo).trim().slice(0, 1000), only = d.text === true;   // only: 파일 없이 글만
+  if (only && !memo) return { ok: false, message: '글을 입력해 주십시오.' };
+  const bytes = only ? [] : Utilities.base64Decode(String(d.data || ''));
+  if (!only && !bytes.length) return { ok: false, message: '파일이 비어 있습니다.' };
   if (bytes.length > CONFIG.XFER_MAX_MB * 1048576) return { ok: false, message: CONFIG.XFER_MAX_MB + 'MB 이하만 올릴 수 있습니다.' };
-  const name = String(d.name || '사진.jpg').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 120);
+  const name = only ? '' : String(d.name || '사진.jpg').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 120);
   const thumb = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(d.thumb || '')) && String(d.thumb).length < 45000 ? String(d.thumb) : '';
-  const file = xferFolder_().createFile(Utilities.newBlob(bytes, String(d.mime || 'application/octet-stream'), name));
+  const file = only ? null : xferFolder_().createFile(Utilities.newBlob(bytes, String(d.mime || 'application/octet-stream'), name));
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = xferSheet_(), id = nextId_(sh);
-    sh.appendRow([id, Date.now(), clean_(d.batch, 40), "'" + me, s.name, "'" + to, clean_(d.memo, 200), file.getId(), name, bytes.length, thumb, 'Y']);
+    sh.appendRow([id, Date.now(), clean_(d.batch, 40), "'" + me, s.name, "'" + to, txt_(memo), file ? file.getId() : '', name, bytes.length, thumb, 'Y']);
     cache.put(ck, String(n + 1), 86400);
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
@@ -992,7 +994,7 @@ function getTransferFile(token, id) {
   const s = session_(token);
   if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다.' };
   const x = xferRows_().find(r => r.id === String(id));
-  if (!x || !x.live || !xferVisible_(x, me_(s))) return { ok: false, message: '파일을 찾을 수 없습니다. (보관 기간이 지났거나 삭제됨)' };
+  if (!x || !x.live || !x.fileId || !xferVisible_(x, me_(s))) return { ok: false, message: '파일을 찾을 수 없습니다. (보관 기간이 지났거나 삭제됨)' };
   const blob = DriveApp.getFileById(x.fileId).getBlob();
   return { ok: true, name: x.name, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
 }
