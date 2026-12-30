@@ -2896,7 +2896,6 @@ function csDoorAt(L,c,r){ return L.filter(function(d){ return c>=d.c1&&c<=d.c2&&
 function csMapHtml(){
   var a=cs.areas.filter(function(x){ return x.n===csArea; })[0], by={}, sum={}, c, r; cs.items.forEach(function(x){ if(x.area===a.n){ by[x.slot]=x; sum[x.st]=(sum[x.st]||0)+1; } });
   var L=function(i){ return String.fromCharCode(65+i); }, h='', st='<div class="filters cs-f">'+cs.st.filter(function(s){ return sum[s.n]; }).map(function(s){ return '<button data-cs="'+esc(s.n)+'" class="'+(csSt===s.n?'on':'')+'"><i style="background:'+csCol(s.n)+'"></i>'+esc(s.n)+' '+sum[s.n]+'</button>'; }).join('')+'</div>';
-  if(!csMv) h=csLastHtml(a.n);
   var here=cs.items.filter(function(x){ return x.area===a.n; }).length;
   h+='<div class="cs-zr"><p><b>'+here+'대</b></p><div class="cs-z"><button id="czO" aria-label="축소">−</button><button id="czF">전체 보기</button><button id="czI" aria-label="확대">＋</button><button id="czX">'+(csFull?'닫기':'크게 보기')+'</button>'+'</div></div>';
   var ds=csDoors(a), has=function(f){ return ds.some(f)?1:0; }, lf=has(function(d){ return d.c1<0; }), rt=has(function(d){ return d.c1>=a.cols; }), up=has(function(d){ return d.r1<1; }), dn=has(function(d){ return d.r1>a.rows; }), at=function(c,r,c2,r2){ return 'grid-column:'+(c+2+lf)+(c2>c?'/'+(c2+3+lf):'')+';grid-row:'+(r+1+up)+(r2>r?'/'+(r2+2+up):''); }, W='var(--w,52px)', cl=[]; for(c=0;c<a.cols;c++) cl.push(c%5===4&&c<a.cols-1?'calc('+W+' + var(--k,7px))':W); if(lf) cl.unshift('calc('+W+' * .7)'); if(rt) cl.push('calc('+W+' * .7)');
@@ -2904,7 +2903,7 @@ function csMapHtml(){
   h+='<div class="card cs-m'+(csMv?' mv':'')+'" id="csM" data-n="'+(a.cols+(lf+rt)*.7)+'" data-r="'+(a.rows+up+dn)+'" style="--c:'+cl.join(' ')+'"><span class="k" style="grid-column:1;grid-row:1"></span>'; for(c=0;c<a.cols;c++) h+='<span class="t'+g5(c,0)+'" style="grid-column:'+(c+2+lf)+';grid-row:1">'+L(c)+'</span>';
   ds.forEach(function(d){ h+='<div class="dr'+g5(d.c2,d.r2)+(d.r2-d.r1>d.c2-d.c1?' v':'')+(d.c1<0||d.c1>=a.cols?' sd':'')+'" style="'+at(d.c1,d.r1,d.c2,d.r2)+'">'+esc(d.t)+'</div>'; });
   for(r=1;r<=a.rows;r++){ h+='<span class="l'+g5(-1,r)+'" style="grid-column:1;grid-row:'+(r+1+up)+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,r)) continue; var k=L(c)+r, x=by[k], z5=g5(c,r), ps=at(c,r); h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+z5+'" style="'+ps+';'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st+(x.dock?' '+x.dock.k:''))+'"><s>'+csNoSp(x.no)+(x.dock?'<q class="'+(x.dock.k==='하역'?'dn':'up')+'">'+x.dock.k+'</q>':'')+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" style="'+ps+'" aria-label="'+k+' 빈칸"><s>＋</s></button>'; } }
-  return h+'</div>'+st+'<p class="muted" style="margin-top:10px;line-height:1.6">빈칸을 누르면 새 CSA를 적고, CSA를 누르면 하역·상역 표시, 이동, 상태 변경, 반출을 합니다.</p>';
+  return h+'</div>'+(csMv?'':csLastHtml(a.n))+st+'<p class="muted" style="margin-top:10px;line-height:1.6">빈칸을 누르면 새 CSA를 적고, CSA를 누르면 하역·상역 표시, 이동, 상태 변경, 반출을 합니다.</p>';
 }
 /* 배치도 확대·축소: 칸 너비(px)를 구역마다 기억. 버튼, 두 손가락, Ctrl+휠. 글자가 안 보일 만큼 작으면 누른 자리를 확대함 */
 var csZ={}, csPos={}, csFull=false;
