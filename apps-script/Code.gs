@@ -1753,25 +1753,27 @@ function saveCsa(token, d) {
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
-/** 엑셀에 없는 구역 (관리자): op add {n, rows, xl} / edit {n, rows, xl} / del {n}. xl = 내려받는 엑셀에 넣을지. 엑셀에서 온 구역은 엑셀에서 고침 */
+/** 엑셀에 없는 구역 (관리자): op add {n, rows, cols, xl} / edit {n, rows, cols, xl} / del {n}. xl = 내려받는 엑셀에 넣을지. 엑셀에서 온 구역은 엑셀에서 고침 */
 function saveCsaArea(token, d) {
   const u = csaAdmin_(token); if (u.bad) return u.bad;
-  d = d || {}; const n = String(d.n || '').trim().replace(/\s+/g, ' '), rows = Math.round(Number(d.rows)), key = v => v.replace(/\s/g, '').toUpperCase();
+  d = d || {}; const n = String(d.n || '').trim().replace(/\s+/g, ' '), rows = Math.round(Number(d.rows)), cols = Math.round(Number(d.cols == null ? 6 : d.cols)), key = v => v.replace(/\s/g, '').toUpperCase();
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const L = csaAreas_(); if (!L.length) return { ok: false, message: '배치도를 먼저 만들어 주십시오.' };
-    if (d.op !== 'del' && !(rows >= 1 && rows <= 30)) return { ok: false, message: '줄 수는 1부터 30까지 입력해 주십시오.' };
+    if (d.op !== 'del' && !(rows >= 1 && rows <= 60 && cols >= 2 && cols <= 26)) return { ok: false, message: '줄 수는 1~60, 칸 수는 2~26 사이로 입력해 주십시오.' };
     if (d.op === 'add') {
       if (!n || n.length > 30 || /[|<>]/.test(n)) return { ok: false, message: '구역 이름을 30자 이내로 입력해 주십시오.' };
       if (L.some(a => key(a.n) === key(n))) return { ok: false, message: '같은 이름의 구역이 있습니다.' };
       if (L.filter(a => a.own).length >= 7) return { ok: false, message: '구역은 7곳까지 추가할 수 있습니다.' };
-      L.push({ n: n, rows: rows, cols: 6, own: true, xl: d.xl !== false });
+      L.push({ n: n, rows: rows, cols: cols, own: true, xl: d.xl !== false });
     } else {
       const a = L.find(x => x.n === String(d.n) && x.own); if (!a) return { ok: false, message: '앱에서 추가한 구역만 바꿀 수 있습니다.' };
-      const used = csaRows_().filter(x => x.r[CS.AREA] === a.n).map(x => Number(x.r[CS.SLOT].slice(1)));
+      const used = csaRows_().filter(x => x.r[CS.AREA] === a.n).map(x => x.r[CS.SLOT]);
       if (d.op === 'del') { if (used.length) return { ok: false, message: 'CSA ' + used.length + '대가 있습니다. 모두 옮긴 뒤 삭제해 주십시오.' }; L.splice(L.indexOf(a), 1); }
-      else { const m = Math.max.apply(null, used.concat(0)); if (rows < m) return { ok: false, message: m + '번 줄에 CSA가 있어 그보다 줄일 수 없습니다.' }; a.rows = rows; a.xl = d.xl !== false; }
+      else { const m = used.reduce((v, x) => Math.max(v, Number(x.slice(1))), 0), c = used.reduce((v, x) => Math.max(v, x.charCodeAt(0) - 64), 0);
+        if (rows < m) return { ok: false, message: m + '번 줄에 CSA가 있어 그보다 줄일 수 없습니다.' }; if (cols < c) return { ok: false, message: String.fromCharCode(64 + c) + '칸에 CSA가 있어 그보다 줄일 수 없습니다.' }; a.rows = rows; a.cols = cols; a.xl = d.xl !== false; }
     }
+    if (L.filter(a => a.own).reduce((v, a) => v + a.rows * a.cols, 0) > 4000) return { ok: false, message: '추가한 구역의 칸이 모두 4,000칸을 넘을 수 없습니다.' };
     csaAreaPut_(L); return { ok: true };
   } finally { lock.releaseLock(); }
 }
