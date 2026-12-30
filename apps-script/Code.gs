@@ -1715,19 +1715,20 @@ function csaLogOut_(r) { return { id: r[CL.ID], at: r[CL.AT], kind: r[CL.KIND], 
 function csaLogRow_(id, at, kind, a, b, site, memo, u, cid, dock) {
   return [id, txt_(at), kind, txt_((b || a).no), txt_(csaLoc_(a)), txt_(csaLoc_(b)), txt_(a ? a.st : ''), txt_(b ? b.st : ''), txt_(site), txt_(memo), txt_(u.s.name), txt_(me_(u.s)), txt_(cid), a ? JSON.stringify(a) : '', b ? JSON.stringify(b) : '', dock || ''];
 }
-const CTCOLS = 7;
-function csaStockSheet_() { return ensureSheet_('기타재고', ['표', '줄', '칸', '수량', '합계 이름', '바뀐 시각', '바꾼 사람']); }
+const CTCOLS = 8;
+function csaStockSheet_() { return csaWide_(ensureSheet_('기타재고', ['표', '줄', '칸', '수량', '합계 이름', '바뀐 시각', '바꾼 사람', '직원 수정(Y)']), CTCOLS); }
 function csaStockLogSheet_() { return ensureSheet_('기타재고기록', ['시각', '이름', '사번', '바뀐 내용', '이전 자료']); }
-function csaStock_() { return !ss_().getSheetByName('기타재고') ? [] : csaBody_(csaStockSheet_(), CTCOLS).map((r, i) => ({ i: i, t: r[0], r: r[1], c: r[2], v: r[3].replace(/,/g, ''), sum: r[4], at: r[5], who: r[6] })).filter(x => x.t && x.c); }
+function csaStock_() { return !ss_().getSheetByName('기타재고') ? [] : csaBody_(csaStockSheet_(), CTCOLS).map((r, i) => ({ i: i, t: r[0], r: r[1], c: r[2], v: r[3].replace(/,/g, ''), sum: r[4], at: r[5], who: r[6], own: r[7] === 'Y' })).filter(x => x.t && x.c); }
 /** 그날 마지막 숫자: 그 뒤에 처음 바뀌기 직전의 자료 */
 function csaStockDay_(day) {
   const sh = ss_().getSheetByName('기타재고기록'), x = sh && csaBody_(sh, 5).find(r => r[0].slice(0, 10) > day); return x ? JSON.parse(x[4]) : csaStock_();
 }
-/** 기타 재고 숫자 바꾸기. L = [{t, r, c, v, was}]. was = 화면에서 보던 숫자 */
+/** 기타 재고 숫자 바꾸기. 관리자가 아니면 [직원 수정(Y)]가 Y인 줄만. L = [{t, r, c, v, was}]. was = 화면에서 보던 숫자 */
 function csaStockPut_(L, u) {
   const now = csaStock_(), P = []; if (!Array.isArray(L) || !L.length || L.length > 200) return { ok: false, message: '바꿀 숫자를 입력해 주십시오.' };
   for (const q of L) {
     const x = now.find(y => y.t === String(q.t) && y.r === String(q.r) && y.c === String(q.c)), v = String(q.v == null ? '' : q.v).replace(/[,\s]/g, ''); if (!x) return { ok: false, stale: true, message: '표가 바뀌었습니다. 다시 열어 주십시오.' };
+    if (!x.own && !u.s.perms.users) return { ok: false, message: '관리자만 고칠 수 있는 표입니다.' };
     if (!/^\d{0,6}$/.test(v)) return { ok: false, message: (q.r ? q.r + ' ' : '') + q.c + ': 숫자만 입력해 주십시오.' };
     if (q.was != null && String(q.was) !== x.v) return { ok: false, stale: true, message: (x.who || '다른 사람') + '님이 먼저 바꾸었습니다. 바뀐 숫자를 확인해 주십시오.' };
     if (v !== x.v) P.push([x, v === '' ? '' : String(Number(v))]);
@@ -1879,7 +1880,7 @@ function importCsa(token, d) {
     if (!v2) {
       csaAreaPut_(areas.map(a => ({ n: a.n, rows: a.rows, cols: a.cols, door: a.door || '' })));
       csaPut_(csaStSheet_(), st.map(x => [txt_(x.n), /^#[0-9A-F]{6}$/i.test(x.c) ? x.c : '', txt_(x.note), txt_(x.grp)]), 4);
-      if (Array.isArray(d.stock) && d.stock.length) csaPut_(csaStockSheet_(), d.stock.slice(0, 200).map(x => [txt_(x.t), txt_(x.r), txt_(x.c), x.v === '' || x.v == null ? '' : Number(x.v) || 0, txt_(x.sum), '', '']), CTCOLS);
+      if (Array.isArray(d.stock) && d.stock.length) { const own = {}; csaStock_().forEach(x => { if (x.own) own[x.t] = 1; }); csaPut_(csaStockSheet_(), d.stock.slice(0, 200).map(x => [txt_(x.t), txt_(x.r), txt_(x.c), x.v === '' || x.v == null ? '' : Number(x.v) || 0, txt_(x.sum), '', '', x.own || own[String(x.t)] ? 'Y' : '']), CTCOLS); }
     }
     const sh = csaSheet_(), at = stamp_(), have = {}, rows = [], lg = csaLogSheet_(), log = []; let id = nextId_(sh), n = Math.max(1, lg.getLastRow());
     L.forEach(x => { have[x.r[CS.NO]] = x; });
