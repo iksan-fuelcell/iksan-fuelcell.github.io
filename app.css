@@ -1211,3 +1211,4 @@ button.kit:hover{border-color:var(--main)}
 .cs-lg>div{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}.cs-lg>div:last-child{border:0}.cs-lg time,.cs-lg small{color:var(--ink-3);font-size:14px}.cs-lg b{display:block}.cs-lg span{color:var(--ink-2)}
 .cs-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .cs-vh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.cs-vh h2{margin:0;font-size:24px}.cs-r{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}.cs-r span{color:var(--ink-3)}
+.cs-pk label{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);font-size:16px;font-weight:600}.cs-pk span{flex:1}.cs-pk small{color:var(--ink-3);font-size:14px}.cs-pk input{width:22px;height:22px;accent-color:var(--main)}

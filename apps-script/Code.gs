@@ -82,7 +82,7 @@ const ACTIONS = {
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
   getForks: getForks, saveFork: saveFork, deleteFork: deleteFork, addForkCheck: addForkCheck, confirmForkCheck: confirmForkCheck, fixForkCheck: fixForkCheck, deleteForkCheck: deleteForkCheck, getForkPhoto: getForkPhoto, getPostPhoto: getPostPhoto,
   getParts: getParts, getPartThumbs: getPartThumbs, getPartPhoto: getPartPhoto, addPartPhoto: addPartPhoto, okPartPhoto: okPartPhoto, deletePartPhoto: deletePartPhoto,
-  getCsa: getCsa, getCsaLog: getCsaLog, getCsaDay: getCsaDay, getCsaForm: getCsaForm, saveCsa: saveCsa, importCsa: importCsa,
+  getCsa: getCsa, getCsaLog: getCsaLog, getCsaDay: getCsaDay, getCsaForm: getCsaForm, saveCsa: saveCsa, saveCsaArea: saveCsaArea, importCsa: importCsa,
   recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
@@ -94,7 +94,7 @@ const ACTIONS = {
 const MEMO_SEC = 300, MEMO_CHUNK = 30000, MEMO_MAX = 12;
 const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'deleteTransfer', 'deleteTransfers',
   'getStock', 'getStockResult', 'claimStock', 'releaseStock', 'saveStock', 'assignStock', 'recheckStock', 'getHazards', 'getHazard', 'getHazardPhoto', 'getForks', 'getForkPhoto', 'getPostPhoto',
-  'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers', 'getCsa', 'getCsaLog', 'getCsaDay', 'getCsaForm', 'saveCsa'];
+  'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers', 'getCsa', 'getCsaLog', 'getCsaDay', 'getCsaForm', 'saveCsa', 'saveCsaArea'];
 let MEMO = null, MEMO_OFF = true;   // doPost 의 읽기 기능에서만 켬
 function memoKeys_(gen) { const k = []; for (let i = 0; i < MEMO_MAX; i++) k.push('memo_' + gen + '_' + i); return k; }
 function memoLoad_() {
@@ -1666,12 +1666,15 @@ function getForkPhoto(token, id, after, i) {
  * [CSA구역]·[CSA상태]: 엑셀에서 읽은 배치도와 상태 / [CSA현황]: 지금 있는 CSA / [CSA기록]: 모든 변경 (이전·이후를 함께 남겨 지난 날짜의 현황을 되돌려 계산함) */
 const CS = { ID: 0, NO: 1, AREA: 2, SLOT: 3, ST: 4, MEMO: 5, AT: 6, WHO: 7, LIVE: 8 }, CSCOLS = 9;
 const CL = { ID: 0, AT: 1, KIND: 2, NO: 3, FROM: 4, TO: 5, ST0: 6, ST1: 7, SITE: 8, MEMO: 9, WHO: 10, SABUN: 11, CID: 12, A: 13, B: 14 }, CLCOLS = 15;
+const CSAHEAD = ['번호', '구역', '줄 수', '칸 수', '앱에서 추가(Y)', '엑셀에 넣기(Y/N)'];
 function csaSheet_() { return ensureSheet_('CSA현황', ['번호', 'CSA No', '구역', '칸', '상태', '메모', '바뀐 시각', '바꾼 사람', '표시(Y/N)']); }
 function csaLogSheet_() { return ensureSheet_('CSA기록', ['번호', '시각', '구분', 'CSA No', '이전 위치', '새 위치', '이전 상태', '새 상태', 'Site', '메모', '이름', '사번', 'CSA 번호(내부)', '이전 자료', '이후 자료']); }
-function csaAreaSheet_() { return ensureSheet_('CSA구역', ['번호', '구역', '줄 수', '칸 수']); }
+function csaAreaSheet_() { return ensureSheet_('CSA구역', CSAHEAD); }
 function csaStSheet_() { return ensureSheet_('CSA상태', ['상태', '색']); }
 function csaBody_(sh, n) { return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, n).getDisplayValues(); }
-function csaAreas_() { return !ss_().getSheetByName('CSA구역') ? [] : csaBody_(csaAreaSheet_(), 4).filter(r => r[1]).map(r => ({ n: r[1], rows: Number(r[2]) || 0, cols: Number(r[3]) || 0 })); }
+function csaAreas_() { return !ss_().getSheetByName('CSA구역') ? [] : csaBody_(csaAreaSheet_(), 6).filter(r => r[1]).map(r => ({ n: r[1], rows: Number(r[2]) || 0, cols: Number(r[3]) || 0, own: r[4] === 'Y', xl: r[4] !== 'Y' || r[5] !== 'N' })); }
+function csaPut_(sh, rows, n) { const k = sh.getLastRow() - 1; if (k > 0) sh.getRange(2, 1, k, n).clearContent(); if (rows.length) sh.getRange(2, 1, rows.length, n).setValues(rows); }
+function csaAreaPut_(L) { const sh = csaAreaSheet_(); sh.getRange(1, 1, 1, 6).setValues([CSAHEAD]); csaPut_(sh, L.map((a, i) => [i + 1, txt_(a.n), Math.min(99, Number(a.rows) || 0), Math.min(26, Number(a.cols) || 0), a.own ? 'Y' : '', a.own && !a.xl ? 'N' : 'Y']), 6); }
 function csaRows_() { return csaBody_(csaSheet_(), CSCOLS).map((r, i) => ({ row: i + 2, r: r, id: String(r[CS.ID]) })).filter(x => x.id && x.r[CS.LIVE] !== 'N'); }
 function csaState_(r) { return { no: r[CS.NO], area: r[CS.AREA], slot: r[CS.SLOT], st: r[CS.ST], memo: r[CS.MEMO] }; }
 function csaLoc_(x) { return x ? x.area + ' ' + x.slot : ''; }
@@ -1750,6 +1753,28 @@ function saveCsa(token, d) {
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
+/** 엑셀에 없는 구역 (관리자): op add {n, rows, xl} / edit {n, rows, xl} / del {n}. xl = 내려받는 엑셀에 넣을지. 엑셀에서 온 구역은 엑셀에서 고침 */
+function saveCsaArea(token, d) {
+  const u = csaAdmin_(token); if (u.bad) return u.bad;
+  d = d || {}; const n = String(d.n || '').trim().replace(/\s+/g, ' '), rows = Math.round(Number(d.rows)), key = v => v.replace(/\s/g, '').toUpperCase();
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const L = csaAreas_(); if (!L.length) return { ok: false, message: '배치도를 먼저 만들어 주십시오.' };
+    if (d.op !== 'del' && !(rows >= 1 && rows <= 30)) return { ok: false, message: '줄 수는 1부터 30까지 입력해 주십시오.' };
+    if (d.op === 'add') {
+      if (!n || n.length > 30 || /[|<>]/.test(n)) return { ok: false, message: '구역 이름을 30자 이내로 입력해 주십시오.' };
+      if (L.some(a => key(a.n) === key(n))) return { ok: false, message: '같은 이름의 구역이 있습니다.' };
+      if (L.filter(a => a.own).length >= 7) return { ok: false, message: '구역은 7곳까지 추가할 수 있습니다.' };
+      L.push({ n: n, rows: rows, cols: 6, own: true, xl: d.xl !== false });
+    } else {
+      const a = L.find(x => x.n === String(d.n) && x.own); if (!a) return { ok: false, message: '앱에서 추가한 구역만 바꿀 수 있습니다.' };
+      const used = csaRows_().filter(x => x.r[CS.AREA] === a.n).map(x => Number(x.r[CS.SLOT].slice(1)));
+      if (d.op === 'del') { if (used.length) return { ok: false, message: 'CSA ' + used.length + '대가 있습니다. 모두 옮긴 뒤 삭제해 주십시오.' }; L.splice(L.indexOf(a), 1); }
+      else { const m = Math.max.apply(null, used.concat(0)); if (rows < m) return { ok: false, message: m + '번 줄에 CSA가 있어 그보다 줄일 수 없습니다.' }; a.rows = rows; a.xl = d.xl !== false; }
+    }
+    csaAreaPut_(L); return { ok: true };
+  } finally { lock.releaseLock(); }
+}
 /** 일일 엑셀 올리기 (관리자): 배치도와 현황을 엑셀 내용으로 맞춤. form 이면 내려받기 양식으로만 보관하고 현황은 그대로 둠. d = {areas:[{n, rows, cols}], st:[{n, c}], items:[{no, area, slot, st}], data(엑셀 파일)} */
 function importCsa(token, d) {
   const u = csaAdmin_(token); if (u.bad) return u.bad;
@@ -1764,20 +1789,24 @@ function importCsa(token, d) {
   if (d.form && !bin) return { ok: false, message: '엑셀 파일을 선택해 주십시오.' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    if (bin) { const P = PropertiesService.getScriptProperties(), old = P.getProperty('csa_form'), f = hazardFolder_().createFile(Utilities.newBlob(bin, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'CSA 일일 엑셀 양식 (지우지 마세요).xlsx')); P.setProperty('csa_form', f.getId()); if (old) hzTrash_([old]); }
-    if (d.form) return { ok: true };
-    const put = (sh, rows, n) => { const k = sh.getLastRow() - 1; if (k > 0) sh.getRange(2, 1, k, n).clearContent(); if (rows.length) sh.getRange(2, 1, rows.length, n).setValues(rows); };
-    put(csaAreaSheet_(), areas.map((a, i) => [i + 1, txt_(a.n), Math.min(99, Number(a.rows) || 0), Math.min(26, Number(a.cols) || 0)]), 4);
-    put(csaStSheet_(), st.map(x => [txt_(x.n), /^#[0-9A-F]{6}$/i.test(x.c) ? x.c : '']), 2);
+    /* 앱에서 추가한 구역: 엑셀에 없으면 구역과 CSA를 그대로 두고, 엑셀에 있으면 엑셀 내용을 따름.
+       추가한 구역이 들어간 엑셀(앱에서 내려받아 쓴 것)은 양식으로 삼지 않음. 삼으면 다음에 그 구역을 뺄 수 없음 */
+    const now = csaAreas_(), own = now.filter(a => a.own), sig = L => L.filter(a => !own.some(o => o.n === a.n)).map(a => a.n + a.rows).join('|'), hasOwn = areas.some(a => own.some(o => o.n === a.n));
+    const keepForm = hasOwn && !!PropertiesService.getScriptProperties().getProperty('csa_form') && (!!d.form || (sig(areas) === sig(now) && csaBody_(csaStSheet_(), 1).map(r => r[0]).join('|') === st.map(x => x.n).join('|')));
+    if (bin && !keepForm) { const P = PropertiesService.getScriptProperties(), old = P.getProperty('csa_form'), f = hazardFolder_().createFile(Utilities.newBlob(bin, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'CSA 일일 엑셀 양식 (지우지 마세요).xlsx')); P.setProperty('csa_form', f.getId()); if (old) hzTrash_([old]); }
+    if (d.form) { if (!keepForm && hasOwn) csaAreaPut_(now.map(a => areas.some(x => x.n === a.n) ? Object.assign(a, { own: false }) : a)); return { ok: true }; }
+    const stay = own.filter(o => !okA[o.n]);
+    csaAreaPut_(areas.map(a => { const o = keepForm && own.find(x => x.n === a.n); return { n: a.n, rows: a.rows, cols: a.cols, own: !!o, xl: !o || o.xl }; }).concat(stay));
+    csaPut_(csaStSheet_(), st.map(x => [txt_(x.n), /^#[0-9A-F]{6}$/i.test(x.c) ? x.c : '']), 2);
     const sh = csaSheet_(), at = stamp_(), have = {}, rows = [], lg = csaLogSheet_(), log = []; let id = nextId_(sh), n = Math.max(1, lg.getLastRow());
     csaRows_().forEach(x => { have[x.r[CS.NO]] = x; });
     const note = (a, b, k) => log.push(csaLogRow_(n++, at, '엑셀', a, b, '', '', u, k));
     items.forEach(i => { const x = have[i.no], a = x ? csaState_(x.r) : null, b = { no: String(i.no), area: i.area, slot: i.slot, st: String(i.st || ''), memo: a ? a.memo : '' }, k = x ? x.id : id++, same = a && a.area === b.area && a.slot === b.slot && a.st === b.st;
       if (!same) note(a, b, k); rows.push([k, txt_(b.no), txt_(b.area), b.slot, txt_(b.st), txt_(b.memo), txt_(same ? x.r[CS.AT] : at), txt_(same ? x.r[CS.WHO] : u.s.name), 'Y']); });
-    Object.keys(have).filter(k => !seen[k]).forEach(k => note(csaState_(have[k].r), null, have[k].id));
+    Object.keys(have).filter(k => !seen[k]).forEach(k => { const r = have[k].r, s = stay.find(a => a.n === r[CS.AREA]); if (s) { rows.push([have[k].id, txt_(r[1]), txt_(r[2]), r[3], txt_(r[4]), txt_(r[5]), txt_(r[6]), txt_(r[7]), 'Y']); return; } note(csaState_(have[k].r), null, have[k].id); });
     /* 번호가 다시 쓰이지 않도록 출고된 줄도 남김 */
     const gone = csaBody_(sh, CSCOLS).filter(r => r[0] && !rows.some(q => String(q[0]) === r[0])).map(r => [Number(r[0]), txt_(r[1]), txt_(r[2]), r[3], txt_(r[4]), txt_(r[5]), txt_(r[6]), txt_(r[7]), 'N']);
-    put(sh, rows.concat(gone), CSCOLS);
+    csaPut_(sh, rows.concat(gone), CSCOLS);
     if (log.length) lg.getRange(lg.getLastRow() + 1, 1, log.length, CLCOLS).setValues(log);
     return { ok: true, n: items.length, changed: log.length };
   } finally { lock.releaseLock(); }
