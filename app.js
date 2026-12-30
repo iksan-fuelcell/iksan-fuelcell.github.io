@@ -2895,6 +2895,15 @@ function csRead(W){
   var S=W.S, items=[]; S.areas.forEach(function(a){ for(var r=1;r<=a.rows;r++) for(var c=0;c<a.cols;c++){ var k=String.fromCharCode(65+c)+r, q=csCell(a,k), no=S.val(q).toUpperCase().replace(/\s/g,''); if(no) items.push({no:no,area:a.n,slot:k,st:S.list[q]?S.val('E'+S.list[q]):''}); } });
   return {areas:S.areas.map(function(a){ return {n:a.n,rows:a.rows,cols:a.cols}; }),st:S.st.map(function(s){ return {n:s.n,c:csFill(W,s.a)}; }),items:items};
 }
+/* 내려받기 양식만 올리기: 앱의 현재 배치는 바꾸지 않음 */
+function csForm(day){
+  var m=modal('<h2>엑셀 양식 올리기</h2><p class="kinfo">내려받을 엑셀의 모양으로 쓸 일일재고 파일을 한 번만 선택하십시오. 앱의 CSA 배치는 바뀌지 않습니다.</p><label class="btn full" id="cuL"><input type="file" id="cuF" accept=".xlsx" hidden><span>파일 선택</span></label><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button></div>',{locked:true,nofocus:true}), busy=false;
+  $('hX').onclick=function(){ m.close(); };
+  $('cuF').onchange=function(){ var f=this.files[0], L=$('cuL'), t=L.querySelector('span'); this.value=''; if(!f||busy) return; busy=true; $('hE').textContent=''; t.textContent='올리는 중…';
+    var bad=function(e){ busy=false; if(!$('hE')) return; t.textContent='파일 선택'; $('hE').textContent=/[가-힣]/.test(e.message||'')?e.message:KU_BAD; };
+    new Response(f).arrayBuffer().then(csOpen).then(function(W){ var have=csRead(W).areas.map(function(a){ return a.n; }), no=cs.areas.filter(function(a){ return have.indexOf(a.n)<0; })[0]; if(no) throw new Error('이 엑셀에는 '+no.n+' 배치도가 없습니다.'); return blobB64(f); })
+      .then(function(x){ return call('importCsa',token,{form:true,data:x}); }).then(function(r){ if(!r.ok) throw new Error(r.message); m.close(); var b=$('csX'); if(b) csDown(day,b); }).catch(bad); };
+}
 function csUpload(){
   var m=modal('<h2>엑셀로 배치도 맞추기</h2><p class="kinfo">일일재고 엑셀에서 창고, 칸, CSA 번호, 상태를 읽습니다. 이 파일은 내려받을 때 양식으로도 쓰이며, 관리자만 볼 수 있게 보관됩니다.</p><label class="btn full ghost" id="cuL"><input type="file" id="cuF" accept=".xlsx" hidden><span>파일 선택</span></label><div id="cuB"></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG" disabled>적용</button></div>',{locked:true,nofocus:true}), d=null, raw=null, seq=0;
   $('hX').onclick=function(){ m.close(); };
@@ -2907,9 +2916,9 @@ function csUpload(){
 /* 올린 양식의 같은 칸에 그날 현황을 채워 내려받음 */
 function csDown(day,btn){
   var t=btn.textContent; btn.disabled=true; btn.textContent='만드는 중…';
-  Promise.all([call('getCsaDay',token,day),call('getCsaForm',token)]).then(function(r){ r.forEach(function(x){ if(!x.ok) throw new Error(x.message); });
+  Promise.all([call('getCsaDay',token,day),call('getCsaForm',token)]).then(function(r){ if(r[0].ok&&r[1].noform){ csForm(day); return null; } r.forEach(function(x){ if(!x.ok) throw new Error(x.message); });
     var b=atob(r[1].data), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return csOpen(u.buffer).then(function(W){ return csBuild(W,r[0]); }); })
-    .then(function(q){ saveBlob({blob:q.b,name:day.slice(2).replace(/-/g,'.')+'_CSA 현황.xlsx'});
+    .then(function(q){ if(!q) return; saveBlob({blob:q.b,name:day.slice(2).replace(/-/g,'.')+'_CSA 현황.xlsx'});
       modal('<h2>엑셀을 내려받았습니다</h2><ol class="kf-o"><li>내려받은 파일에서 <b>B열부터 N열까지</b> 선택해 복사합니다.</li><li>일일재고 파일의 <b>B1 칸</b>에 붙여 넣습니다. 칸 위치가 같아 그대로 맞습니다.</li></ol>'+(q.miss?'<div class="ku-w"><b>'+q.miss+'대는 엑셀에 넣을 칸이 없어 빠졌습니다.</b></div>':'')+(q.more?'<div class="ku-w"><b>출하표 칸이 모자라 '+q.more+'건은 넣지 못했습니다.</b></div>':'')+'<div class="acts"><button class="btn" data-close>확인</button></div>'); })
     .catch(function(e){ console.error(e); toast(/[가-힣]/.test(e.message||'')?e.message:'엑셀을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.'); }).then(function(){ btn.disabled=false; btn.textContent=t; });
 }

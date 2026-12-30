@@ -1711,8 +1711,8 @@ function getCsaDay(token, day) {
 /** 올려 둔 엑셀 양식 (관리자) */
 function getCsaForm(token) {
   const u = csaAdmin_(token); if (u.bad) return u.bad;
-  const id = PropertiesService.getScriptProperties().getProperty('csa_form'); if (!id) return { ok: false, message: 'CSA 엑셀을 먼저 올려 주십시오.' };
-  try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()) }; } catch (e) { return { ok: false, message: '엑셀 양식을 찾을 수 없습니다. CSA 엑셀을 다시 올려 주십시오.' }; }
+  const id = PropertiesService.getScriptProperties().getProperty('csa_form'); if (!id) return { ok: false, noform: true, message: '엑셀 양식으로 쓸 일일재고 파일을 먼저 올려 주십시오.' };
+  try { return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()) }; } catch (e) { return { ok: false, noform: true, message: '엑셀 양식을 찾을 수 없습니다. 일일재고 파일을 다시 올려 주십시오.' }; }
 }
 /** op: in 입고 {no, area, slot, st, site, memo} / move 이동 {id, area, slot, st} / edit 상태·메모·번호 {id, st, memo, no} / out 출고 {id, site, memo}. was = 화면에서 보던 위치와 상태 */
 function saveCsa(token, d) {
@@ -1750,20 +1750,22 @@ function saveCsa(token, d) {
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
-/** 일일 엑셀 올리기 (관리자): 배치도와 현황을 엑셀 내용으로 맞춤. d = {areas:[{n, rows, cols}], st:[{n, c}], items:[{no, area, slot, st}], data(엑셀 파일)} */
+/** 일일 엑셀 올리기 (관리자): 배치도와 현황을 엑셀 내용으로 맞춤. form 이면 내려받기 양식으로만 보관하고 현황은 그대로 둠. d = {areas:[{n, rows, cols}], st:[{n, c}], items:[{no, area, slot, st}], data(엑셀 파일)} */
 function importCsa(token, d) {
   const u = csaAdmin_(token); if (u.bad) return u.bad;
   d = d || {}; const areas = Array.isArray(d.areas) ? d.areas : [], st = Array.isArray(d.st) ? d.st : [], items = Array.isArray(d.items) ? d.items : [], okA = {}, seen = {}, cell = {};
-  if (!areas.length || !st.length || areas.length > 40 || st.length > 40 || items.length > 2000) return { ok: false, message: '엑셀에서 배치도를 찾지 못했습니다.' };
+  if (!d.form) if (!areas.length || !st.length || areas.length > 40 || st.length > 40 || items.length > 2000) return { ok: false, message: '엑셀에서 배치도를 찾지 못했습니다.' };
   areas.forEach(a => { okA[a.n] = a; });
   for (const i of items) {
     const no = String(i.no), at = i.area + '|' + i.slot; if (!okA[i.area] || !/^[A-Z][1-9]\d?$/.test(i.slot) || !no || no.length > 20) return { ok: false, message: '엑셀 배치도를 읽지 못했습니다. (' + no.slice(0, 20) + ')' };
     if (seen[no]) return { ok: false, message: no + '이(가) 엑셀에 두 번 있습니다. 한 곳을 지우고 다시 올려 주십시오.' }; if (cell[at]) return { ok: false, message: at + ' 칸이 겹칩니다.' }; seen[no] = cell[at] = 1;
   }
   const bin = d.data ? Utilities.base64Decode(String(d.data)) : null; if (bin && (bin.length > 4 * 1048576 || bin[0] !== 80 || bin[1] !== 75)) return { ok: false, message: '엑셀 파일(.xlsx, 4MB 이하)만 올릴 수 있습니다.' };
+  if (d.form && !bin) return { ok: false, message: '엑셀 파일을 선택해 주십시오.' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (bin) { const P = PropertiesService.getScriptProperties(), old = P.getProperty('csa_form'), f = hazardFolder_().createFile(Utilities.newBlob(bin, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'CSA 일일 엑셀 양식 (지우지 마세요).xlsx')); P.setProperty('csa_form', f.getId()); if (old) hzTrash_([old]); }
+    if (d.form) return { ok: true };
     const put = (sh, rows, n) => { const k = sh.getLastRow() - 1; if (k > 0) sh.getRange(2, 1, k, n).clearContent(); if (rows.length) sh.getRange(2, 1, rows.length, n).setValues(rows); };
     put(csaAreaSheet_(), areas.map((a, i) => [i + 1, txt_(a.n), Math.min(99, Number(a.rows) || 0), Math.min(26, Number(a.cols) || 0)]), 4);
     put(csaStSheet_(), st.map(x => [txt_(x.n), /^#[0-9A-F]{6}$/i.test(x.c) ? x.c : '']), 2);
