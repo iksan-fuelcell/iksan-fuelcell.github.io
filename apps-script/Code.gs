@@ -1046,6 +1046,8 @@ function stockUser_(token, admin) {
 }
 function txt_(v) { v = String(v == null ? '' : v); return v ? "'" + v : ''; }   // 00123, 1-2 같은 품번이 숫자·날짜로 바뀌지 않게 글자로 저장
 function qty_(v) { if (v === '' || v == null) return null; const n = Number(v); return isFinite(n) ? n : null; }
+/** 끊겨서 늦게 온 등록: ago(분) 전에 적은 것으로 기록. 3일까지 */
+function lateAt_(ago) { const m = Math.floor(Number(ago)); return stamp_(m > 0 && m <= 4320 ? new Date(Date.now() - m * 60000) : undefined); }
 function stamp_(d) { return Utilities.formatDate(d || new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'); }
 function stockList_() {
   const sh = stockSheet_();
@@ -1474,7 +1476,7 @@ function addHazard(token, d) {
   if (CONFIG.HAZARD_AREAS.indexOf(area) < 0 || (s5 ? CONFIG.S5_KINDS : miss ? CONFIG.MISS_KINDS : CONFIG.HAZARD_KINDS).indexOf(kind) < 0) return { ok: false, message: s5 ? '장소와 해당 항목을 선택해 주십시오.' : miss ? '구분과 장소를 선택해 주십시오.' : '공정과 분류를 선택해 주십시오.' };
   if (miss && (!part || !(Number(qty) > 0))) return { ok: false, message: '품번과 수량을 입력해 주십시오.' };
   if (!issue || (!why && !s5 && !miss)) return { ok: false, message: s5 || miss ? '무슨 일인지 입력해 주십시오.' : '문제와 위험한 이유를 입력해 주십시오.' };
-  const at = stamp_(), p = hazardPhotos_(d.photos, (s5 ? '3정5S_' : miss ? '오불출_' : '발굴_') + at.replace(/\D/g, '')); if (p.message) return { ok: false, message: p.message };
+  const at = lateAt_(d.ago), p = hazardPhotos_(d.photos, (s5 ? '3정5S_' : miss ? '오불출_' : '발굴_') + at.replace(/\D/g, '')); if (p.message) return { ok: false, message: p.message };
   const lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (e) { hzTrash_(p.ids); throw e; }
   try {
@@ -1604,8 +1606,8 @@ function addForkCheck(token, d) {
   const bad = it.filter(x => !x[1]).map(x => x[0]), note = d.off ? '' : String(d.note || '').trim().slice(0, 500), pics = d.off || !Array.isArray(d.photos) ? [] : d.photos;
   if (bad.length && !note) return { ok: false, message: '이상 내용을 입력해 주십시오.' };
   if (bad.length && !pics.length) return { ok: false, message: '이상 부위 사진을 올려 주십시오.' };
-  const at = stamp_(), day = at.slice(0, 10), same = () => forkRows_().find(x => x.r[FK.DAY] === day && x.r[FK.FID] === f.id);
-  const no = x => x && (d.off || x.r[FK.RES] !== '미사용') ? x.r[FK.WHO] + '님이 오늘 이미 등록했습니다.' : '';
+  const at = lateAt_(d.ago), day = at.slice(0, 10), today = day === stamp_().slice(0, 10), same = () => forkRows_().find(x => x.r[FK.DAY] === day && x.r[FK.FID] === f.id);
+  const no = x => x && (d.off || x.r[FK.RES] !== '미사용') ? x.r[FK.WHO] + '님이 ' + (today ? '오늘' : Number(day.slice(5, 7)) + '월 ' + Number(day.slice(8)) + '일에') + ' 이미 등록했습니다.' : '';
   const e = no(same()); if (e) return { ok: false, dup: true, message: e };
   const p = pics.length ? hazardPhotos_(pics, '지게차_' + at.replace(/\D/g, '')) : { ids: [] }; if (p.message) return { ok: false, message: p.message };
   const lock = LockService.getScriptLock();
