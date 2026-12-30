@@ -1689,7 +1689,7 @@ function csaSheet_() { return csaWide_(ensureSheet_('CSA현황', ['번호', 'CSA
 function csaWide_(sh, n) { const k = sh.getMaxColumns(); if (k < n) sh.insertColumnsAfter(k, n - k); return sh; }
 function csaLogSheet_() { return csaWide_(ensureSheet_('CSA기록', ['번호', '시각', '구분', 'CSA No', '이전 위치', '새 위치', '이전 상태', '새 상태', 'Site', '메모', '이름', '사번', 'CSA 번호(내부)', '이전 자료', '이후 자료', '상·하역']), CLCOLS); }
 /** 예전에 만든 탭에 상·하역 칸 제목 추가 */
-function csaHead_() { [[csaSheet_(), CS.DK + 1, CSDKHEAD], [csaLogSheet_(), CL.DK + 1, ['상·하역']]].forEach(q => { const g = q[0].getRange(1, q[1], 1, q[2].length); if (g.getDisplayValues()[0][0] !== q[2][0]) g.setValues([q[2]]); }); }
+function csaHead_() { const c = CacheService.getScriptCache(); if (c.get('cs_head')) return; c.put('cs_head', '1', 21600); [[csaSheet_(), CS.DK + 1, CSDKHEAD], [csaLogSheet_(), CL.DK + 1, ['상·하역']]].forEach(q => { const g = q[0].getRange(1, q[1], 1, q[2].length); if (g.getDisplayValues()[0][0] !== q[2][0]) g.setValues([q[2]]); }); }
 /** 기록에서 취소하지 않은 상·하역만 (오래된 것부터) */
 function csaDocks_(L) { const o = []; L.forEach(r => { if (r[CL.KIND] === CSUNDO) { for (let i = o.length - 1; i >= 0; i--) if (o[i][CL.CID] === r[CL.CID]) { o.splice(i, 1); break; } } else if (r[CL.DK]) o.push(r); }); return o; }
 function csaDockOut_(r) { return { id: r[CL.CID], k: r[CL.DK], no: r[CL.NO], loc: r[CL.TO] || r[CL.FROM], at: r[CL.AT], who: r[CL.WHO] }; }
@@ -1771,11 +1771,11 @@ function getCsaDay(token, day) {
 function saveCsa(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   d = d || {}; const op = String(d.op), cache = CacheService.getScriptCache(), cid = 'cs_' + String(d.cid || '').slice(0, 40); if (['in', 'move', 'edit', 'out', 'dock', 'undock'].indexOf(op) < 0) return { ok: false, message: '다시 시도해 주십시오.' };
-  if (d.cid && cache.get(cid)) return { ok: true };
+  if (d.cid && cache.get(cid)) return { ok: true, id: cache.get(cid) };
   const site = String(d.site || '').trim().slice(0, 40), memo = String(d.memo || '').trim().slice(0, 200), areas = csaAreas_(), sts = csaBody_(csaStSheet_(), 1).map(r => r[0]);
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    if (d.cid && cache.get(cid)) return { ok: true };
+    if (d.cid && cache.get(cid)) return { ok: true, id: cache.get(cid) };
     const L = csaRows_(), x = op === 'in' ? null : L.find(y => y.id === String(d.id)), old = x ? csaState_(x.r) : null, no = String(d.no == null ? '' : d.no).toUpperCase().replace(/\s+/g, '');
     if (op !== 'in' && !x) return { ok: false, stale: true, message: '이미 반출되었거나 없는 CSA입니다.' };
     if (x && d.was != null && String(d.was) !== [old.area, old.slot, old.st].join('|')) return { ok: false, stale: true, message: x.r[CS.WHO] + '님이 먼저 바꾸었습니다. 바뀐 내용을 확인해 주십시오.' };
@@ -1786,7 +1786,7 @@ function saveCsa(token, d) {
       const p = mine.length > 1 ? csaDockOut_(mine[mine.length - 2]) : null;
       csaSheet_().getRange(x.row, CS.DK + 1, 1, 4).setValues([op === 'dock' ? [dk, txt_(csaLoc_(old)), txt_(at), txt_(u.s.name)] : p ? [p.k, txt_(p.loc), txt_(p.at), txt_(p.who)] : ['', '', '', '']]);
       lg.appendRow(csaLogRow_(Math.max(1, lg.getLastRow()), at, op === 'dock' ? dk : CSUNDO, old, old, '', op === 'undock' ? mine[mine.length - 1][CL.DK] + ' 표시를 취소함' : '', u, x.id, dk));
-      if (d.cid) cache.put(cid, '1', 21600);
+      if (d.cid) cache.put(cid, String(x.id), 21600);
       return { ok: true, id: x.id };
     }
     const b = op === 'out' ? null : Object.assign({}, old || {});
@@ -1810,7 +1810,7 @@ function saveCsa(token, d) {
     if (!x) sh.appendRow(row); else if (b) sh.getRange(x.row, 1, 1, CSCOLS).setValues([row]); else sh.getRange(x.row, CS.AT + 1, 1, 7).setValues([[txt_(at), txt_(u.s.name), 'N'].concat(tail)]);
     const kind = { in: '입고', move: '이동', out: '반출', edit: b && old && b.st !== old.st ? '상태' : '수정' }[op], lg = csaLogSheet_();
     lg.appendRow(csaLogRow_(Math.max(1, lg.getLastRow()), at, kind, old, b, op === 'in' || op === 'out' ? site : '', op === 'move' ? (d.via === 'in' ? '새로 등록해서 이전 자리에서 뺌' : '') : op === 'edit' && b.no !== old.no ? '번호 수정: ' + old.no + ' → ' + b.no : memo, u, id, dk));
-    if (d.cid) cache.put(cid, '1', 21600);
+    if (d.cid) cache.put(cid, String(id), 21600);
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
