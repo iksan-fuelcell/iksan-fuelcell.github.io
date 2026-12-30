@@ -1666,15 +1666,22 @@ function getForkPhoto(token, id, after, i) {
  * [CSA구역]·[CSA상태]: 엑셀에서 읽은 배치도와 상태 / [CSA현황]: 지금 있는 CSA / [CSA기록]: 모든 변경 (이전·이후를 함께 남겨 지난 날짜의 현황을 되돌려 계산함) */
 const CS = { ID: 0, NO: 1, AREA: 2, SLOT: 3, ST: 4, MEMO: 5, AT: 6, WHO: 7, LIVE: 8 }, CSCOLS = 9;
 const CL = { ID: 0, AT: 1, KIND: 2, NO: 3, FROM: 4, TO: 5, ST0: 6, ST1: 7, SITE: 8, MEMO: 9, WHO: 10, SABUN: 11, CID: 12, A: 13, B: 14 }, CLCOLS = 15;
-const CSAHEAD = ['번호', '구역', '줄 수', '칸 수', '앱에서 추가(Y)', '엑셀에 넣기(Y/N)'];
+const CSAHEAD = ['번호', '구역', '줄 수', '칸 수', '앱에서 추가(Y)', '엑셀에 넣기(Y/N)', '출입문 칸'];
+/** 'F1:F2, L10:L14' → {F1:1, F2:1, L10:1, …}. 잘못된 글이면 null */
+function csaDoor_(v) {
+  const o = {}; for (const t of String(v || '').toUpperCase().split(/[,\s]+/).filter(Boolean)) { const m = t.match(/^([A-Z])([1-9]\d?)(?::([A-Z])([1-9]\d?))?$/); if (!m) return null;
+    const c1 = m[1].charCodeAt(0), c2 = (m[3] || m[1]).charCodeAt(0), r1 = Number(m[2]), r2 = Number(m[4] || m[2]); if (c2 < c1 || r2 < r1) return null;
+    for (let c = c1; c <= c2; c++) for (let r = r1; r <= r2; r++) { const k = String.fromCharCode(c) + r; if (o[k]) return null; o[k] = 1; } }
+  return o;
+}
 function csaSheet_() { return ensureSheet_('CSA현황', ['번호', 'CSA No', '구역', '칸', '상태', '메모', '바뀐 시각', '바꾼 사람', '표시(Y/N)']); }
 function csaLogSheet_() { return ensureSheet_('CSA기록', ['번호', '시각', '구분', 'CSA No', '이전 위치', '새 위치', '이전 상태', '새 상태', 'Site', '메모', '이름', '사번', 'CSA 번호(내부)', '이전 자료', '이후 자료']); }
 function csaAreaSheet_() { return ensureSheet_('CSA구역', CSAHEAD); }
 function csaStSheet_() { return ensureSheet_('CSA상태', ['상태', '색']); }
 function csaBody_(sh, n) { return sh.getLastRow() < 2 ? [] : sh.getRange(2, 1, sh.getLastRow() - 1, n).getDisplayValues(); }
-function csaAreas_() { return !ss_().getSheetByName('CSA구역') ? [] : csaBody_(csaAreaSheet_(), 6).filter(r => r[1]).map(r => ({ n: r[1], rows: Number(r[2]) || 0, cols: Number(r[3]) || 0, own: r[4] === 'Y', xl: r[4] !== 'Y' || r[5] !== 'N' })); }
+function csaAreas_() { return !ss_().getSheetByName('CSA구역') ? [] : csaBody_(csaAreaSheet_(), 7).filter(r => r[1]).map(r => ({ n: r[1], rows: Number(r[2]) || 0, cols: Number(r[3]) || 0, own: r[4] === 'Y', xl: r[4] !== 'Y' || r[5] !== 'N', door: r[6] })); }
 function csaPut_(sh, rows, n) { const k = sh.getLastRow() - 1; if (k > 0) sh.getRange(2, 1, k, n).clearContent(); if (rows.length) sh.getRange(2, 1, rows.length, n).setValues(rows); }
-function csaAreaPut_(L) { const sh = csaAreaSheet_(); sh.getRange(1, 1, 1, 6).setValues([CSAHEAD]); csaPut_(sh, L.map((a, i) => [i + 1, txt_(a.n), Math.min(99, Number(a.rows) || 0), Math.min(26, Number(a.cols) || 0), a.own ? 'Y' : '', a.own && !a.xl ? 'N' : 'Y']), 6); }
+function csaAreaPut_(L) { const sh = csaAreaSheet_(); sh.getRange(1, 1, 1, 7).setValues([CSAHEAD]); csaPut_(sh, L.map((a, i) => [i + 1, txt_(a.n), Math.min(99, Number(a.rows) || 0), Math.min(26, Number(a.cols) || 0), a.own ? 'Y' : '', a.own && !a.xl ? 'N' : 'Y', txt_(a.door)]), 7); }
 function csaRows_() { return csaBody_(csaSheet_(), CSCOLS).map((r, i) => ({ row: i + 2, r: r, id: String(r[CS.ID]) })).filter(x => x.id && x.r[CS.LIVE] !== 'N'); }
 function csaState_(r) { return { no: r[CS.NO], area: r[CS.AREA], slot: r[CS.SLOT], st: r[CS.ST], memo: r[CS.MEMO] }; }
 function csaLoc_(x) { return x ? x.area + ' ' + x.slot : ''; }
@@ -1738,6 +1745,7 @@ function saveCsa(token, d) {
     if (op === 'in' || op === 'move') {
       const a = areas.find(y => y.n === String(d.area)), m = String(d.slot || '').match(/^([A-Z])([1-9]\d?)$/);
       if (!a || !m || m[1].charCodeAt(0) - 65 >= a.cols || Number(m[2]) > a.rows) return { ok: false, message: '옮길 칸을 선택해 주십시오.' };
+      if ((csaDoor_(a.door) || {})[m[0]]) return { ok: false, message: '출입문 자리에는 놓을 수 없습니다.' };
       const on = L.find(y => y !== x && y.r[CS.AREA] === a.n && y.r[CS.SLOT] === m[0]); if (on) return { ok: false, stale: true, message: '그 칸에는 ' + on.r[CS.NO] + '이(가) 있습니다.' };
       b.area = a.n; b.slot = m[0];
     }
@@ -1761,17 +1769,19 @@ function saveCsaArea(token, d) {
   try {
     const L = csaAreas_(); if (!L.length) return { ok: false, message: '배치도를 먼저 만들어 주십시오.' };
     if (d.op !== 'del' && !(rows >= 1 && rows <= 60 && cols >= 2 && cols <= 26)) return { ok: false, message: '줄 수는 1~60, 칸 수는 2~26 사이로 입력해 주십시오.' };
+    const door = String(d.door || '').toUpperCase().split(/[,\s]+/).filter(Boolean).join(', '), dm = csaDoor_(door), dk = Object.keys(dm || {});
+    if (d.op !== 'del' && (!dm || door.length > 200 || dk.some(k => k.charCodeAt(0) - 64 > cols || Number(k.slice(1)) > rows))) return { ok: false, message: '출입문 칸은 F1:F2, L10:L14 처럼 배치도 안의 칸으로 적어 주십시오.' };
     if (d.op === 'add') {
       if (!n || n.length > 30 || /[|<>]/.test(n)) return { ok: false, message: '구역 이름을 30자 이내로 입력해 주십시오.' };
       if (L.some(a => key(a.n) === key(n))) return { ok: false, message: '같은 이름의 구역이 있습니다.' };
       if (L.filter(a => a.own).length >= 7) return { ok: false, message: '구역은 7곳까지 추가할 수 있습니다.' };
-      L.push({ n: n, rows: rows, cols: cols, own: true, xl: d.xl !== false });
+      L.push({ n: n, rows: rows, cols: cols, own: true, xl: d.xl !== false, door: door });
     } else {
       const a = L.find(x => x.n === String(d.n) && x.own); if (!a) return { ok: false, message: '앱에서 추가한 구역만 바꿀 수 있습니다.' };
       const used = csaRows_().filter(x => x.r[CS.AREA] === a.n).map(x => x.r[CS.SLOT]);
       if (d.op === 'del') { if (used.length) return { ok: false, message: 'CSA ' + used.length + '대가 있습니다. 모두 옮긴 뒤 삭제해 주십시오.' }; L.splice(L.indexOf(a), 1); }
       else { const m = used.reduce((v, x) => Math.max(v, Number(x.slice(1))), 0), c = used.reduce((v, x) => Math.max(v, x.charCodeAt(0) - 64), 0);
-        if (rows < m) return { ok: false, message: m + '번 줄에 CSA가 있어 그보다 줄일 수 없습니다.' }; if (cols < c) return { ok: false, message: String.fromCharCode(64 + c) + '칸에 CSA가 있어 그보다 줄일 수 없습니다.' }; a.rows = rows; a.cols = cols; a.xl = d.xl !== false; }
+        if (rows < m) return { ok: false, message: m + '번 줄에 CSA가 있어 그보다 줄일 수 없습니다.' }; if (cols < c) return { ok: false, message: String.fromCharCode(64 + c) + '칸에 CSA가 있어 그보다 줄일 수 없습니다.' }; const on = dk.find(k => used.indexOf(k) >= 0); if (on) return { ok: false, message: on + ' 칸에 CSA가 있어 출입문으로 바꿀 수 없습니다.' }; a.rows = rows; a.cols = cols; a.door = door; a.xl = d.xl !== false; }
     }
     if (L.filter(a => a.own).reduce((v, a) => v + a.rows * a.cols, 0) > 4000) return { ok: false, message: '추가한 구역의 칸이 모두 4,000칸을 넘을 수 없습니다.' };
     csaAreaPut_(L); return { ok: true };
@@ -1798,7 +1808,7 @@ function importCsa(token, d) {
     if (bin && !keepForm) { const P = PropertiesService.getScriptProperties(), old = P.getProperty('csa_form'), f = hazardFolder_().createFile(Utilities.newBlob(bin, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'CSA 일일 엑셀 양식 (지우지 마세요).xlsx')); P.setProperty('csa_form', f.getId()); if (old) hzTrash_([old]); }
     if (d.form) { if (!keepForm && hasOwn) csaAreaPut_(now.map(a => areas.some(x => x.n === a.n) ? Object.assign(a, { own: false }) : a)); return { ok: true }; }
     const stay = own.filter(o => !okA[o.n]);
-    csaAreaPut_(areas.map(a => { const o = keepForm && own.find(x => x.n === a.n); return { n: a.n, rows: a.rows, cols: a.cols, own: !!o, xl: !o || o.xl }; }).concat(stay));
+    csaAreaPut_(areas.map(a => { const o = keepForm && own.find(x => x.n === a.n); return { n: a.n, rows: a.rows, cols: a.cols, own: !!o, xl: !o || o.xl, door: (own.find(x => x.n === a.n) || {}).door }; }).concat(stay));
     csaPut_(csaStSheet_(), st.map(x => [txt_(x.n), /^#[0-9A-F]{6}$/i.test(x.c) ? x.c : '']), 2);
     const sh = csaSheet_(), at = stamp_(), have = {}, rows = [], lg = csaLogSheet_(), log = []; let id = nextId_(sh), n = Math.max(1, lg.getLastRow());
     csaRows_().forEach(x => { have[x.r[CS.NO]] = x; });

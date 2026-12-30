@@ -2812,7 +2812,7 @@ function csDraw(){
 function csHomeHtml(){
   var tot={}, max=0; cs.items.forEach(function(x){ tot[x.st]=(tot[x.st]||0)+1; });
   return (csMv?'':'<div class="org-tools"><input id="csQ" type="search" placeholder="CSA 번호 검색" autocomplete="off" autocapitalize="characters" value="'+esc(csQ)+'"></div><div id="csL">'+csListHtml()+'</div>')+
-    '<div class="cs-w">'+cs.areas.map(function(a){ var L=cs.items.filter(function(x){ return x.area===a.n; }), cap=a.rows*a.cols; return '<button data-ca="'+esc(a.n)+'"><span><b>'+esc(a.n)+'</b><small>빈칸 '+Math.max(0,cap-L.length)+(a.xl===false?' · 엑셀에 안 넣음':'')+'</small></span><em>'+L.length+'<small>대</small></em></button>'; }).join('')+'</div>'+
+    '<div class="cs-w">'+cs.areas.map(function(a){ var L=cs.items.filter(function(x){ return x.area===a.n; }), cap=a.rows*a.cols-csDoors(a).reduce(function(s,d){ return s+(d.c2-d.c1+1)*(d.r2-d.r1+1); },0); return '<button data-ca="'+esc(a.n)+'"><span><b>'+esc(a.n)+'</b><small>빈칸 '+Math.max(0,cap-L.length)+(a.xl===false?' · 엑셀에 안 넣음':'')+'</small></span><em>'+L.length+'<small>대</small></em></button>'; }).join('')+'</div>'+
     (csMv?'':'<div class="card"><h2>상태별 <span class="muted" style="font-size:15px;font-weight:600">전체 '+cs.items.length+'대</span></h2><div class="cs-sum">'+cs.st.map(function(s){ return '<button data-cl="'+esc(s.n)+'"><i style="background:'+csCol(s.n)+'"></i><span>'+esc(s.n)+'</span><b>'+(tot[s.n]||0)+'</b></button>'; }).join('')+(tot['']?'<div><i></i><span>상태 없음</span><b>'+tot['']+'</b></div>':'')+'</div></div>');
 }
 function csListHtml(){ var q=csQ.trim().toUpperCase().replace(/\s/g,''); if(!q) return ''; var L=cs.items.filter(function(x){ return x.no.indexOf(q)>=0; });
@@ -2820,12 +2820,16 @@ function csListHtml(){ var q=csQ.trim().toUpperCase().replace(/\s/g,''); if(!q) 
 function csLine(x){ return '<button data-cq="'+esc(x.id)+'"><b>'+esc(x.no)+'</b><span>'+esc(x.area+' '+x.slot)+'</span>'+csChip(x.st)+'</button>'; }
 function csListBind(){ document.querySelectorAll('#main [data-cq]').forEach(function(b){ b.onclick=function(){ var x=csGet(b.dataset.cq); if(csMv) return; csOpenItem(x); }; });
   document.querySelectorAll('#main [data-cl]').forEach(function(b){ b.onclick=function(){ var n=b.dataset.cl, L=cs.items.filter(function(x){ return x.st===n; }); if(!L.length) return; var m=modal('<h2>'+esc(n)+' '+L.length+'대</h2><div class="cs-li">'+L.map(csLine).join('')+'</div>'); m.el.querySelectorAll('[data-cq]').forEach(function(q){ q.onclick=function(){ m.close(); csOpenItem(csGet(q.dataset.cq)); }; }); }; }); }
+/* 출입문 칸: 'F1:F2, L10:L14' → [{a, b, c1, c2, r1, r2}] */
+function csDoors(a){ return String(a.door||'').split(/[,\s]+/).filter(Boolean).map(function(t){ var p=t.split(':'), q=p[1]||p[0]; return {a:p[0],b:q,c1:p[0].charCodeAt(0)-65,c2:q.charCodeAt(0)-65,r1:+p[0].slice(1),r2:+q.slice(1)}; }); }
+function csDoorAt(L,c,r){ return L.filter(function(d){ return c>=d.c1&&c<=d.c2&&r>=d.r1&&r<=d.r2; })[0]; }
 function csMapHtml(){
   var a=cs.areas.filter(function(x){ return x.n===csArea; })[0], by={}, sum={}, c, r; cs.items.forEach(function(x){ if(x.area===a.n){ by[x.slot]=x; sum[x.st]=(sum[x.st]||0)+1; } });
   var L=function(i){ return String.fromCharCode(65+i); }, h='<div class="filters cs-f">'+cs.st.filter(function(s){ return sum[s.n]; }).map(function(s){ return '<button data-cs="'+esc(s.n)+'" class="'+(csSt===s.n?'on':'')+'"><i style="background:'+csCol(s.n)+'"></i>'+esc(s.n)+' '+sum[s.n]+'</button>'; }).join('')+'</div>';
   h+='<div class="cs-z"><button id="czO" aria-label="축소">−</button><button id="czF">전체 보기</button><button id="czI" aria-label="확대">＋</button><button id="czX">'+(csFull?'닫기':'크게 보기')+'</button>'+(a.own&&can('users')&&!csMv?'<button id="csG" class="g">구역 설정</button>':'')+'</div>';
   h+='<div class="card cs-m'+(csMv?' mv':'')+'" id="csM" data-n="'+a.cols+'" data-r="'+a.rows+'" style="--c:'+Array.apply(null,Array(a.cols)).map(function(_,i){ return i%5===4?'calc(var(--w,52px) + var(--k,7px))':'var(--w,52px)'; }).join(' ')+'"><span class="k"></span>'; for(c=0;c<a.cols;c++) h+='<span class="t'+(c%5===4?' x5':'')+'">'+L(c)+'</span>';
-  for(r=1;r<=a.rows;r++){ var y5=r%5===0?' y5':''; h+='<span class="l'+y5+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ var k=L(c)+r, x=by[k], z5=(c%5===4?' x5':'')+y5; h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+z5+'" style="'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st)+'"><s>'+esc(x.no)+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" aria-label="'+k+' 빈칸"><s>＋</s></button>'; } }
+  var ds=csDoors(a); ds.forEach(function(d){ h+='<div class="dr'+(d.c2%5===4?' x5':'')+(d.r2%5===0?' y5':'')+(d.r2-d.r1>d.c2-d.c1?' v':'')+'" style="grid-column:'+(d.c1+2)+'/'+(d.c2+3)+';grid-row:'+(d.r1+1)+'/'+(d.r2+2)+'">출입문</div>'; });
+  for(r=1;r<=a.rows;r++){ var y5=r%5===0?' y5':''; h+='<span class="l'+y5+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,r)) continue; var k=L(c)+r, x=by[k], z5=(c%5===4?' x5':'')+y5; h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+z5+'" style="'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st)+'"><s>'+esc(x.no)+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" aria-label="'+k+' 빈칸"><s>＋</s></button>'; } }
   return h+'</div><p class="muted" style="margin-top:10px;line-height:1.6">빈칸을 누르면 새 CSA를 적고, CSA를 누르면 이동·상태 변경·출고를 합니다.</p>';
 }
 /* 배치도 확대·축소: 칸 너비(px)를 구역마다 기억. 버튼, 두 손가락, Ctrl+휠. 글자가 안 보일 만큼 작으면 누른 자리를 확대함 */
@@ -2881,10 +2885,10 @@ function csOut(x){
 }
 /* 엑셀에 없는 구역 추가·설정 (관리자) */
 function csAreaForm(a){
-  var xl=a?a.xl!==false:true, m=modal('<h2>'+(a?esc(a.n)+' 설정':'구역 추가')+'</h2>'+(a?'':'<label class="f" for="caN">구역 이름</label><input class="inp" id="caN" maxlength="30" autocomplete="off">')+'<div class="cs-rc"><div><label class="f" for="caR">줄 수 <span class="muted" style="font-weight:500">세로, 60까지</span></label><input class="inp" id="caR" type="number" inputmode="numeric" min="1" max="60" value="'+(a?a.rows:5)+'"></div><div><label class="f" for="caC">칸 수 <span class="muted" style="font-weight:500">가로, 26까지</span></label><input class="inp" id="caC" type="number" inputmode="numeric" min="2" max="26" value="'+(a?a.cols:6)+'"></div></div><label class="f">내려받는 엑셀에</label><div class="cs-st" id="caX"><button type="button" data-v="1">넣기</button><button type="button" data-v="">안 넣기</button></div><p class="muted" style="margin-top:8px;font-size:14.5px">내려받을 때마다 다시 고를 수 있습니다.</p><div class="err" id="hE" role="alert"></div><div class="acts">'+(a?'<button class="btn ghost" id="caD">구역 삭제</button>':'<button class="btn ghost" id="hX">닫기</button>')+'<button class="btn" id="hG">'+(a?'저장':'추가')+'</button></div>'+(a?'<button class="btn ghost full" id="hX" style="margin-top:8px">닫기</button>':''),{locked:true,nofocus:!!a});
+  var xl=a?a.xl!==false:true, m=modal('<h2>'+(a?esc(a.n)+' 설정':'구역 추가')+'</h2>'+(a?'':'<label class="f" for="caN">구역 이름</label><input class="inp" id="caN" maxlength="30" autocomplete="off">')+'<div class="cs-rc"><div><label class="f" for="caR">줄 수 <span class="muted" style="font-weight:500">세로, 60까지</span></label><input class="inp" id="caR" type="number" inputmode="numeric" min="1" max="60" value="'+(a?a.rows:5)+'"></div><div><label class="f" for="caC">칸 수 <span class="muted" style="font-weight:500">가로, 26까지</span></label><input class="inp" id="caC" type="number" inputmode="numeric" min="2" max="26" value="'+(a?a.cols:6)+'"></div></div><label class="f" for="caO">출입문 칸 <span class="muted" style="font-weight:500">선택</span></label><input class="inp" id="caO" maxlength="200" autocomplete="off" autocapitalize="characters" placeholder="예: F1:F2, L10:L14" value="'+esc(a&&a.door||'')+'"><label class="f">내려받는 엑셀에</label><div class="cs-st" id="caX"><button type="button" data-v="1">넣기</button><button type="button" data-v="">안 넣기</button></div><p class="muted" style="margin-top:8px;font-size:14.5px">내려받을 때마다 다시 고를 수 있습니다.</p><div class="err" id="hE" role="alert"></div><div class="acts">'+(a?'<button class="btn ghost" id="caD">구역 삭제</button>':'<button class="btn ghost" id="hX">닫기</button>')+'<button class="btn" id="hG">'+(a?'저장':'추가')+'</button></div>'+(a?'<button class="btn ghost full" id="hX" style="margin-top:8px">닫기</button>':''),{locked:true,nofocus:!!a});
   var draw=function(){ $('caX').querySelectorAll('button').forEach(function(b){ var on=!!b.dataset.v===xl; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }; draw(); $('caX').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ xl=!!b.dataset.v; draw(); }; });
   $('hX').onclick=function(){ m.close(); };
-  $('hG').onclick=function(){ var n=a?a.n:$('caN').value.trim(); if(!n){ $('hE').textContent='구역 이름을 입력해 주십시오.'; return; } hzSend(this,$('hE'),'saveCsaArea',{op:a?'edit':'add',n:n,rows:$('caR').value,cols:$('caC').value,xl:xl},function(){ m.close(); toast(a?'저장했습니다.':n+' 구역을 추가했습니다.'); csLoad(true); }); };
+  $('hG').onclick=function(){ var n=a?a.n:$('caN').value.trim(); if(!n){ $('hE').textContent='구역 이름을 입력해 주십시오.'; return; } hzSend(this,$('hE'),'saveCsaArea',{op:a?'edit':'add',n:n,rows:$('caR').value,cols:$('caC').value,door:$('caO').value,xl:xl},function(){ m.close(); toast(a?'저장했습니다.':n+' 구역을 추가했습니다.'); csLoad(true); }); };
   if($('caD')) $('caD').onclick=function(){ if(!this.dataset.go){ this.dataset.go=1; this.textContent='한 번 더 누르면 삭제'; return; } hzSend(this,$('hE'),'saveCsaArea',{op:'del',n:a.n},function(){ m.close(); csArea=null; toast('구역을 삭제했습니다.'); csLoad(true); }); };
 }
 /* 앱에서 추가한 구역이 있으면 내려받기 전에 넣을 구역을 고름 */
@@ -2933,7 +2937,7 @@ function csFill(W,addr){
     return '#'+[0,2,4].map(function(i){ var v=parseInt(h.substr(i,2),16); v=Math.round(k<0?v*(1+k):v+(255-v)*k); return ('0'+v.toString(16)).slice(-2); }).join('').toUpperCase(); }catch(e){ return ''; }
 }
 function csRead(W){
-  var S=W.S, items=[]; S.areas.forEach(function(a){ for(var r=1;r<=a.rows;r++) for(var c=0;c<a.cols;c++){ var k=String.fromCharCode(65+c)+r, q=csCell(a,k), no=S.val(q).toUpperCase().replace(/\s/g,''); if(no) items.push({no:no,area:a.n,slot:k,st:S.list[q]?S.val('E'+S.list[q]):''}); } });
+  var S=W.S, items=[]; S.areas.forEach(function(a){ for(var r=1;r<=a.rows;r++) for(var c=0;c<a.cols;c++){ var k=String.fromCharCode(65+c)+r, q=csCell(a,k), no=S.val(q).toUpperCase().replace(/\s/g,''); if(no&&no!=='출입문') items.push({no:no,area:a.n,slot:k,st:S.list[q]?S.val('E'+S.list[q]):''}); } });
   return {areas:S.areas.map(function(a){ return {n:a.n,rows:a.rows,cols:a.cols}; }),st:S.st.map(function(s){ return {n:s.n,c:csFill(W,s.a)}; }),items:items};
 }
 /* 내려받기 양식만 올리기: 앱의 현재 배치는 바꾸지 않음 */
@@ -2969,7 +2973,7 @@ function csBuild(W,d,add,off){
   d.items=d.items.filter(function(x){ return off.indexOf(x.area)<0; }); var skip=n0-d.items.length; csExtend(S,add.filter(function(a){ return !S.areas.some(function(q){ return q.n===a.n; }); }));
   d.items.forEach(function(x){ var a=S.areas.filter(function(q){ return q.n===x.area; })[0]; if(a&& +x.slot.slice(1)<=a.rows&&x.slot.charCodeAt(0)-65<a.cols) at[csCell(a,x.slot)]=x; else miss++; });
   var keep=function(a,v){ var c=S.C[a]; if(!c) return; kfTags(c,'v').forEach(function(q){ c.removeChild(q); }); var n=S.doc.createElementNS(S.doc.documentElement.namespaceURI,'v'); n.textContent=v; if(typeof v==='number') c.removeAttribute('t'); else c.setAttribute('t','str'); c.appendChild(n); };   // 수식은 두고 계산값만 바꿈
-  S.areas.forEach(function(a){ for(var r=1;r<=a.rows;r++) for(var c=0;c<a.cols;c++){ var q=csCell(a,String.fromCharCode(65+c)+r), x=at[q], l=S.list[q]; if(S.val(q)!==(x?x.no:'')) kfSet(S,q,x?x.no:null); if(l){ keep('D'+l,x?x.no:''); if(S.val('E'+l)!==(x?x.st:'')) kfSet(S,'E'+l,x?x.st:null); } } });
+  S.areas.forEach(function(a){ for(var r=1;r<=a.rows;r++) for(var c=0;c<a.cols;c++){ var q=csCell(a,String.fromCharCode(65+c)+r), x=at[q], l=S.list[q]; if(!x&&S.val(q)==='출입문') continue; if(S.val(q)!==(x?x.no:'')) kfSet(S,q,x?x.no:null); if(l){ keep('D'+l,x?x.no:''); if(S.val('E'+l)!==(x?x.st:'')) kfSet(S,'E'+l,x?x.st:null); } } });
   /* 출하표: Site를 적은 출고는 반출, 입고는 반입 칸에 */
   var top=0; for(r=1;r<=60;r++) if(S.val('P'+r)==='Site 구분') top=r;
   if(top){ var G=[], by={}; for(r=top+1;/COUNTA/i.test(S.fx('Q'+r))||(S.C['Q'+r]&&kfTags(S.C['Q'+r],'f').length);r++) G.push(r);
@@ -2994,11 +2998,12 @@ function csExtend(S,add){
   var mc=one('mergeCells'), merge=function(r){ var e=mk('mergeCell'); e.setAttribute('ref',r); mc.appendChild(e); }, base=S.areas[S.areas.length-1], end=base.top+base.rows, first='I'+(base.top+1)+':N'+end, news=[];
   var last=Math.max.apply(null,Object.keys(S.list).map(function(k){ return S.list[k]; })), body={}, foot={}, no=+S.val('B'+last), L=last, bf=S.fx('B'+last); ['B','C','D','E','F'].forEach(function(c){ body[c]=sty(c+(last-1)); foot[c]=sty(c+last); });
   add.forEach(function(a){
-    var t=end+2, top=t+1, i, r, e=csX(a.cols-1), wide=a.cols>6; end=top+a.rows; right=Math.max(right,csColN(e)); a.t=t; news.push('I'+(top+1)+':'+(wide?e:'N')+end);
-    set('H'+t,sty('H'+(base.top-1)),0,'COUNTA($I$'+(top+1)+':$'+(wide?e:'N')+'$'+end+')'); set('H'+top,sty('H'+base.top)); merge('H'+t+':H'+top); merge('I'+t+':N'+t);
+    var ds=csDoors(a), t=end+2, top=t+1, i, r, e=csX(a.cols-1), wide=a.cols>6; end=top+a.rows; right=Math.max(right,csColN(e)); a.t=t; news.push('I'+(top+1)+':'+(wide?e:'N')+end);
+    set('H'+t,sty('H'+(base.top-1)),0,'COUNTA($I$'+(top+1)+':$'+(wide?e:'N')+'$'+end+')'+(ds.length?'-'+ds.length:'')); set('H'+top,sty('H'+base.top)); merge('H'+t+':H'+top); merge('I'+t+':N'+t);
     for(i=0;i<Math.max(6,a.cols);i++){ var c=csX(i), m=i?i<Math.max(6,a.cols)-1?'J':'N':'I'; set(c+t,sty(m+(base.top-1)),i?null:a.n); set(c+top,sty(m+base.top),i<a.cols?String.fromCharCode(65+i):null); }
     if(wide){ set('O'+t,sty('J'+(base.top-1))); set('O'+top,sty('J'+(base.top-1))); }
-    for(r=1;r<=a.rows;r++){ var q=base.top+(r===a.rows?base.rows:1); set('H'+(top+r),sty('H'+q),r); if(wide) set('O'+(top+r),sty('O'+base.top)); for(i=0;i<a.cols;i++){ var x=csX(i)+(top+r); set(x,sty((i?i<5?'J':'N':'I')+q)); L++; no++; set('B'+L,body.B,no,bf?csShift(bf,'B'+last,'B'+L):null); set('C'+L,body.C,a.n); set('D'+L,body.D,'','IF('+x+'="","",'+x+')'); set('E'+L,body.E); set('F'+L,body.F); S.list[x]=L; } }
+    for(r=1;r<=a.rows;r++){ var q=base.top+(r===a.rows?base.rows:1); set('H'+(top+r),sty('H'+q),r); if(wide) set('O'+(top+r),sty('O'+base.top)); for(i=0;i<a.cols;i++){ var x=csX(i)+(top+r); set(x,sty((i?i<5?'J':'N':'I')+q)); if(csDoorAt(ds,i,r)) continue; L++; no++; set('B'+L,body.B,no,bf?csShift(bf,'B'+last,'B'+L):null); set('C'+L,body.C,a.n); set('D'+L,body.D,'','IF('+x+'="","",'+x+')'); set('E'+L,body.E); set('F'+L,body.F); S.list[x]=L; } }
+    ds.forEach(function(d){ var p=csX(d.c1)+(top+d.r1); set(p,sty(p),'출입문'); if(d.a!==d.b) merge(p+':'+csX(d.c2)+(top+d.r2)); });
     if(wide) S.wide={a:S.wide?S.wide.a:t,b:end,c:Math.max(S.wide?S.wide.c:0,csColN(e))};
     S.areas.push({n:a.n,top:top,rows:a.rows,cols:a.cols});
   });
@@ -3024,7 +3029,7 @@ function csCalc(S,keep){
   var memo={}, num=function(c){ return c.length*100+c.charCodeAt(c.length-1); }, rng=function(a,b){ var p=a.match(/([A-Z]+)(\d+)/), q=b.match(/([A-Z]+)(\d+)/), o=[]; for(var r=+p[2];r<=Math.min(+q[2],6000);r++) for(var c=csColN(p[1]);c<=csColN(q[1]);c++) o.push(csColL(c)+r); return o; };
   var get=function(a){ if(a in memo) return memo[a]; var f=S.fx(a).replace(/\$/g,''), m, v; memo[a]=null;
     if(!f) v=S.val(a); else if(m=f.match(/^COUNTIF\(([A-Z]+\d+):([A-Z]+\d+),([A-Z]+\d+)\)$/)){ var t=S.val(m[3]); v=rng(m[1],m[2]).filter(function(q){ return S.val(q)===t; }).length; }
-    else if(m=f.match(/^COUNTA\(([A-Z]+\d+):([A-Z]+\d+)\)$/)) v=rng(m[1],m[2]).filter(function(q){ return S.val(q)!==''; }).length;
+    else if(m=f.match(/^COUNTA\(([A-Z]+\d+):([A-Z]+\d+)\)(?:-(\d+))?$/)) v=rng(m[1],m[2]).filter(function(q){ return S.val(q)!==''; }).length-(+m[3]||0);
     else if(m=f.match(/^SUM\(([A-Z]+\d+):([A-Z]+\d+)\)$/)) v=rng(m[1],m[2]).reduce(function(s,q){ return s+(+get(q)||0); },0);
     else if(/^[A-Z]+\d+(\+[A-Z]+\d+)*$/.test(f)) v=f.split('+').reduce(function(s,q){ return s+(+get(q)||0); },0); else return memo[a]=S.val(a);
     memo[a]=v; if(f) keep(a,v); return v; };
