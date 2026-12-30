@@ -1879,7 +1879,7 @@ function importCsa(token, d) {
       if (v2 && i.st && !st.some(x => x.n === i.st)) return { ok: false, message: no + ': 없는 상태입니다. (' + String(i.st).slice(0, 20) + ')' };
       if (seen[no]) return { ok: false, message: no + '이(가) 엑셀에 두 번 있습니다. 한 곳을 지우고 다시 올려 주십시오.' }; if (cell[at]) return { ok: false, message: at + ' 칸에 ' + cell[at] + '와(과) ' + no + '이(가) 겹칩니다.' }; seen[no] = 1; cell[at] = no;
     }
-    const L = csaRows_(), stay = x => v2 && !okA[x.r[CS.AREA]], dup = L.find(x => stay(x) && seen[x.r[CS.NO]]); if (dup) return { ok: false, message: dup.r[CS.NO] + '은(는) ' + csaLoc_(csaState_(dup.r)) + '에 이미 있습니다.' };
+    const L = csaRows_(), stay = x => v2 && !okA[x.r[CS.AREA]];   // 엑셀에 넣지 않은 창고에 있던 번호가 엑셀에 있으면 옮긴 것으로 봄 (아래에서 이동으로 기록)
     if (v2 && Array.isArray(d.stock) && d.stock.length) { const q = csaStockPut_(d.stock, u); if (!q.ok) return q; }
     if (!v2) {
       csaAreaPut_(areas.map(a => ({ n: a.n, rows: a.rows, cols: a.cols, door: a.door || '' })));
