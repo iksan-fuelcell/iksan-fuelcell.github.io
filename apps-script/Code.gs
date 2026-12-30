@@ -1664,7 +1664,7 @@ function getForkPhoto(token, id, after, i) {
 }
 
 /* ===================== CSA 현황 =====================
- * 배치도는 처음 한 번 일일 엑셀에서 읽고, 그 뒤로는 앱이 원본임. 직원이 이동·상태 변경·입고·출고를 등록하고, 관리자는 완성된 일일재고 엑셀을 내려받음
+ * 배치도는 처음 한 번 일일 엑셀에서 읽고, 그 뒤로는 앱이 원본임. 직원이 이동·상태 변경·입고·반출을 등록하고, 관리자는 완성된 일일재고 엑셀을 내려받음
  * [CSA구역]·[CSA상태]: 배치도와 상태 / [CSA현황]: 지금 있는 CSA / [CSA기록]: 모든 변경 (이전·이후를 함께 남겨 지난 날짜의 현황을 되돌려 계산함)
  * [기타재고]: CSA가 아닌 재고 표. 한 줄에 숫자 한 칸 (표, 줄, 칸, 수량, 합계 이름) / [기타재고기록]: 바꾸기 전 숫자 */
 const CS = { ID: 0, NO: 1, AREA: 2, SLOT: 3, ST: 4, MEMO: 5, AT: 6, WHO: 7, LIVE: 8 }, CSCOLS = 9;
@@ -1756,7 +1756,7 @@ function getCsaDay(token, day) {
   for (let i = L.length - 1; i >= 0 && L[i][CL.AT].slice(0, 10) > day; i--) { if (L[i][CL.A]) now[L[i][CL.CID]] = JSON.parse(L[i][CL.A]); else delete now[L[i][CL.CID]]; }
   return { ok: true, day: day, items: Object.keys(now).map(k => now[k]), log: L.filter(r => r[CL.AT].slice(0, 10) === day).map(csaLogOut_), stock: csaStockDay_(day) };
 }
-/** op: in 입고 {no, area, slot, st, site, memo} / move 이동 {id, area, slot, st} / edit 상태·메모·번호 {id, st, memo, no} / out 출고 {id, site, memo}. was = 화면에서 보던 위치와 상태 */
+/** op: in 입고 {no, area, slot, st, site, memo} / move 이동 {id, area, slot, st} / edit 상태·메모·번호 {id, st, memo, no} / out 반출 {id, site, memo}. was = 화면에서 보던 위치와 상태 */
 function saveCsa(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   d = d || {}; const op = String(d.op), cache = CacheService.getScriptCache(), cid = 'cs_' + String(d.cid || '').slice(0, 40); if (['in', 'move', 'edit', 'out'].indexOf(op) < 0) return { ok: false, message: '다시 시도해 주십시오.' };
@@ -1766,7 +1766,7 @@ function saveCsa(token, d) {
   try {
     if (d.cid && cache.get(cid)) return { ok: true };
     const L = csaRows_(), x = op === 'in' ? null : L.find(y => y.id === String(d.id)), old = x ? csaState_(x.r) : null, no = String(d.no == null ? '' : d.no).toUpperCase().replace(/\s+/g, '');
-    if (op !== 'in' && !x) return { ok: false, stale: true, message: '이미 출고되었거나 없는 CSA입니다.' };
+    if (op !== 'in' && !x) return { ok: false, stale: true, message: '이미 반출되었거나 없는 CSA입니다.' };
     if (x && d.was != null && String(d.was) !== [old.area, old.slot, old.st].join('|')) return { ok: false, stale: true, message: x.r[CS.WHO] + '님이 먼저 바꾸었습니다. 바뀐 내용을 확인해 주십시오.' };
     const b = op === 'out' ? null : Object.assign({}, old || {});
     if (op === 'in' || (op === 'edit' && d.no != null)) {
@@ -1787,7 +1787,7 @@ function saveCsa(token, d) {
     if (op === 'edit' && ['no', 'st', 'memo'].every(k => b[k] === old[k])) return { ok: true };
     const at = stamp_(), sh = csaSheet_(), id = x ? x.id : nextId_(sh), row = b ? [id, txt_(b.no), txt_(b.area), b.slot, txt_(b.st), txt_(b.memo), txt_(at), txt_(u.s.name), 'Y'] : null;
     if (!x) sh.appendRow(row); else if (b) sh.getRange(x.row, 1, 1, CSCOLS).setValues([row]); else sh.getRange(x.row, CS.AT + 1, 1, 3).setValues([[txt_(at), txt_(u.s.name), 'N']]);
-    const kind = { in: '입고', move: '이동', out: '출고', edit: b && old && b.st !== old.st ? '상태' : '수정' }[op], lg = csaLogSheet_();
+    const kind = { in: '입고', move: '이동', out: '반출', edit: b && old && b.st !== old.st ? '상태' : '수정' }[op], lg = csaLogSheet_();
     lg.appendRow(csaLogRow_(Math.max(1, lg.getLastRow()), at, kind, old, b, op === 'in' || op === 'out' ? site : '', op === 'move' ? '' : op === 'edit' && b.no !== old.no ? '번호 수정: ' + old.no + ' → ' + b.no : memo, u, id));
     if (d.cid) cache.put(cid, '1', 21600);
     return { ok: true, id: String(id) };
@@ -1851,7 +1851,7 @@ function importCsa(token, d) {
     items.forEach(i => { const x = have[i.no], a = x ? csaState_(x.r) : null, b = { no: String(i.no), area: i.area, slot: i.slot, st: String(i.st || ''), memo: i.memo != null ? String(i.memo).trim().slice(0, 200) : a ? a.memo : '' }, k = x ? x.id : id++, same = a && ['area', 'slot', 'st', 'memo'].every(q => a[q] === b[q]);
       if (!same) note(a, b, k); rows.push([k, txt_(b.no), txt_(b.area), b.slot, txt_(b.st), txt_(b.memo), txt_(same ? x.r[CS.AT] : at), txt_(same ? x.r[CS.WHO] : u.s.name), 'Y']); });
     L.filter(x => !seen[x.r[CS.NO]]).forEach(x => { const r = x.r; if (stay(x)) { rows.push([x.id, txt_(r[1]), txt_(r[2]), r[3], txt_(r[4]), txt_(r[5]), txt_(r[6]), txt_(r[7]), 'Y']); return; } note(csaState_(r), null, x.id); });
-    /* 번호가 다시 쓰이지 않도록 출고된 줄도 남김 */
+    /* 번호가 다시 쓰이지 않도록 반출된 줄도 남김 */
     const gone = csaBody_(sh, CSCOLS).filter(r => r[0] && !rows.some(q => String(q[0]) === r[0])).map(r => [Number(r[0]), txt_(r[1]), txt_(r[2]), r[3], txt_(r[4]), txt_(r[5]), txt_(r[6]), txt_(r[7]), 'N']);
     csaPut_(sh, rows.concat(gone), CSCOLS);
     if (log.length) lg.getRange(lg.getLastRow() + 1, 1, log.length, CLCOLS).setValues(log);

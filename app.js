@@ -2777,7 +2777,7 @@ function fkXlsx(fk,pics){
 function fkLines(s,n){ return String(s).split('\n').reduce(function(a,l){ var w=0; for(var i=0;i<l.length;i++) w+=l.charCodeAt(i)>255?2:1.1; return a+Math.max(1,Math.ceil(w/n)); },0); }
 
 /* =====================================================================
-   CSA 현황 (현장 앱): 창고 목록 → 창고를 누르면 배치도 → 칸에서 바로 입고·이동·상태 변경·출고
+   CSA 현황 (현장 앱): 창고 목록 → 창고를 누르면 배치도 → 칸에서 바로 입고·이동·상태 변경·반출
    · 창고 이름과 CSA 번호, 기타 재고 표는 모두 시트에 있고 코드에는 넣지 않음 (공개 저장소)
    · 앱이 원본임. 관리자는 완성된 일일재고 엑셀을 내려받고, PC에서 고친 엑셀은 다시 올려 반영할 수 있음
    ===================================================================== */
@@ -2841,7 +2841,7 @@ function csMapHtml(){
   h+='<div class="card cs-m'+(csMv?' mv':'')+'" id="csM" data-n="'+(a.cols+lf+rt)+'" data-r="'+(a.rows+up+dn)+'" style="--c:'+cl.join(' ')+'"><span class="k" style="grid-column:1;grid-row:1"></span>'; for(c=0;c<a.cols;c++) h+='<span class="t'+g5(c,0)+'" style="grid-column:'+(c+2+lf)+';grid-row:1">'+L(c)+'</span>';
   ds.forEach(function(d){ h+='<div class="dr'+g5(d.c2,d.r2)+(d.r2-d.r1>d.c2-d.c1?' v':'')+'" style="'+at(d.c1,d.r1,d.c2,d.r2)+'">'+esc(d.t)+'</div>'; });
   for(r=1;r<=a.rows;r++){ h+='<span class="l'+g5(-1,r)+'" style="grid-column:1;grid-row:'+(r+1+up)+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,r)) continue; var k=L(c)+r, x=by[k], z5=g5(c,r), ps=at(c,r); h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+z5+'" style="'+ps+';'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st)+'"><s>'+esc(x.no)+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" style="'+ps+'" aria-label="'+k+' 빈칸"><s>＋</s></button>'; } }
-  return h+'</div><p class="muted" style="margin-top:10px;line-height:1.6">빈칸을 누르면 새 CSA를 적고, CSA를 누르면 이동·상태 변경·출고를 합니다.</p>';
+  return h+'</div><p class="muted" style="margin-top:10px;line-height:1.6">빈칸을 누르면 새 CSA를 적고, CSA를 누르면 이동·상태 변경·반출을 합니다.</p>';
 }
 /* 배치도 확대·축소: 칸 너비(px)를 구역마다 기억. 버튼, 두 손가락, Ctrl+휠. 글자가 안 보일 만큼 작으면 누른 자리를 확대함 */
 var csZ={}, csPos={}, csFull=false;
@@ -2897,7 +2897,7 @@ function csIn(area,slot){
 }
 function csOpenItem(x){
   if(!x) return; var row=function(k,v){ return v?'<div class="cs-r"><span>'+k+'</span><b>'+esc(v)+'</b></div>':''; };
-  var m=modal('<div class="cs-vh"><h2>'+esc(x.no)+'</h2>'+csChip(x.st)+'</div>'+row('위치',x.area+' '+x.slot)+row('메모',x.memo)+row('마지막 변경',x.at+' · '+x.who)+'<div class="cs-ac"><button class="btn" id="ciM">이동</button><button class="btn ghost" id="ciS">상태 변경</button><button class="btn ghost" id="ciO">출고</button></div><div id="ciL"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+  var m=modal('<div class="cs-vh"><h2>'+esc(x.no)+'</h2>'+csChip(x.st)+'</div>'+row('위치',x.area+' '+x.slot)+row('메모',x.memo)+row('마지막 변경',x.at+' · '+x.who)+'<div class="cs-ac"><button class="btn" id="ciM">이동</button><button class="btn ghost" id="ciS">상태 변경</button><button class="btn ghost" id="ciO">반출</button></div><div id="ciL"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
   $('ciM').onclick=function(){ m.close(); csTab='map'; csMv=x.id; csArea=null; csQ=''; csDraw(); window.scrollTo(0,0); };
   $('ciS').onclick=function(){ m.close(); csEdit(x); }; $('ciO').onclick=function(){ m.close(); csOut(x); };
   call('getCsaLog',token,{id:x.id}).then(function(r){ var e=m.el.querySelector('#ciL'); if(e&&r.ok&&r.list.length) e.innerHTML='<label class="f">지난 기록</label><div class="cs-lg">'+r.list.slice(0,8).map(function(q){ return csLogRow(q,true); }).join('')+'</div>'; }).catch(function(){});
@@ -2913,8 +2913,8 @@ function csEdit(x){
   $('hG').onclick=function(){ var no=num(), d={op:'edit',id:x.id,st:st,memo:$('cfM').value,was:csWas(x),cid:cid}; if(!no){ $('hE').textContent='CSA 번호를 입력해 주십시오.'; return; } if(no!==x.no) d.no=no; csEnd(this,$('hE'),d,m,'저장했습니다.'); };
 }
 function csOut(x){
-  var cid=newCid(), m=modal('<h2>'+esc(x.no)+' 출고</h2><p class="kinfo">배치도에서 빠지고 기록은 남습니다.</p><label class="f" for="cfE">보내는 Site (선택)</label><input class="inp" id="cfE" list="cfSl" maxlength="40" autocomplete="off">'+csSites()+'<label class="f" for="cfM">메모 (선택)</label><input class="inp" id="cfM" maxlength="200" placeholder="폐기, 공정 투입 등"><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG">출고</button></div>',{locked:true,nofocus:true});
-  $('hX').onclick=function(){ m.close(); }; $('hG').onclick=function(){ csEnd(this,$('hE'),{op:'out',id:x.id,site:$('cfE').value,memo:$('cfM').value,was:csWas(x),cid:cid},m,x.no+'을(를) 출고했습니다.'); };
+  var cid=newCid(), m=modal('<h2>'+esc(x.no)+' 반출</h2><p class="kinfo">배치도에서 빠지고 기록은 남습니다.</p><label class="f" for="cfE">보내는 Site (선택)</label><input class="inp" id="cfE" list="cfSl" maxlength="40" autocomplete="off">'+csSites()+'<label class="f" for="cfM">메모 (선택)</label><input class="inp" id="cfM" maxlength="200" placeholder="폐기, 공정 투입 등"><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG">반출</button></div>',{locked:true,nofocus:true});
+  $('hX').onclick=function(){ m.close(); }; $('hG').onclick=function(){ csEnd(this,$('hE'),{op:'out',id:x.id,site:$('cfE').value,memo:$('cfM').value,was:csWas(x),cid:cid},m,x.no+'을(를) 반출했습니다.'); };
 }
 /* 구역 추가·설정 (관리자) */
 function csAreaForm(a){
@@ -3044,9 +3044,9 @@ function csXlsx(d,inc){
     var sc=one&&t.sum?9:t.sum?9+off+nC:0, fc=9+off+(one&&t.sum?1:0); if(!one) N.set(9,r3,'구분',SB); if(sc) N.set(sc,r3,t.sum,SB); t.cols.forEach(function(c,i){ N.set(fc+i,r3,c,SB); meta.lab.push([csColL(fc+i)+r3,c]); }); r3++; var a=r3, S=function(R,C){ return R.reduce(function(s,y){ return C.reduce(function(p,c){ return p+(+(t.v[y+'|'+c]||{}).v||0); },s); },0); };
     t.rows.forEach(function(y){ if(!one){ N.set(9,r3,y,TX); meta.lab.push(['I'+r3,y]); } t.cols.forEach(function(c,i){ var x=t.v[y+'|'+c], v=x?x.v:''; N.set(fc+i,r3,v===''?'':+v,IN); if(x) meta.stock.push([csColL(fc+i)+r3,x.t,x.r,x.c]); }); if(sc) N.set(sc,r3,S([y],t.cols),SUM,'SUM('+csColL(fc)+r3+':'+csColL(fc+nC-1)+r3+')'); r3++; });
     if(t.sum&&!one){ N.set(9,r3,'합계',SUM); t.cols.concat(['']).forEach(function(c,i){ var k=csColL(fc+i); N.set(fc+i,r3,S(t.rows,c?[c]:t.cols),SUM,'SUM('+k+a+':'+k+(r3-1)+')'); }); r3++; } r3++; });
-  r=Math.max(e1,r2+2,r3+1); N.box(2,r,14,r,'CSA 출하',HD); r++; [[2,2,'Site 구분'],[3,3,'반출'],[4,4,'반입'],[5,8,'반출 CSA'],[9,14,'반입 CSA']].forEach(function(h){ N.box(h[0],r,h[1],r,h[2],SB); }); r++;
-  var by={}, ks=[]; d.log.slice().reverse().forEach(function(z){ if(z.kind!=='입고'&&z.kind!=='출고') return; if(!areas.some(function(a){ return (z.from||z.to).indexOf(a.n+' ')===0; })) return; var k=z.site||'Site 안 적음'; if(!by[k]){ by[k]={o:[],i:[]}; ks.push(k); } by[k][z.kind==='출고'?'o':'i'].push(z.no); });
-  while(ks.length<5) ks.push(''); ks.forEach(function(k){ var b=by[k]||{o:[],i:[]}, nl=Math.max(Math.ceil(b.o.length/5),Math.ceil(b.i.length/8),1); N.H[r]=Math.max(20,nl*15+4); N.set(2,r,k,TX); N.set(3,r,b.o.length||'',{f:0}); N.set(4,r,b.i.length||'',{f:0}); N.box(5,r,8,r,b.o.join(', '),{a:'left',w:1}); N.box(9,r,14,r,b.i.join(', '),{a:'left',w:1}); r++; });
+  r=Math.max(e1,r2+2,r3+1); N.box(2,r,14,r,'CSA 입고·반출',HD); r++; [[2,2,'Site 구분'],[3,3,'입고'],[4,4,'반출'],[5,8,'입고 CSA'],[9,14,'반출 CSA']].forEach(function(h){ N.box(h[0],r,h[1],r,h[2],SB); }); r++;
+  var by={}, ks=[]; d.log.slice().reverse().forEach(function(z){ if(z.kind!=='입고'&&z.kind!=='반출') return; if(!areas.some(function(a){ return (z.from||z.to).indexOf(a.n+' ')===0; })) return; var k=z.site||'Site 안 적음'; if(!by[k]){ by[k]={o:[],i:[]}; ks.push(k); } by[k][z.kind==='반출'?'o':'i'].push(z.no); });
+  while(ks.length<5) ks.push(''); ks.forEach(function(k){ var b=by[k]||{o:[],i:[]}, nl=Math.max(Math.ceil(b.i.length/5),Math.ceil(b.o.length/8),1); N.H[r]=Math.max(20,nl*15+4); N.set(2,r,k,TX); N.set(3,r,b.i.length||'',{f:0}); N.set(4,r,b.o.length||'',{f:0}); N.box(5,r,8,r,b.i.join(', '),{a:'left',w:1}); N.box(9,r,14,r,b.o.join(', '),{a:'left',w:1}); r++; });
   H.set(1,1,JSON.stringify(meta),{n:1,a:'left'}); cs.st.forEach(function(s,i){ H.set(2,i+1,s.n,{n:1}); }); areas.forEach(function(a,i){ H.set(3,i+1,a.n,{n:1}); });
   return {b:B.blob([['상태목록',ref(CSH)+'$B$1:$B$'+cs.st.length],['위치목록',ref(CSH)+'$C$1:$C$'+areas.length],['_xlnm.Print_Titles',ref(CSL)+'$4:$4',2],['_xlnm.Print_Area',ref(CSL)+'$A$1:$F$'+(r0+items.length+4),2],['_xlnm.Print_Area',ref(CSP)+'$A$1:$'+csColL(4+most)+'$'+(P.last=Math.max.apply(null,Object.keys(P.C))),1],['_xlnm._FilterDatabase',ref(CSL)+'$A$4:$F$'+rz,2,1]]),skip:skip};
 }
