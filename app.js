@@ -107,6 +107,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function store(){ if(window.SAMPLE) return SAMPLE.store; try{return window.localStorage;}catch(e){return null;}}
 /* '로그인 상태 유지'를 안 골라도 새로고침에는 로그인이 유지되도록 (창/탭을 닫으면 사라짐) */
 function sstore(){ if(window.SAMPLE) return SAMPLE.sstore; try{return window.sessionStorage;}catch(e){return null;}}
+/* 인터넷이 끊겨 실패했는데 따로 처리하지 않은 곳: 안내하고, 눌러서 멈춘 단추를 다시 누를 수 있게 함 */
+var offBtn=[], offAt=0;
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('button'), t=b&&b.innerHTML; if(b&&!b.disabled) setTimeout(function(){ if(b.disabled&&b.isConnected){ offBtn=offBtn.filter(function(x){ return x[0].isConnected&&x[0].disabled&&x[0]!==b; }); offBtn.push([b,t]); } },0); },true);
+window.addEventListener('unhandledrejection',function(e){
+  var r=e.reason||{}, m=String(r.message||r); if(!(r.name==='AbortError'||/^HTTP \d/.test(m)||(r.name==='TypeError'&&/fetch|network|load failed/i.test(m)))) return;
+  e.preventDefault(); loading(false); offBtn.forEach(function(x){ if(x[0].isConnected&&x[0].disabled){ x[0].disabled=false; x[0].innerHTML=x[1]; } }); offBtn=[];
+  if(Date.now()-offAt>3000){ offAt=Date.now(); toast('인터넷 연결을 확인한 뒤 다시 눌러 주십시오.'); }
+});
 function loading(on){$('loading').classList.toggle('hidden',!on);}
 function toast(msg){var t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove();},2200);}
 function fmtNum(v,unit){ if(v==null) return '-'; var d=(unit==='%'||Math.abs(v)<10&&v%1)?1:0; return Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:v%1?d:0}); }
@@ -771,7 +779,7 @@ function shareNotice(t,b,r){
   $('kShare').onclick=function(){ if(navigator.share){ navigator.share({title:t,text:text}).catch(function(){}); } else { copyText(text); toast('내용이 복사되었습니다.'); } };
   $('kCopy').onclick=function(){ copyText(text); toast('내용이 복사되었습니다.'); };
 }
-function copyText(t){ try{ navigator.clipboard.writeText(t); }catch(e){ var a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); } }
+function copyText(t){ var old=function(){ var a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }; try{ navigator.clipboard.writeText(t).catch(old); }catch(e){ old(); } }
 function linkify(t){ return esc(t).replace(/https?:\/\/[^\s<]+/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>';}); }
 function reload(r){ var q=++siteSeq; loading(true); call('getSiteData',token,FIELD?'field':'team').then(function(x){ loading(false); if(q!==siteSeq) return; if(x.ok){ D=compat(x); saveShell(); buildChrome(); } go(r); }).catch(function(){loading(false);toast('화면을 새로 고치지 못했습니다. 잠시 후 다시 시도해 주십시오.');}); }
 function modal(inner,opts){
@@ -820,9 +828,10 @@ function openPwChange(forced){
     if(n1!==n2){$('cErr').textContent='새 비밀번호가 일치하지 않습니다.';return;}
     this.disabled=true;
     call('changePassword',token,o,n1).then(function(r){
+      if(!$('cSend')){ toast(r.ok?'비밀번호가 변경되었습니다.':r.message); return; }
       if(!r.ok){ $('cSend').disabled=false; if(r.expired){mdl.close();logout();toast(r.message);return;} $('cErr').textContent=r.message; return; }
       mdl.close(); lastPw=''; toast('비밀번호가 변경되었습니다.'); if(forced) enter();
-    }).catch(function(){$('cErr').textContent='서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주십시오.';$('cSend').disabled=false;});
+    }).catch(function(){ if(!$('cErr')) return; $('cErr').textContent='서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주십시오.';$('cSend').disabled=false;});
   };
 }
 
@@ -838,9 +847,10 @@ function renderAdmin(){
   $('main').innerHTML=h;
   document.querySelectorAll('[data-at]').forEach(function(b){ b.onclick=function(){ adminTab=b.dataset.at; renderAdmin(); }; });
   call('listUsers',token).then(function(r){
+    if(!$('aBody')) return;
     if(!r.ok){ $('aBody').innerHTML='<div class="card empty">'+esc(r.message)+'</div>'; return; }
     adminData=r; ({users:adminUsers,add:adminAdd,roles:adminRoles})[adminTab]();
-  }).catch(function(){ $('aBody').innerHTML='<div class="card empty">불러오지 못했습니다.</div>'; });
+  }).catch(function(){ if($('aBody')) $('aBody').innerHTML='<div class="card empty">불러오지 못했습니다.</div>'; });
 }
 var userFilter='전체', userQ='';
 function adminUsers(){
@@ -938,9 +948,9 @@ function openMyInfo(){
     '<button class="btn ghost full danger" id="mOut" style="margin-top:10px;height:46px">로그아웃</button>');
   $('mPw').onclick=function(){ mdl.close(); openPwChange(false); };
   $('mOut').onclick=function(){ mdl.close(); logout(); };
-  $('mSave').onclick=function(){ var e=$('mE').value.trim(); this.disabled=true;
-    call('saveMyInfo',token,{email:e,mail:$('mM').checked}).then(function(r){ if(!r.ok){$('mErr').textContent=r.message;$('mSave').disabled=false;return;}
-      D.me={email:e,mail:$('mM').checked&&!!e}; mdl.close(); toast('저장되었습니다.'); }); };
+  $('mSave').onclick=function(){ var e=$('mE').value.trim(), on=$('mM').checked; this.disabled=true;
+    call('saveMyInfo',token,{email:e,mail:on}).then(function(r){ if(!D) return; if(!r.ok){ if(!$('mErr')){ toast(r.message); return; } $('mErr').textContent=r.message;$('mSave').disabled=false;return;}
+      D.me={email:e,mail:on&&!!e}; mdl.close(); toast('저장되었습니다.'); }); };
 }
 
 /* =====================================================================
@@ -1541,7 +1551,7 @@ function drawXList(){
   if($('xPa')) $('xPa').onclick=function(){ xPk=xPk.length===may.length?[]:may.map(function(x){ return x.id; }); drawXList(); };
   if($('xPd')) $('xPd').onclick=function(){ xDelMany(may.filter(function(x){ return xPk.indexOf(x.id)>=0; }),this,''); };
   if($('xDa')) $('xDa').onclick=function(){ xDelMany(may,this,{all:'전체',in:'받은 사진',out:'보낸 사진'}[xView]); };
-  el.querySelectorAll('[data-xcp]').forEach(function(b){ b.onclick=function(){ copyText(X.items.filter(function(x){ return (x.batch||x.id)===b.dataset.xcp; })[0].memo); toast('글을 복사했습니다.'); }; });
+  el.querySelectorAll('[data-xcp]').forEach(function(b){ b.onclick=function(){ var z=X.items.filter(function(x){ return (x.batch||x.id)===b.dataset.xcp; })[0]; if(!z) return; copyText(z.memo); toast('글을 복사했습니다.'); }; });
   el.querySelectorAll('[data-xall]').forEach(function(b){ b.onclick=function(){ var its=X.items.filter(function(x){return (x.batch||x.id)===b.dataset.xall;}); dlMany(its,b); }; });
   el.querySelectorAll('[data-xdelg]').forEach(function(b){ b.onclick=function(){ var its=X.items.filter(function(x){return (x.batch||x.id)===b.dataset.xdelg;}); xDelMany(its,b,''); }; });
 }
