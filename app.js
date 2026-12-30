@@ -155,9 +155,29 @@ function shellPack(){
 function saveShell(){ if(D&&D.preview) return ''; var t=''; try{ t=shellPack(); shellBox().setItem(SHELL_KEY,JSON.stringify({at:Date.now(),d:t})); }catch(e){ clearShell(); } return t; }
 function clearShell(){ [store(),sstore()].forEach(function(b){ try{ ['field_last','team_last','work_shell'].forEach(function(k){ b.removeItem(k); }); }catch(e){} }); }
 function loadShell(){ try{ var x=JSON.parse(shellBox().getItem(SHELL_KEY)||'null'); if(!x||Date.now()-x.at>14*864e5) return null; var d=JSON.parse(x.d); return d&&d.user&&d.user.perms&&d.config?{t:x.d,d:d}:null; }catch(e){ return null; } }
+/* 새로고침해도 보던 자리 그대로: 화면을 떠날 때 보던 창고, 탭, 날짜, 위치를 적어 두고 새로고침일 때만 되돌림 (탭을 닫으면 사라짐) */
+var VIEW_KEY=FIELD?'field_view':'team_view', viewOld=null, viewT=null;
+function viewSave(){
+  var b=sstore(); if(!b) return;
+  try{ if(!D||!token||$('appView').classList.contains('hidden')){ b.removeItem(VIEW_KEY); return; }
+    b.setItem(VIEW_KEY,JSON.stringify({r:route,y:Math.round(window.scrollY),nav:bkNav,v:[csArea,csTab,csSt,csDay,/^new_/.test(hzOpen||'')?null:hzOpen,hzT,hzF,fkTab,fkYm,libOpen,libCat,stkTab,stkF,stkPast?stkPastId:null,kpiMonth,kpiCat,kxOpen,kxTab,calY,calM,calSel,adminTab,noticeOpen,postFilter,openPost]})); }catch(e){}
+}
+function viewTake(){
+  var b=sstore(), x=null, n; try{ x=JSON.parse(b.getItem(VIEW_KEY)||'null'); b.removeItem(VIEW_KEY); n=performance.getEntriesByType('navigation')[0]; }catch(e){}
+  viewOld=x&&x.v&&(document.wasDiscarded||n&&n.type==='reload')?x:null;
+}
+function viewBack(first){
+  var x=viewOld, v; viewOld=null; if(!x||x.r!==first) return; v=x.v; bkNav=x.nav||[];
+  csArea=v[0]; csTab=v[1]; csSt=v[2]; csDay=v[3]; hzRe=v[4]; hzT=v[5]; hzF=v[6]; fkTab=v[7]; fkYm=v[8]; libOpen=v[9]; libCat=v[10]; stkTab=v[11]; stkF=v[12]; stkRe=v[13]; kpiMonth=v[14]; kpiCat=v[15]; kxOpen=v[16]; kxTab=v[17]; calY=v[18]; calM=v[19]; calSel=v[20]; adminTab=v[21]; noticeOpen=v[22]; postFilter=v[23]; openPost=v[24];
+  /* 자료가 와서 화면이 길어지면 보던 위치로. 그 전에 손을 대면 그만둠 */
+  if(x.y>0){ var n=0, off=function(){ clearInterval(viewT); ['touchstart','wheel','keydown','mousedown'].forEach(function(e){ window.removeEventListener(e,off,true); }); }; ['touchstart','wheel','keydown','mousedown'].forEach(function(e){ window.addEventListener(e,off,true); });
+    viewT=setInterval(function(){ if(++n>80||route!==first){ off(); return; } if(document.documentElement.scrollHeight-window.innerHeight>=x.y-2){ window.scrollTo(0,x.y); off(); } },100); }
+}
+window.addEventListener('pagehide',viewSave);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') viewSave(); });
 function enter(){
   var sh=loadShell(), mine=token, q=++siteSeq, first=location.hash.slice(1)||'home';
-  bkNav=[];
+  bkNav=[]; viewBack(first);
   if(sh){ D=sh.d; D.posts=null; D.activity=null; D.cached=true; showApp(); go(first,true); }
   else loading(true);
   call('getSiteData',token,FIELD?'field':'team').then(function(r){
@@ -286,7 +306,7 @@ function go(r,back){
   if(r==='report'&&!can('report')) r='kpi';
   if(ids.indexOf(r)<0&&r!=='report') r=ids[0]||'none';
   if(r==='stock') stkPast=null;
-  if(r==='hazard') hzOpen=null;
+  if(r==='hazard'){ hzOpen=hzRe; hzRe=null; }
   csFull=false; document.body.classList.remove('cs-full');
   if(r==='csa'&&!back){ csArea=csMv=null; csTab='map'; csQ=csSt=''; }
   if(!back) bkPush(r);
@@ -1648,7 +1668,7 @@ function renderOrg(){
    · 저장은 휴대폰에 먼저 보관하고 뒤에서 전송 (인터넷이 끊겨도 입력이 사라지지 않음)
    · 전산 수량은 관리자에게만 옴 (서버가 직원에게는 보내지 않음)
    ===================================================================== */
-var stk=null, stkQ='', stkF='all', stkA={who:{},from:'',to:'',s:'',f:'all'}, stkTab='board', stkAF='all', stkMax=100, stkTimer=null, stkBusy=false, stkPast=null, stkDraft=null, stkSending=false, stkGen=0, STK_KEY='stk_queue';
+var stk=null, stkQ='', stkF='all', stkA={who:{},from:'',to:'',s:'',f:'all'}, stkTab='board', stkAF='all', stkMax=100, stkTimer=null, stkBusy=false, stkPast=null, stkPastId=null, stkRe=null, stkDraft=null, stkSending=false, stkGen=0, STK_KEY='stk_queue';
 var STK_EX='품번\t품명\t위치\t전산수량\nSAMPLE-001\t(연습) 육각볼트 M8\tA-01-01\t120\nSAMPLE-001\t(연습) 육각볼트 M8\tB-02-03\t80\nSAMPLE-002\t(연습) 평와셔 M8\tA-01-02\t500\nSAMPLE-003\t(연습) 가스켓\tA-02-01\t36\nSAMPLE-004\t(연습) 호스 클램프\tA-03-02\t64\nSAMPLE-005\t(연습) 커넥터\tB-01-01\t45\nSAMPLE-006\t(연습) 브래킷\tC-01-04\t18';
 /* 화면 자료를 다음에 새로 받게 함 (그사이 오던 옛 응답은 버림) */
 function stkStale(){ if(stk) stk.ver=''; stkGen++; }
@@ -1706,7 +1726,8 @@ function renderStock(){
   clearInterval(stkTimer);
   stkTimer=setInterval(function(){ if(route!=='stock'||!D){ clearInterval(stkTimer); return; } if(document.visibilityState==='visible'){ stkFlush(); ptFlush(); stkLoad(false); } },12000);
   if(stk) stkDraw();
-  stkFlush(); stkLoad(true); ptFlush(); ptLoad().catch(function(){});
+  var re=stkRe; stkRe=null;   // 새로고침 전에 지난 실사 결과를 보고 있었으면 다시 엶
+  stkFlush(); stkLoad(true).then(function(){ if(re&&stk&&stkAdmin()) return call('getStockResult',token,re).then(function(r){ if(r.ok&&route==='stock'&&!stkPast){ stkPast=r; stkPastId=re; stkPastDraw(); } }).catch(function(){}); }); ptFlush(); ptLoad().catch(function(){});
 }
 function stkLoad(showErr){
   if(stkBusy) return Promise.resolve(); stkBusy=true; var gen=stkGen;
@@ -1985,7 +2006,7 @@ function stkStartForm(b){
   view();
   function act(fn,id,after){ loading(true); call(fn,token,id).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } after(r); }).catch(function(){ loading(false); toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); }
   function reload(){ stkStale(); stk.past=[]; stkLoad(true); }
-  b.querySelectorAll('[data-kv]').forEach(function(x){ x.onclick=function(){ act('getStockResult',x.dataset.kv,function(r){ stkPast=r; stkQ=''; stkAF='all'; stkMax=100; stkPastDraw(); window.scrollTo(0,0); }); }; });
+  b.querySelectorAll('[data-kv]').forEach(function(x){ x.onclick=function(){ act('getStockResult',x.dataset.kv,function(r){ stkPast=r; stkPastId=x.dataset.kv; stkQ=''; stkAF='all'; stkMax=100; stkPastDraw(); window.scrollTo(0,0); }); }; });
   b.querySelectorAll('[data-ko]').forEach(function(x){ x.onclick=function(){ act('reopenStock',x.dataset.ko,reload); }; });
   b.querySelectorAll('[data-kd]').forEach(function(x){ x.onclick=function(){ var p=stk.past.filter(function(y){ return y.id===x.dataset.kd; })[0]; if(confirm('「'+p.title+'」 결과를 삭제하시겠습니까? 되돌릴 수 없습니다.')) act('deleteStock',p.id,reload); }; });
 }
@@ -2130,7 +2151,7 @@ function ptOpen(x){
    · 작성자와 날짜는 로그인 정보로 서버가 기록
    · 사진은 휴대폰에서 줄여서 보냄 (긴 쪽 1600px)
    ===================================================================== */
-var hz=null, hzF='open', hzOpen=null, hzMax=40, hzT='H', hzDraft={}, hzPhotoCache={};
+var hz=null, hzF='open', hzOpen=null, hzRe=null, hzMax=40, hzT='H', hzDraft={}, hzPhotoCache={};
 var HZ_TABS=[['open','조치 필요'],['done','조치 완료'],['all','전체']];
 var HZN={H:'잠재위험',S:'3정5S',M:'오불출·납입이상'};
 /* 종류마다 다른 말. t~v 는 KPI 엑셀 양식의 제목과 칸 이름 */
@@ -2836,7 +2857,7 @@ function fkLines(s,n){ return String(s).split('\n').reduce(function(a,l){ var w=
 var cs=null, csTab='map', csArea=null, csMv=null, csSt='', csQ='', csDay='', csLog=null, csSeq=0;
 ICON.csa='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.2"/><rect x="13" y="4" width="8" height="7" rx="1.2"/><rect x="3" y="13" width="8" height="7" rx="1.2"/><path d="M17 13v7M13.5 16.5h7" stroke-linecap="round"/></svg>';
 setInterval(function(){ if(D&&route==='csa'&&cs&&document.visibilityState==='visible'&&!document.querySelector('.modal')) csLoad(false); },30000);
-function renderCsa(){ if(cs) csDraw(); else $('main').innerHTML='<div class="page-h"><h1>CSA 현황</h1></div><div class="card empty">불러오는 중…</div>'; csLoad(true); }
+function renderCsa(){ if(cs) csDraw(); else $('main').innerHTML='<div class="page-h"><h1>'+esc(csTab==='map'&&csArea||'CSA 현황')+'</h1></div><div class="card empty">불러오는 중…</div>'; if(csTab==='log'&&!csLog) csLogLoad(); csLoad(true); }
 function csLoad(show){ if(csJ.length) return Promise.resolve(); var q=++csSeq;
   return call('getCsa',token).then(function(r){ if(!D||q!==csSeq) return; if(!r.ok){ if(show) toast(r.message); return; } var same=cs&&JSON.stringify(cs)===JSON.stringify(r); cs=r; if(csArea&&!(r.areas||[]).some(function(a){ return a.n===csArea; })) csArea=null; if(csMv){ var x=csGet(csMv); if(!x) csMv=null; } if(route==='csa'&&!same&&!(document.activeElement&&document.activeElement.id==='csQ')) csDraw(); })
     .catch(function(){ if(q!==csSeq||route!=='csa'||!show) return; if(cs) toast('인터넷 연결을 확인해 주십시오.'); else $('main').innerHTML='<div class="page-h"><h1>CSA 현황</h1></div><div class="card empty">불러오지 못했습니다. 인터넷 연결을 확인해 주십시오.</div>'; }); }
@@ -3061,7 +3082,7 @@ function csPick(own,done){
 /* ---------- 변경 기록 ---------- */
 function csLogRow(q,one){ var mv=q.from!==q.to; return '<div><time>'+esc(one?q.at.slice(5).replace('-','/'):q.at.slice(11))+'</time><div><b>'+(one?'':esc(q.no)+' ')+esc(q.kind)+(q.dock&&q.dock!==q.kind?' · '+esc(q.dock):'')+'</b><span>'+[!mv&&q.dock?esc(q.to):mv?(q.from&&q.to?esc(q.from)+' → '+esc(q.to):esc(q.to||q.from)):'',q.st0!==q.st1&&q.st1?(q.st0?esc(q.st0)+' → ':'')+esc(q.st1):'',q.site?'Site '+esc(q.site):'',esc(q.memo)].filter(Boolean).join('<br>')+'</span></div><small>'+esc(q.who)+'</small></div>'; }
 function csLogHtml(){ return '<div class="fk-mh"><button class="btn sm ghost" data-cd="-1" aria-label="이전 날">‹</button><b>'+esc(csDay.slice(5).replace('-','월 '))+'일</b><button class="btn sm ghost" data-cd="1" aria-label="다음 날"'+(csDay>=cs.day?' disabled':'')+'>›</button>'+(can('users')?'<button class="btn sm" id="csX">이 날 엑셀</button>':'')+'</div><div class="card">'+(!csLog?'<div class="empty">불러오는 중…</div>':csLog.length?'<div class="cs-lg">'+csLog.map(function(q){ return csLogRow(q); }).join('')+'</div>':'<div class="empty">바뀐 내용이 없습니다.</div>')+'</div>'; }
-function csLogLoad(){ var d=csDay; call('getCsaLog',token,{day:d}).then(function(r){ if(d!==csDay||route!=='csa'||csTab!=='log') return; if(!r.ok){ toast(r.message); return; } csLog=r.list; csDraw(); }).catch(function(){ toast('인터넷 연결을 확인해 주십시오.'); }); }
+function csLogLoad(){ var d=csDay; call('getCsaLog',token,{day:d}).then(function(r){ if(d!==csDay||route!=='csa'||csTab!=='log') return; if(!r.ok){ toast(r.message); return; } csLog=r.list; if(cs) csDraw(); }).catch(function(){ toast('인터넷 연결을 확인해 주십시오.'); }); }
 function csLogBind(){ document.querySelectorAll('[data-cd]').forEach(function(b){ b.onclick=function(){ csDay=new Date(Date.parse(csDay+'T00:00:00Z')+864e5*+b.dataset.cd).toISOString().slice(0,10); csLog=null; csDraw(); csLogLoad(); }; }); if($('csX')) $('csX').onclick=function(){ csDown(csDay,this); }; }
 /* ---------- 엑셀: 배치도와 목록이 있는 시트를 찾아 읽음 ---------- */
 function csOpen(buf){
@@ -3330,4 +3351,4 @@ function openWrite(){
 }
 
 /* ---------- 시작: 로그인 유지 확인 ---------- */
-(function(){ var st=store(), ss=sstore(), t=(st&&st.getItem(TOKEN_KEY))||(ss&&ss.getItem(TOKEN_KEY)); if(FIELD&&t==='guest') t=null; if(t){token=t;enter();} else clearShell(); })();
+(function(){ var st=store(), ss=sstore(), t=(st&&st.getItem(TOKEN_KEY))||(ss&&ss.getItem(TOKEN_KEY)); if(FIELD&&t==='guest') t=null; viewTake(); if(t){token=t;enter();} else { viewOld=null; clearShell(); } })();
