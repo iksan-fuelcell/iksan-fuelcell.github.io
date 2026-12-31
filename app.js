@@ -3216,7 +3216,7 @@ function csStkForm(t){
 }
 /* ---------- 일일재고 엑셀 만들기 ----------
    한 시트에 모두 넣음. 배치도 칸에 번호만 적으면 목록, 색, 위치, 수량이 수식으로 따라 바뀜. 새 CSA만 상태를 고름. 다시 올릴 때 쓰는 자리 정보는 숨긴 열(CSH부터)에 있음 */
-var CSN='일일재고', CSH=101;
+var CSN='일일재고', CSH=101, CSCH='원래 있던 CSA 상태 바꾸기';
 function csBook(){
   var fonts=[], fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'], bds=['<border><left/><right/><top/><bottom/><diagonal/></border>'], xfs=[], keys={}, idx=function(L,x){ var i=L.indexOf(x); return i<0?L.push(x)-1:i; }, B={sheets:[],dxf:[]};
   B.s=function(o){ var k=JSON.stringify(o); if(k in keys) return keys[k];
@@ -3243,7 +3243,7 @@ function csXlsx(d,inc){
   items.sort(function(a,b){ return ord[a.area]-ord[b.area]||+a.slot.slice(1)-+b.slot.slice(1)||(a.slot<b.slot?-1:1); }); items.forEach(function(x){ at[x.area+'|'+x.slot]=x; });
   /* 왼쪽 B~F: 상태별 수량, 상태 바꾸기 표, 자동으로 정렬되는 목록 / 가운데 I부터: 위치별 수량과 배치도 (I 왼쪽 시설, J 줄 번호, K부터 A칸) / 오른쪽 R부터: 기타 재고, 입고·반출 / 숨긴 CSH열부터: 자리 정보와 계산용 */
   var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, E0=X+9+most, hide=E0+8+cs.st.length, F=[], N=B.sheet(CSN,{txt:'A1:'+A(hide)+'600',one:1,a3:1,fz:3,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[8.6,R,R+11],[3,R+12,X-1],[3,X,hide,1]]});
-  var HD={b:1,c:'FFFFFF',g:ink}, SB={b:1,g:'E9EBEF'}, TX={}, SUM={b:1,g:'F4F5F7',f:0}, IN={g:'FFF8DC',f:0}, NT={n:1,a:'left',c:'5B6270',z:9}, LB={b:1,g:'E3E6EB',c:'4A5160',w:1,z:9}, HX={n:1,f:'x'}, H2={n:1,b:1,z:12,a:'left'}, day=d.day.slice(0,4)+'년 '+ +d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일', meta={v:5,day:d.day,inc:inc,stock:[],lab:[],sz:{},nw:1}; meta.e=E0; areas.forEach(function(a){ meta.sz[a.n]=a.rows; });
+  var HD={b:1,c:'FFFFFF',g:ink}, SB={b:1,g:'E9EBEF'}, TX={}, SUM={b:1,g:'F4F5F7',f:0}, IN={g:'FFF8DC',f:0}, NT={n:1,a:'left',c:'5B6270',z:9}, LB={b:1,g:'E3E6EB',c:'4A5160',w:1,z:9}, HX={n:1}, H2={n:1,b:1,z:12,a:'left'}, day=d.day.slice(0,4)+'년 '+ +d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일', meta={v:5,day:d.day,inc:inc,stock:[],lab:[],sz:{},nw:1}; meta.e=E0; areas.forEach(function(a){ meta.sz[a.n]=a.rows; });
   B.dxf=cs.st.map(function(s){ var c=csCol(s.n).slice(1); return '<dxf><font><color rgb="FF'+csInk('#'+c).replace('#fff','#FFFFFF').slice(1)+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor rgb="FF'+c+'"/></patternFill></fill></dxf>'; }); var bad=B.dxf.push('<dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFC02A15"/><bgColor rgb="FFC02A15"/></patternFill></fill></dxf>')-1, pr=1;
   var cf=function(sq,L){ return '<conditionalFormatting sqref="'+sq+'">'+L.map(function(r){ return '<cfRule type="expression" dxfId="'+r[0]+'" priority="'+(pr++)+'"><formula>'+esc(r[1])+'</formula></cfRule>'; }).join('')+'</conditionalFormatting>'; };
   var g=[], G={}; cs.st.forEach(function(s){ var k=s.grp||'CSA 상태별'; if(!G[k]){ G[k]=[]; g.push(k); } G[k].push(s); });
@@ -3254,11 +3254,11 @@ function csXlsx(d,inc){
   /* 상태 바꾸기: 번호와 상태를 적는 표. 번호로 찾으므로 목록이 다시 정렬되어도 상태가 다른 번호로 밀리지 않음 */
   var GR={b:1,f:'@',g:'FFF8DC'}, nb=B.dxf.push('<dxf><fill><patternFill patternType="solid"><fgColor rgb="FFF4F5F7"/><bgColor rgb="FFF4F5F7"/></patternFill></fill><border><left style="thin"><color rgb="FFBFC4CE"/></left><right style="thin"><color rgb="FFBFC4CE"/></right><top style="thin"><color rgb="FFBFC4CE"/></top><bottom style="thin"><color rgb="FFBFC4CE"/></bottom></border></dxf>')-1, x, hc=function(c,r){ return '$'+A(c)+'$'+r; }, hr=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+nF; }, hb=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+Math.max(2,d.items.length+1); };
   /* 새로 들어온 CSA: 번호는 자동으로 나오고 상태만 고름. 고르는 값에 번호를 함께 넣어(번호 상태) 줄이 바뀌어도 다른 번호로 밀리지 않음 */
-  var ng=function(c){ return '$'+c+'$'+n0+':$'+c+'$'+n1; }, kC=A(E0+6), sC=A(E0+7), nos=items.filter(function(x){ return !x.st; });
-  N.set(2,n0-2,'새로 들어온 CSA',H2); N.set(4,n0-2,'배치도에 적은 새 번호가 자동으로 나옵니다. 상태만 고릅니다.',NT); ['','CSA 번호','상태 고르기','메모','위치'].forEach(function(h,i){ N.set(i+2,n0-1,h,HD); });
+  var WAIT='배치도에 새 번호를 먼저 적으십시오'.replace(/ /g,'\u00a0'), ng=function(c){ return '$'+c+'$'+n0+':$'+c+'$'+n1; }, kC=A(E0+6), sC=A(E0+7), nos=items.filter(function(x){ return !x.st; });
+  N.set(2,n0-2,'새로 들어온 CSA',H2); N.set(4,n0-2,'배치도에 적은 새 번호가 저절로 나옵니다. 상태만 고릅니다.',NT); ['','CSA 번호','상태 고르기','메모','위치'].forEach(function(h,i){ N.set(i+2,n0-1,h,HD); });
   for(r=n0;r<=n1;r++){ x=nos[r-n0]; N.set(2,r,r-n0+1,{c:'5B6270',g:'F4F5F7'}); N.set(3,r,x?x.no:'',{b:1,g:'F4F5F7'},'IF($D'+r+'<>"",$'+kC+r+',IFERROR(INDEX('+fg(0)+',MATCH(COUNTBLANK($D$'+n0+':$D'+r+'),'+hr(E0+5)+',0)),""))'); N.set(4,r,'',{g:'FFF8DC'}); N.set(5,r,'',{a:'left',f:'@',g:'FFF8DC'}); N.set(6,r,x?x.area:'',{c:'5B6270',g:'F4F5F7'},'IF($C'+r+'="","",IFERROR(INDEX('+fg(1)+',MATCH($C'+r+','+fg(0)+',0)),"배치도에 없음"))');
-    N.set(E0+6,r,'',HX,'IFERROR(LEFT($D'+r+',FIND(" ",$D'+r+')-1),"")'); N.set(E0+7,r,'',HX,'IFERROR(MID($D'+r+',FIND(" ",$D'+r+')+1,60),"")'); cs.st.forEach(function(s,i){ N.set(E0+8+i,r,x?x.no+' '+s.n:'',HX,'IF($C'+r+'="","",$C'+r+'&" "&$'+A(X+1)+'$'+(i+2)+')'); }); }
-  N.set(2,t0-2,'상태 바꾸기',H2); N.set(4,t0-2,'원래 있던 CSA의 상태가 바뀌었을 때만 적습니다.',NT); ['','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,t0-1,h,HD); });
+    N.set(E0+6,r,'',HX,'IFERROR(LEFT($D'+r+',FIND(" ",$D'+r+')-1),"")'); N.set(E0+7,r,'',HX,'IFERROR(MID($D'+r+',FIND(" ",$D'+r+')+1,60),"")'); cs.st.forEach(function(s,i){ N.set(E0+8+i,r,x?x.no+' '+s.n:i?'':WAIT,HX,'IF($C'+r+'="","'+(i?'':WAIT)+'",$C'+r+'&" "&$'+A(X+1)+'$'+(i+2)+')'); }); }
+  N.set(2,t0-2,CSCH,H2); N.set(5,t0-2,'바뀐 것이 없으면 비워 둡니다.',NT); ['','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,t0-1,h,HD); });
   for(r=t0;r<=t1;r++){ N.set(2,r,r-t0+1,{c:'5B6270',g:'F4F5F7'}); N.set(3,r,'',GR); N.set(4,r,'',{g:'FFF8DC'}); N.set(5,r,'',{a:'left',f:'@',g:'FFF8DC'}); N.set(6,r,'',{c:'5B6270',g:'F4F5F7'},'IF($C'+r+'="","",IFERROR(INDEX('+fg(1)+',MATCH($C'+r+','+fg(0)+',0)),"배치도에 없음"))'); }
   /* CSA 목록: 배치도에 적힌 순서(창고, 줄, 칸)대로 자동으로 나옴 */
   N.set(2,r0-2,'CSA 목록',H2); N.set(4,r0-2,'배치도 순서대로 자동 정렬됩니다. 여기는 고치지 않습니다.',NT); ['No','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,r0-1,h,HD); });
@@ -3303,7 +3303,7 @@ function csXlsx(d,inc){
   /* 그날의 상·하역 (있을 때만) */
   var dq=(d.docks||[]).filter(function(z){ return areas.some(function(a){ return z.loc.indexOf(a.n+' ')===0; }); }), w6=[2,2,2,4,2]; if(dq.length){ r++; N.box(R,r,R+11,r,'CSA 상·하역',HD); r++; ln(w6,['시각','구분','CSA 번호','위치','이름'],SB); r++;
     dq.forEach(function(z){ ln(w6,[z.at.slice(11),z.k,z.no,z.loc,z.who],{f:'@'}); r++; }); }
-  N.set(X,1,JSON.stringify(meta),HX);
+  N.set(X,1,JSON.stringify(meta),{n:1,f:'x'});   // 고르는 목록에 쓰는 칸(HX)에는 이 서식을 쓰지 않음: 엑셀에서 목록까지 빈칸으로 보임
   return {b:B.blob([['_xlnm.Print_Area',CSN+'!$A$1:$'+A(R+11)+'$'+Math.max(r0+items.length+11,e2,r),0]]),skip:skip};
 }
 /* 앱에서 내려받은 일일재고 엑셀 읽기 */
@@ -3311,8 +3311,8 @@ function csMeta(W){ var m=null; Object.keys(W.T).forEach(function(n){ var v=W.T[
 function csRead2(W){
   var meta=csMeta(W), S=meta.S, hr=0, col={}, L=[], T={}, seen={}, miss=[], no, fix=csNoFix, last=Math.max.apply(null,Object.keys(S.R).map(Number)), r, c;
   if(meta.v===5){ var e=meta.e, t=0; for(r=2;r<=last;r++){ no=fix(S.val(csColL(e+1)+r)); if(no) T[no]={st:S.val(csColL(e+2)+r),memo:S.val(csColL(e+3)+r)}; }
-    var nr=0; for(r=1;r<=last&&S.val('B'+r)!=='상태 바꾸기';r++){ if(S.val('B'+r)==='새로 들어온 CSA') nr=r; var dv=nr&&r>nr+1?S.val('D'+r):'', sp=dv.indexOf(' '); if(sp>0&&(no=fix(dv.slice(0,sp)))) T[no]={st:dv.slice(sp+1),memo:S.val('E'+r)}; }
-    for(r=1;r<=last;r++){ if(S.val('B'+r)==='상태 바꾸기'){ t=r+2; break; } } if(!t) throw new Error('상태 바꾸기 표를 찾지 못했습니다. 표의 제목은 그대로 두어 주십시오.');
+    var nr=0, chg=function(r){ var v=S.val('B'+r); return v===CSCH||v==='상태 바꾸기'; }; for(r=1;r<=last&&!chg(r);r++){ if(S.val('B'+r)==='새로 들어온 CSA') nr=r; var dv=nr&&r>nr+1?S.val('D'+r):'', sp=dv.indexOf(' '); if(sp>0&&(no=fix(dv.slice(0,sp)))) T[no]={st:dv.slice(sp+1),memo:S.val('E'+r)}; }
+    for(r=1;r<=last;r++){ if(chg(r)){ t=r+2; break; } } if(!t) throw new Error('상태 바꾸기 표를 찾지 못했습니다. 표의 제목은 그대로 두어 주십시오.');
     for(r=t;r<=last&&S.val('B'+r)!=='CSA 목록';r++){ no=fix(S.val('C'+r)); if(!no) continue; T[no]=T[no]||{st:'',memo:''}; if(S.val('D'+r)) T[no].st=S.val('D'+r); if(S.val('E'+r)) T[no].memo=S.val('E'+r); } }
   else {
   for(r=1;r<80&&!hr;r++) if([2,3,4,5,6,7].some(function(c){ return S.val(csColL(c)+r)==='CSA 번호'; })) hr=r; if(!hr) throw new Error('CSA 목록의 제목 줄을 찾지 못했습니다.'); for(c=2;c<8;c++) col[S.val(csColL(c)+hr)]=csColL(c); ['상태','메모'].forEach(function(k){ if(!col[k]) throw new Error('CSA 목록에 '+k+' 칸이 없습니다.'); });
