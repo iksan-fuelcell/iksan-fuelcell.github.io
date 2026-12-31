@@ -180,22 +180,25 @@ function checkPw_(stored, pw) {
 
 /* ===================== 사용자 / 권한 탭 ===================== */
 // 사용자 탭: A 사번 | B 비밀번호 | C 이름 | D 권한 | E 상태 | F 소속 | G 가입일 | H 최근로그인 | I 이메일 | J 공지메일(Y/N)
-const U = { SABUN: 0, PW: 1, NAME: 2, ROLE: 3, STATUS: 4, DEPT: 5, JOINED: 6, LAST: 7, EMAIL: 8, MAIL: 9 };
-const UCOLS = 10;
+const U = { SABUN: 0, PW: 1, NAME: 2, ROLE: 3, STATUS: 4, DEPT: 5, JOINED: 6, LAST: 7, EMAIL: 8, MAIL: 9, CHAT: 10 };
+const UCOLS = 11;
 function userSheet_() {
   const sh = sheet_(SHEET.USER);
   if (sh.getMaxColumns() < UCOLS) sh.insertColumnsAfter(sh.getMaxColumns(), UCOLS - sh.getMaxColumns());
-  if (String(sh.getRange(1, 5).getValue()) !== '상태' || String(sh.getRange(1, 9).getValue()) !== '이메일') {
-    sh.getRange(1, 1, 1, UCOLS).setValues([['사번', '비밀번호 (최초 비밀번호 입력 → 첫 로그인 때 본인이 변경, 변경 후에는 암호화)', '이름', '권한', '상태', '소속', '가입일', '최근 로그인', '이메일', '공지메일(Y/N)']]);
+  if (String(sh.getRange(1, 5).getValue()) !== '상태' || String(sh.getRange(1, 9).getValue()) !== '이메일' || String(sh.getRange(1, 11).getValue()) !== '대화(Y/N)') {
+    sh.getRange(1, 1, 1, UCOLS).setValues([['사번', '비밀번호 (최초 비밀번호 입력 → 첫 로그인 때 본인이 변경, 변경 후에는 암호화)', '이름', '권한', '상태', '소속', '가입일', '최근 로그인', '이메일', '공지메일(Y/N)', '대화(Y/N)']]);
     sh.getRange(1, 1, 1, UCOLS).setFontWeight('bold');
     sh.setFrozenRows(1);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, UCOLS).getDisplayValues().forEach((r, i) => {   // 대화 칸이 처음 생길 때: 이미 쓰던 관리자는 그대로 쓰게
+      if (String(r[U.ROLE]).trim() === '관리자' && !String(r[U.CHAT]).trim()) sh.getRange(i + 2, U.CHAT + 1).setValue('Y');
+    });
   }
   return sh;
 }
 let USERS_SEEN = [];
 function users_() {
   const v = sheet_(SHEET.USER).getDataRange().getDisplayValues(), h = v[0] || [];
-  if (h[4] === '상태' && h[8] === '이메일' && h.length >= UCOLS)   // 머리글이 맞으면 한 번에 읽음
+  if (h[4] === '상태' && h[8] === '이메일' && h[10] === '대화(Y/N)')   // 머리글이 맞으면 한 번에 읽음
     return (USERS_SEEN = v.slice(1).map((r, i) => ({ row: i + 2, r: r.slice(0, UCOLS), sabun: String(r[U.SABUN]).trim() })).filter(u => u.sabun));
   const sh = userSheet_();
   if (sh.getLastRow() < 2) return [];
@@ -204,6 +207,8 @@ function users_() {
     .filter(u => u.sabun));
 }
 function findUser_(sabun) { sabun = String(sabun || '').trim().toUpperCase(); return users_().find(u => String(u.sabun).toUpperCase() === sabun) || null; }
+/** 대화·사진: 관리자 가운데 [사용자] 탭 대화 칸이 Y 인 사람만 */
+function chatOk_(u) { return /^y$/i.test(String(u.r[U.CHAT] || '').trim()) && perms_(String(u.r[U.ROLE]).trim() || '직원').transfer; }
 function status_(u) { return String(u.r[U.STATUS]).trim() || ST.OK; }
 
 function roleSheet_() {
@@ -309,7 +314,8 @@ function session_(token, allowMustChange) {
   if (!u || status_(u) !== ST.OK) { logout(token); return null; }
   if (s.mc && !allowMustChange) return { mustChange: true };
   const role = String(u.r[U.ROLE]).trim() || '직원';
-  return { token: token, sabun: s.sabun, name: String(u.r[U.NAME]), role: role, perms: perms_(role), user: u, raw: s };
+  const p = perms_(role); p.transfer = p.transfer && chatOk_(u);
+  return { token: token, sabun: s.sabun, name: String(u.r[U.NAME]), role: role, perms: p, user: u, raw: s };
 }
 
 function cleanupSessions_() {
@@ -961,13 +967,12 @@ function getTransfers(token, ver) {
   const now = xferVer_();
   if (ver && String(ver) === now) return { ok: true, same: true };
   const me = me_(s), names = {};
-  const canX = {}; const xOk = u => { const r = String(u.r[U.ROLE]).trim() || '직원'; return r in canX ? canX[r] : (canX[r] = perms_(r).transfer); };   // 사진 전달을 쓸 수 있는 사람만 받는 사람 목록에
-  const people = users_().filter(u => { names[String(u.sabun).trim().toUpperCase()] = String(u.r[U.NAME]); return status_(u) === ST.OK && xOk(u); }).map(u => {
+  const people = users_().filter(u => { names[String(u.sabun).trim().toUpperCase()] = String(u.r[U.NAME]); return status_(u) === ST.OK && chatOk_(u); }).map(u => {
     const sb = String(u.sabun).trim().toUpperCase(); names[sb] = String(u.r[U.NAME]);
     return { sabun: sb, name: String(u.r[U.NAME]), dept: String(u.r[U.DEPT] || '') }; }).filter(p => p.sabun !== me);
   const items = xferRows_().filter(x => x.live && xferVisible_(x, me)).reverse().slice(0, 300).map(x => ({
     id: x.id, ts: x.ts, batch: x.batch, mine: x.from === me, from: x.from, fromName: x.fromName, to: x.to,
-    toLabel: x.to === 'ME' ? '나에게' : x.to === 'ALL' ? '팀 전체' : x.to.split(',').map(sb => names[sb.toUpperCase()] || sb).join(', '),
+    toLabel: x.to === 'ME' ? '나에게' : x.to === 'ALL' ? '전체' : x.to.split(',').map(sb => names[sb.toUpperCase()] || sb).join(', '),
     memo: x.memo, name: x.name, size: x.size, thumb: x.thumb }));
   return { ok: true, ver: now, items: items, people: people, keepDays: CONFIG.XFER_KEEP_DAYS, maxMb: CONFIG.XFER_MAX_MB };
 }
@@ -983,7 +988,7 @@ function addTransfer(token, d) {
   if (n >= CONFIG.XFER_PER_DAY) return { ok: false, message: '오늘 올릴 수 있는 수(' + CONFIG.XFER_PER_DAY + '개)를 넘었습니다.' };
   let to = String(d.to || 'ME');
   if (to !== 'ME' && to !== 'ALL') {
-    const ok = {}; users_().filter(u => status_(u) === ST.OK && perms_(String(u.r[U.ROLE]).trim() || '직원').transfer).forEach(u => { ok[String(u.sabun).trim().toUpperCase()] = 1; });
+    const ok = {}; users_().filter(u => status_(u) === ST.OK && chatOk_(u)).forEach(u => { ok[String(u.sabun).trim().toUpperCase()] = 1; });
     const list = String(to).toUpperCase().split(',').map(x => x.trim()).filter(x => x && ok[x] && x !== me).slice(0, 40);
     if (!list.length) return { ok: false, message: '받는 사람을 골라주세요.' };
     to = list.join(',');
@@ -1019,7 +1024,7 @@ function deleteTransfer(token, id) {
   if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '권한이 없습니다.' };
   const x = xferRows_().find(r => r.id === String(id));
   if (!x || !x.live) return { ok: true };
-  if (x.from !== me_(s) && !s.perms.users) return { ok: false, message: '보낸 사람만 지울 수 있습니다.' };
+  if (x.from !== me_(s) && !(s.perms.users && xferVisible_(x, me_(s)))) return { ok: false, message: '보낸 사람만 지울 수 있습니다.' };
   try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
   xferSheet_().getRange(x.row, 11, 1, 2).setValues([['', 'N']]); xferBump_();
   return { ok: true };
@@ -2086,7 +2091,7 @@ function listUsers(token) {
   return {
     ok: true,
     users: users_().map(u => ({ sabun: u.sabun, name: u.r[U.NAME], role: String(u.r[U.ROLE]).trim() || '직원', status: status_(u),
-      dept: u.r[U.DEPT], joined: u.r[U.JOINED], last: u.r[U.LAST], email: u.r[U.EMAIL], initial: !isHashed_(u.r[U.PW]), me: u.sabun === s.sabun })),
+      dept: u.r[U.DEPT], joined: u.r[U.JOINED], last: u.r[U.LAST], email: u.r[U.EMAIL], initial: !isHashed_(u.r[U.PW]), chat: chatOk_(u), me: u.sabun === s.sabun })),
     perms: PERMS,
     roles: Object.keys(roles).map(k => ({ name: k, desc: roles[k]._desc, perms: perms_(k) }))
   };
@@ -2103,6 +2108,8 @@ function saveUser(token, sabun, d) {
   const sh = userSheet_();
   sh.getRange(u.row, U.NAME + 1, 1, 3).setValues([[clean_(d.name, 20) || u.r[U.NAME], role, st]]);
   sh.getRange(u.row, U.DEPT + 1).setValue(clean_(d.dept, 30));
+  sh.getRange(u.row, U.CHAT + 1).setValue(perms_(role).transfer && (d.chat === undefined ? chatOk_(u) : d.chat === true) ? 'Y' : 'N');
+  xferBump_();   // 대화 상대 목록도 바로 바뀌게
   return { ok: true };
 }
 function addUser(token, d) {
@@ -2116,7 +2123,8 @@ function addUser(token, d) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (findUser_(sabun)) return { ok: false, message: '이미 등록된 사번입니다.' };
-    userSheet_().appendRow(["'" + sabun, "'" + pw, clean_(d.name, 20), d.role, ST.OK, clean_(d.dept, 30), new Date(), '', String(d.email || '').trim(), d.email ? 'Y' : 'N']);
+    userSheet_().appendRow(["'" + sabun, "'" + pw, clean_(d.name, 20), d.role, ST.OK, clean_(d.dept, 30), new Date(), '', String(d.email || '').trim(), d.email ? 'Y' : 'N', d.chat === true && perms_(d.role).transfer ? 'Y' : 'N']);
+    xferBump_();
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -2136,7 +2144,7 @@ function deleteUser(token, sabun) {
   const u = findUser_(sabun);
   if (!u) return { ok: false, message: '회원을 찾을 수 없습니다.' };
   if (u.sabun === s.sabun) return { ok: false, message: '내 계정은 삭제할 수 없습니다.' };
-  userSheet_().deleteRow(u.row);
+  userSheet_().deleteRow(u.row); xferBump_();
   return { ok: true };
 }
 /** 권한 표 저장: roles = [{name, desc, perms:{home:true,...}}] */
