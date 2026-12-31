@@ -934,31 +934,42 @@ function xferVisible_(x, me) {
   if (x.to === 'ME') return false;
   return x.to.toUpperCase().split(',').indexOf(me) >= 0;
 }
+/** 바뀐 것이 있는지 알려 주는 표시: 그대로면 시트를 다시 읽지 않음 (대화창이 몇 초마다 물어봄) */
+function xferVer_() {
+  const c = CacheService.getScriptCache(); let v = c.get('xf_ver');
+  if (!v) { v = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); c.put('xf_ver', v, 21600); }
+  return v + '.' + Math.floor(Date.now() / 600000);
+}
+function xferBump_() { SpreadsheetApp.flush(); CacheService.getScriptCache().put('xf_ver', Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), 21600); }
 /** 보관 기간이 지난 사진 지우기 (한 시간에 한 번만 검사) */
 function cleanupXfer_() {
   const cache = CacheService.getScriptCache();
   if (cache.get('xfer_clean')) return;
   cache.put('xfer_clean', '1', 3600);
   const limit = Date.now() - CONFIG.XFER_KEEP_DAYS * 864e5, sh = xferSheet_();
-  xferRows_().filter(x => x.live && x.ts < limit).forEach(x => {
+  const old = xferRows_().filter(x => x.live && x.ts < limit);
+  old.forEach(x => {
     try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
     sh.getRange(x.row, 11, 1, 2).setValues([['', 'N']]);
   });
+  if (old.length) xferBump_();
 }
-function getTransfers(token) {
+function getTransfers(token, ver) {
   const s = session_(token);
   if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다. 직원 로그인 후 사용하세요.' };
   cleanupXfer_();
+  const now = xferVer_();
+  if (ver && String(ver) === now) return { ok: true, same: true };
   const me = me_(s), names = {};
   const canX = {}; const xOk = u => { const r = String(u.r[U.ROLE]).trim() || '직원'; return r in canX ? canX[r] : (canX[r] = perms_(r).transfer); };   // 사진 전달을 쓸 수 있는 사람만 받는 사람 목록에
   const people = users_().filter(u => { names[String(u.sabun).trim().toUpperCase()] = String(u.r[U.NAME]); return status_(u) === ST.OK && xOk(u); }).map(u => {
     const sb = String(u.sabun).trim().toUpperCase(); names[sb] = String(u.r[U.NAME]);
     return { sabun: sb, name: String(u.r[U.NAME]), dept: String(u.r[U.DEPT] || '') }; }).filter(p => p.sabun !== me);
   const items = xferRows_().filter(x => x.live && xferVisible_(x, me)).reverse().slice(0, 300).map(x => ({
-    id: x.id, ts: x.ts, batch: x.batch, mine: x.from === me, fromName: x.fromName, to: x.to,
+    id: x.id, ts: x.ts, batch: x.batch, mine: x.from === me, from: x.from, fromName: x.fromName, to: x.to,
     toLabel: x.to === 'ME' ? '나에게' : x.to === 'ALL' ? '팀 전체' : x.to.split(',').map(sb => names[sb.toUpperCase()] || sb).join(', '),
     memo: x.memo, name: x.name, size: x.size, thumb: x.thumb }));
-  return { ok: true, items: items, people: people, keepDays: CONFIG.XFER_KEEP_DAYS, maxMb: CONFIG.XFER_MAX_MB };
+  return { ok: true, ver: now, items: items, people: people, keepDays: CONFIG.XFER_KEEP_DAYS, maxMb: CONFIG.XFER_MAX_MB };
 }
 function addTransfer(token, d) {
   const s = session_(token);
@@ -967,6 +978,8 @@ function addTransfer(token, d) {
   const me = me_(s);
   const cache = CacheService.getScriptCache(), ck = 'xfer_n_' + me + '_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
   const n = Number(cache.get(ck) || 0);
+  const key = clean_(d.key, 60), kk = key && 'xf_k_' + me + '_' + key, was = kk && cache.get(kk);   // 답을 못 받아 다시 보낸 것은 두 번 넣지 않음
+  if (was) return { ok: true, id: was };
   if (n >= CONFIG.XFER_PER_DAY) return { ok: false, message: '오늘 올릴 수 있는 수(' + CONFIG.XFER_PER_DAY + '개)를 넘었습니다.' };
   let to = String(d.to || 'ME');
   if (to !== 'ME' && to !== 'ALL') {
@@ -987,7 +1000,8 @@ function addTransfer(token, d) {
   try {
     const sh = xferSheet_(), id = nextId_(sh);
     sh.appendRow([id, Date.now(), clean_(d.batch, 40), "'" + me, s.name, "'" + to, txt_(memo), file ? file.getId() : '', name, bytes.length, thumb, 'Y']);
-    cache.put(ck, String(n + 1), 86400);
+    cache.put(ck, String(n + 1), 86400); if (kk) cache.put(kk, String(id), 21600);
+    xferBump_();
     return { ok: true, id: String(id) };
   } finally { lock.releaseLock(); }
 }
@@ -1007,7 +1021,7 @@ function deleteTransfer(token, id) {
   if (!x || !x.live) return { ok: true };
   if (x.from !== me_(s) && !s.perms.users) return { ok: false, message: '보낸 사람만 지울 수 있습니다.' };
   try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
-  xferSheet_().getRange(x.row, 11, 1, 2).setValues([['', 'N']]);
+  xferSheet_().getRange(x.row, 11, 1, 2).setValues([['', 'N']]); xferBump_();
   return { ok: true };
 }
 
@@ -1022,6 +1036,7 @@ function deleteTransfers(token, ids) {
     try { DriveApp.getFileById(x.fileId).setTrashed(true); } catch (e) {}
     sh.getRange(x.row, 11, 1, 2).setValues([['', 'N']]); n++;
   });
+  if (n) xferBump_();
   return { ok: true, n: n, skipped: no };
 }
 
