@@ -78,7 +78,7 @@ const ACTIONS = {
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
   addPraise: addPraise, hidePraise: hidePraise,
-  getTransfers: getTransfers, addTransfer: addTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer, deleteTransfers: deleteTransfers,
+  getTransfers: getTransfers, addTransfer: addTransfer, turnTransfer: turnTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer, deleteTransfers: deleteTransfers,
   getStock: getStock, getStockResult: getStockResult, startStock: startStock, assignStock: assignStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
   getForks: getForks, saveFork: saveFork, deleteFork: deleteFork, addForkCheck: addForkCheck, confirmForkCheck: confirmForkCheck, fixForkCheck: fixForkCheck, deleteForkCheck: deleteForkCheck, getForkPhoto: getForkPhoto, getForkSign: getForkSign, getPostPhoto: getPostPhoto,
@@ -93,7 +93,7 @@ const ACTIONS = {
  * · 앱에서 등록·수정·삭제하면 바로 새로 읽음 (MEMO_KEEP 에 없는 기능은 모두 '바꾸는 기능'으로 봄)
  * · 시트를 직접 고치면 onEdit 가 새로 읽게 함. 줄 삭제처럼 onEdit 가 모르는 변경은 늦어도 MEMO_SEC 초 뒤 반영 */
 const MEMO_SEC = 300, MEMO_CHUNK = 30000, MEMO_MAX = 12;
-const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'deleteTransfer', 'deleteTransfers',
+const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'turnTransfer', 'deleteTransfer', 'deleteTransfers',
   'getStock', 'getStockResult', 'claimStock', 'releaseStock', 'saveStock', 'assignStock', 'recheckStock', 'getHazards', 'getHazard', 'getHazardPhoto', 'getForks', 'getForkPhoto', 'getForkSign', 'getPostPhoto',
   'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers', 'getCsa', 'getCsaLog', 'getCsaDay', 'saveCsaStock', 'saveCsa', 'saveCsaAll', 'addCsaReq', 'doneCsaReq'];
 let MEMO = null, MEMO_OFF = true;   // doPost 의 읽기 기능에서만 켬
@@ -917,7 +917,7 @@ function hidePraise(token, id, hide) {
 /* ===================== 사진 전달함 (휴대폰 ↔ PC ↔ 팀원) ===================== */
 // 사진전달 탭: A 번호 | B 올린시각(ms) | C 묶음 | D 보낸사번 | E 보낸이 | F 받는사람(ME=나에게 / ALL=팀 전체 / 사번,사번) | G 메모 | H 파일ID | I 파일명 | J 크기 | K 미리보기 | L 상태(Y/N)
 // · 보낸 사람과 받는 사람만 볼 수 있고, CONFIG.XFER_KEEP_DAYS 일이 지나면 드라이브 파일까지 자동으로 지웁니다.
-function xferSheet_() { return ensureSheet_('사진전달', ['번호', '올린시각', '묶음', '보낸사번', '보낸이', '받는사람', '메모', '파일ID', '파일명', '크기', '미리보기', '상태(Y/N)']); }
+function xferSheet_() { return ensureSheet_('사진전달', ['번호', '올린시각', '묶음', '보낸사번', '보낸이', '받는사람', '메모', '파일ID', '파일명', '크기', '미리보기', '상태(Y/N)', '회전']); }
 function xferFolder_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('xfer_folder');
@@ -930,8 +930,8 @@ function me_(s) { return String(s.user.sabun).trim().toUpperCase(); }
 function xferRows_() {
   const sh = xferSheet_();
   if (sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues().map((r, i) => ({
-    row: i + 2, id: String(r[0]), ts: Number(r[1]) || 0, batch: String(r[2]), from: String(r[3]).toUpperCase(), fromName: String(r[4]),
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 13).getValues().map((r, i) => ({
+    row: i + 2, rot: Number(r[12]) || 0, id: String(r[0]), ts: Number(r[1]) || 0, batch: String(r[2]), from: String(r[3]).toUpperCase(), fromName: String(r[4]),
     to: String(r[5]), memo: String(r[6]), fileId: String(r[7]), name: String(r[8]), size: Number(r[9]) || 0, thumb: String(r[10] || ''),
     live: String(r[11]).toUpperCase() !== 'N' })).filter(x => x.id !== '');
 }
@@ -974,7 +974,7 @@ function getTransfers(token, ver) {
   const items = xferRows_().filter(x => x.live && xferVisible_(x, me)).reverse().slice(0, 300).map(x => ({
     id: x.id, ts: x.ts, batch: x.batch, mine: x.from === me, from: x.from, fromName: x.fromName, to: x.to,
     toLabel: x.to === 'ME' ? '나에게' : x.to === 'ALL' ? '전체' : x.to.split(',').map(sb => names[sb.toUpperCase()] || sb).join(', '),
-    memo: x.memo, name: x.name, size: x.size, thumb: x.thumb }));
+    memo: x.memo, name: x.name, size: x.size, thumb: x.thumb, rot: x.rot }));
   return { ok: true, ver: now, items: items, people: people, keepDays: CONFIG.XFER_KEEP_DAYS, maxMb: CONFIG.XFER_MAX_MB };
 }
 function addTransfer(token, d) {
@@ -1018,6 +1018,18 @@ function getTransferFile(token, id) {
   if (!x || !x.live || !x.fileId || !xferVisible_(x, me_(s))) return { ok: false, message: '파일을 찾을 수 없습니다. (보관 기간이 지났거나 삭제됨)' };
   const blob = DriveApp.getFileById(x.fileId).getBlob();
   return { ok: true, name: x.name, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+/** 사진 돌리기: 원본은 그대로 두고 각도(오른쪽으로 90도씩 0~3번)와 미리보기만 저장. 그 대화를 볼 수 있는 사람만 */
+function turnTransfer(token, id, rot, thumb) {
+  const s = session_(token);
+  if (!s || s.mustChange || s.guest || !s.perms.transfer) return { ok: false, message: '사진 전달 권한이 없습니다.' };
+  const x = xferRows_().find(r => r.id === String(id)), t = String(thumb || ''), n = Number(rot);
+  if (!x || !x.live || !x.fileId || !xferVisible_(x, me_(s))) return { ok: false, message: '파일을 찾을 수 없습니다. (보관 기간이 지났거나 삭제됨)' };
+  if ([0, 1, 2, 3].indexOf(n) < 0) return { ok: false, message: '돌릴 각도가 올바르지 않습니다.' };
+  const sh = xferSheet_();
+  if (/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t) && t.length < 45000) sh.getRange(x.row, 11).setValue(t);
+  sh.getRange(x.row, 13).setValue(n); xferBump_();
+  return { ok: true };
 }
 /** 지우기: 보낸 사람 또는 회원 관리 권한자 */
 function deleteTransfer(token, id) {
