@@ -82,7 +82,7 @@ const ACTIONS = {
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
   getForks: getForks, saveFork: saveFork, deleteFork: deleteFork, addForkCheck: addForkCheck, confirmForkCheck: confirmForkCheck, fixForkCheck: fixForkCheck, deleteForkCheck: deleteForkCheck, getForkPhoto: getForkPhoto, getPostPhoto: getPostPhoto,
   getParts: getParts, getPartThumbs: getPartThumbs, getPartPhoto: getPartPhoto, addPartPhoto: addPartPhoto, okPartPhoto: okPartPhoto, deletePartPhoto: deletePartPhoto,
-  getCsa: getCsa, getCsaLog: getCsaLog, getCsaDay: getCsaDay, saveCsaStock: saveCsaStock, saveCsa: saveCsa, saveCsaAll: saveCsaAll, saveCsaArea: saveCsaArea, importCsa: importCsa,
+  getCsa: getCsa, getCsaLog: getCsaLog, getCsaDay: getCsaDay, saveCsaStock: saveCsaStock, saveCsa: saveCsa, saveCsaAll: saveCsaAll, saveCsaArea: saveCsaArea, importCsa: importCsa, addCsaReq: addCsaReq, doneCsaReq: doneCsaReq,
   recheckStock: recheckStock, endStock: endStock, reopenStock: reopenStock, deleteStock: deleteStock,
   listUsers: listUsers, saveUser: saveUser, addUser: addUser, resetPassword: resetPassword, deleteUser: deleteUser, saveRoles: saveRoles
 };
@@ -94,7 +94,7 @@ const ACTIONS = {
 const MEMO_SEC = 300, MEMO_CHUNK = 30000, MEMO_MAX = 12;
 const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'deleteTransfer', 'deleteTransfers',
   'getStock', 'getStockResult', 'claimStock', 'releaseStock', 'saveStock', 'assignStock', 'recheckStock', 'getHazards', 'getHazard', 'getHazardPhoto', 'getForks', 'getForkPhoto', 'getPostPhoto',
-  'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers', 'getCsa', 'getCsaLog', 'getCsaDay', 'saveCsaStock', 'saveCsa', 'saveCsaAll'];
+  'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers', 'getCsa', 'getCsaLog', 'getCsaDay', 'saveCsaStock', 'saveCsa', 'saveCsaAll', 'addCsaReq', 'doneCsaReq'];
 let MEMO = null, MEMO_OFF = true;   // doPost 의 읽기 기능에서만 켬
 function memoKeys_(gen) { const k = []; for (let i = 0; i < MEMO_MAX; i++) k.push('memo_' + gen + '_' + i); return k; }
 function memoLoad_() {
@@ -387,6 +387,7 @@ function getSiteData(token, scope) {
   if (p.stock && !s.guest && scope !== 'team') { out.stock = memo_('stock', () => { const o = stockList_().find(x => x.open); return o ? { title: o.title } : null; }); }
   if (p.hazard && work) out.hazard = { open: memo_('hazard', () => hazardRows_().filter(x => x.r[HZ.ST] !== '완료').length) };
   if (p.hazard && !s.guest && (work || p.users)) out.fork = memo_('fork', forkToday_);   // 오늘 지게차 점검 현황 (관리자는 홈페이지에서도 이상을 봄)
+  if (p.hazard && work) out.csaReq = csaReqN_();
   if (p.hazard && work) out.csa = memo_('csa', () => !!ss_().getSheetByName('CSA구역'));   // CSA 배치도가 준비되었는지
   if (p.hazard && !s.guest) out.month = memo_('hzmonth', hazardMonth_);   // 이번 달 잠재위험·3정5S 진행 상황 (직원 이상)
   if (p.report) out.kpiUpload = true;   // 화면에서 'KPI 엑셀 올리기' 버튼을 보여도 되는지
@@ -1748,6 +1749,49 @@ function saveCsaStock(token, d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { return csaStockPut_((d || {}).list, u); } finally { lock.releaseLock(); }
 }
+/* ---------- 작업 요청: 메일이나 카톡으로 받은 상·하역 요청. 한 줄에 CSA 한 대. 작업자가 그 CSA에 하역·상역을 표시하면 자동으로 완료됨 ---------- */
+const CRHEAD = ['번호', '등록 시각', '등록한 사람', '구분', 'CSA No', '할 일', '요청한 곳', '처리', '처리 시각', '처리한 사람'];
+function csaReqSheet_() { return ensureSheet_('CSA요청', CRHEAD); }
+function csaReqs_() {
+  const sh = ss_().getSheetByName('CSA요청'), n = sh ? sh.getLastRow() - 1 : 0; if (n < 1) return [];
+  const k = Math.min(n, 300), top = 2 + n - k; return sh.getRange(top, 1, k, CRHEAD.length).getDisplayValues().map((r, i) => ({ row: top + i, id: r[0], at: r[1], by: r[2], k: r[3], no: r[4], w: r[5], from: r[6], s: r[7], done: r[8], who: r[9] })).filter(r => r.id);
+}
+/** 남은 요청 수. 저장할 때마다 시트를 읽지 않도록 기억해 둠 */
+function csaReqN_(set) { const c = CacheService.getScriptCache(); let n = set == null ? c.get('cs_rq') : String(set); if (n == null) n = String(csaReqs_().filter(r => r.s === '대기').length); else if (set == null) return Number(n); c.put('cs_rq', n, 600); return Number(n); }
+function csaCore_(no) { return String(no).replace(/^[A-Z]/, '').replace(/[A-Z]+$/, ''); }
+function csaSame_(a, b) { return a === b || (csaCore_(a) === csaCore_(b) && (!/^[A-Z]/.test(a) || !/^[A-Z]/.test(b) || a[0] === b[0])); }
+function csaReqSet_(L, s, at, who) { L.forEach(r => csaReqSheet_().getRange(r.row, 8, 1, 3).setValues([[s, txt_(at), txt_(who)]])); }
+function csaReqHit_(no, k, at, u) { try { if (!csaReqN_()) return; const L = csaReqs_().filter(r => r.s === '대기'), H = L.filter(r => r.k === k && csaSame_(r.no, no)); if (H.length) { csaReqSet_(H, '완료', at, u.s.name); csaReqN_(L.length - H.length); } } catch (e) { console.log('작업 요청 완료 처리 실패: ' + e.message); } }
+/** 하역·상역 표시를 취소하면 오늘 완료된 요청도 다시 남은 것으로 */
+function csaReqBack_(no, k) { try { const L = csaReqs_(), day = stamp_().slice(0, 10), H = L.filter(r => r.s === '완료' && r.k === k && r.done.slice(0, 10) === day && csaSame_(r.no, no)).slice(-1); if (H.length) { csaReqSet_(H, '대기', '', ''); csaReqN_(L.filter(r => r.s === '대기').length + 1); } } catch (e) { console.log('작업 요청 되돌리기 실패: ' + e.message); } }
+/** 관리자. d = {from, cid, list: [{no, k: 하역|상역|'', w: 할 일}]} */
+function addCsaReq(token, d) {
+  const u = csaAdmin_(token); if (u.bad) return u.bad;
+  d = d || {}; const cache = CacheService.getScriptCache(), cid = 'crq_' + String(d.cid || '').slice(0, 40), from = String(d.from || '').trim().slice(0, 40), L = Array.isArray(d.list) ? d.list : [];
+  if (!L.length) return { ok: false, message: '등록할 CSA를 선택해 주십시오.' }; if (L.length > 60) return { ok: false, message: '한 번에 60대까지 등록할 수 있습니다.' };
+  const N = []; for (const q of L) { const no = csaNo_(q && q.no), k = String(q && q.k || ''), w = String(q && q.w || '').trim().slice(0, 120); if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no)) return { ok: false, message: 'CSA 번호를 확인해 주십시오.' }; if (k && CSDK.indexOf(k) < 0) return { ok: false, message: '하역 또는 상역을 선택해 주십시오.' }; if (!k && !w) return { ok: false, message: no + ': 할 일을 적어 주십시오.' }; N.push({ no: no, k: k, w: w }); }
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (d.cid && cache.get(cid)) return { ok: true, n: Number(cache.get(cid)) };
+    const sh = csaReqSheet_(), open = csaReqs_().filter(r => r.s === '대기'), at = stamp_(); let id = nextId_(sh); const seen = {};
+    const add = N.filter(q => { const key = [q.no, q.k, q.k ? '' : q.w].join('|'); if (seen[key] || open.some(r => r.no === q.no && r.k === q.k && (q.k || r.w === q.w))) return false; seen[key] = 1; return true; });
+    if (!add.length) return { ok: false, message: '이미 등록되어 있는 요청입니다.' };
+    sh.getRange(sh.getLastRow() + 1, 1, add.length, CRHEAD.length).setValues(add.map(q => [id++, txt_(at), txt_(u.s.name), q.k, txt_(q.no), txt_(q.w), txt_(from), '대기', '', '']));
+    csaReqN_(open.length + add.length); if (d.cid) cache.put(cid, String(add.length), 21600);
+    return { ok: true, n: add.length, skip: N.length - add.length };
+  } finally { lock.releaseLock(); }
+}
+/** d = {id, op: done 완료 | open 다시 남은 것으로 | del 삭제(관리자)} */
+function doneCsaReq(token, d) {
+  d = d || {}; const op = String(d.op), u = op === 'del' ? csaAdmin_(token) : hazardUser_(token); if (u.bad) return u.bad;
+  const to = { done: '완료', open: '대기', del: '삭제' }[op]; if (!to) return { ok: false, message: '다시 시도해 주십시오.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const L = csaReqs_(), r = L.find(x => x.id === String(d.id)); if (!r || r.s === '삭제') return { ok: false, message: '이미 삭제된 요청입니다.' };
+    if (r.s !== to) { csaReqSet_([r], to, op === 'open' ? '' : stamp_(), op === 'open' ? '' : u.s.name); csaReqN_(L.filter(x => x.s === '대기' && x !== r).length + (op === 'open' ? 1 : 0)); }
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
 function csaAdmin_(token) { const u = hazardUser_(token); return u.bad || u.s.perms.users ? u : { bad: { ok: false, message: '관리자만 이용할 수 있습니다.' } }; }
 function getCsa(token) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
@@ -1756,7 +1800,7 @@ function getCsa(token) {
   /* 창고마다 마지막 하역과 마지막 상역 (반출된 CSA도 포함). 최근 기록에 없으면 지금 있는 CSA의 표시에서 찾음 */
   const rows = csaRows_(), last = {}, put = q => { const a = areas.find(y => String(q.loc).indexOf(y.n + ' ') === 0); if (!a) return; const o = last[a.n] = last[a.n] || {}; if (!o[q.k] || o[q.k].at < q.at) o[q.k] = q; };
   csaDocks_(log).reverse().forEach(r => put(csaDockOut_(r))); rows.forEach(x => { if (x.r[CS.DK]) put({ id: x.id, k: x.r[CS.DK], no: x.r[CS.NO], loc: x.r[CS.DK + 1], at: x.r[CS.DK + 2], who: x.r[CS.DK + 3] }); });
-  return { ok: true, ready: true, day: day, last: last, areas: areas, st: csaBody_(csaStSheet_(), 4).filter(r => r[0]).map(r => ({ n: r[0], c: r[1], note: r[2], grp: r[3] })), sites: sites, stock: csaStock_(),
+  return { ok: true, ready: true, day: day, last: last, areas: areas, st: csaBody_(csaStSheet_(), 4).filter(r => r[0]).map(r => ({ n: r[0], c: r[1], note: r[2], grp: r[3] })), sites: sites, stock: csaStock_(), req: csaReqs_().filter(r => r.s === '대기' || (r.s === '완료' && r.done.slice(0, 10) === day)),
     items: rows.map(x => ({ id: x.id, no: x.r[CS.NO], area: x.r[CS.AREA], slot: x.r[CS.SLOT], st: x.r[CS.ST], memo: x.r[CS.MEMO], at: x.r[CS.AT], who: x.r[CS.WHO], dock: x.r[CS.DK] ? { k: x.r[CS.DK], loc: x.r[CS.DK + 1], at: x.r[CS.DK + 2], who: x.r[CS.DK + 3] } : null })),
     today: log.filter(r => r[CL.AT].slice(0, 10) === day && r[CL.KIND] !== '엑셀').length };
 }
@@ -1806,6 +1850,7 @@ function csaSave_(u, d) {
       const p = mine.length > 1 ? csaDockOut_(mine[mine.length - 2]) : null;
       sh.getRange(x.row, CS.DK + 1, 1, 4).setValues([op === 'dock' ? [dk, txt_(csaLoc_(old)), txt_(at), txt_(u.s.name)] : p ? [p.k, txt_(p.loc), txt_(p.at), txt_(p.who)] : ['', '', '', '']]);
       lg.appendRow(csaLogRow_(n, at, op === 'dock' ? dk : CSUNDO, old, old, '', op === 'undock' ? mine[mine.length - 1][CL.DK] + ' 표시를 취소함' : '', u, x.id, dk));
+      if (op === 'dock') csaReqHit_(old.no, dk, at, u); else csaReqBack_(old.no, mine[mine.length - 1][CL.DK]);
       if (d.cid) cache.put(cid, String(x.id), 21600);
       return { ok: true, id: x.id };
     }
@@ -1830,6 +1875,7 @@ function csaSave_(u, d) {
     if (!x) sh.appendRow(row); else if (b) sh.getRange(x.row, 1, 1, CSCOLS).setValues([row]); else sh.getRange(x.row, CS.AT + 1, 1, 7).setValues([[txt_(at), txt_(u.s.name), 'N'].concat(tail)]);
     const kind = { in: '입고', move: '이동', out: '반출', edit: b && old && b.st !== old.st ? '상태' : '수정' }[op];
     lg.appendRow(csaLogRow_(n, at, kind, old, b, op === 'in' || op === 'out' ? site : '', op === 'move' ? (d.via === 'in' ? '새로 등록해서 이전 자리에서 뺌' : '') : op === 'edit' && b.no !== old.no ? '번호 수정: ' + old.no + ' → ' + b.no : memo, u, id, dk));
+    if (dk) csaReqHit_((b || old).no, dk, at, u);
     if (d.cid) cache.put(cid, String(id), 21600);
     return { ok: true, id: String(id) };
   } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
