@@ -2900,8 +2900,8 @@ function fkDraw(){
   document.querySelectorAll('[data-fk]').forEach(function(b){ b.onclick=function(){ var f=fk.forks.filter(function(x){ return x.id===b.dataset.fk; })[0], x=fkOn(f,fk.day); if(x) fkView(x); else fkForm(f); }; });
   document.querySelectorAll('[data-fv]').forEach(function(b){ b.onclick=function(){ fkView(fk.list.filter(function(x){ return x.id===b.dataset.fv; })[0]); }; });
   if($('fkSet')) $('fkSet').onclick=fkManage;
-  if($('fkX')) $('fkX').onclick=function(){ var K=fk, btn=this, t=btn.textContent, pics={}, L=K.list.filter(function(k){ return k.res==='이상'&&k.day.slice(0,7)===K.ym; }).map(function(k){ return {id:k.id,n:k.n,dn:k.fn}; }); btn.disabled=true;
-    hzPull(L,pics,function(a,n){ if(n) btn.textContent='사진 '+a+' / '+n; },function(){ return false; },'getForkPhoto').then(function(z){ saveBlob({blob:fkXlsx(K,pics),name:'지게차 일일점검표_'+K.ym+'.xlsx'});
+  if($('fkX')) $('fkX').onclick=function(){ var K=fk, btn=this, t=btn.textContent, pics={}, Q=K.list.filter(function(k){ return k.day.slice(0,7)===K.ym; }), L=Q.map(function(k){ return {id:k.id,n:k.n,dn:k.fn}; }); btn.disabled=true;
+    hzPull(L,pics,function(a,n){ if(n) btn.textContent='사진 '+a+' / '+n; },function(){ return false; },'getForkPhoto').then(function(z){ return (Q.some(function(k){ return k.sg; })?call('getForkSign',token,{ym:K.ym}):Promise.resolve({ok:true,signs:{}})).then(function(r){ if(!r.ok) throw new Error(r.message); return Promise.all(Object.keys(r.signs).map(function(i){ return sgImg(r.signs[i]).then(function(p){ pics['s_'+i]=p; }); })); }).then(function(){ return z; }); }).then(function(z){ saveBlob({blob:fkXlsx(K,pics),name:'지게차 일일점검표_'+K.ym+'.xlsx'});
       if(z.bad) alert('사진 '+z.bad+'장을 불러오지 못했습니다. 엑셀에 「사진 누락」으로 표시했으니 다시 내려받아 주십시오.'); else toast('엑셀을 내려받았습니다.'); }).catch(function(e){ console.error(e); toast('엑셀을 만들지 못했습니다. 다시 시도해 주십시오.'); }).then(function(){ btn.disabled=false; btn.textContent=t; }); };
   document.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ var d=new Date(+fkYm.slice(0,4),+fkYm.slice(5,7)-1+(+b.dataset.fm),1); fkYm=ymd(d).slice(0,7); $('fkMt').innerHTML='<div class="empty">불러오는 중…</div>'; $('fkYm').textContent=fkYm.slice(0,4)+'년 '+(+fkYm.slice(5))+'월'; fkLoad(); }; });
 }
@@ -2922,24 +2922,46 @@ function fkMonth(){
   for(var d=last;d>=1;d--){ var day=fkYm+'-'+('0'+d).slice(-2), w=new Date(y,m-1,d).getDay(); h+='<tr><th class="'+(w===0?'su':w===6?'sa':'')+'">'+d+' <small>'+DOW[w]+'</small></th>'+F.map(function(f){ var x=fkOn(f,day); return '<td>'+(x?'<button data-fv="'+esc(x.id)+'" class="'+FKR[x.res][0]+(fkBad(x)?' op':'')+'">'+(x.res==='정상'?'정상':x.res==='이상'?(x.fix==='완료'?'수리 완료':x.fix==='수리 중'?'수리 중':'이상'):'사용 안 함')+'</button>':'')+'</td>'; }).join('')+'</tr>'; }
   return h+'</tbody></table></div></div>';
 }
+/* 서명: 손가락이나 마우스로 그은 선을 300×180 좌표 글자로 둠 ("x,y x,y;x,y …"). 그림 파일보다 훨씬 작음 */
+function sgSvg(s){ return '<svg class="sg-v" viewBox="0 0 300 180" role="img" aria-label="서명">'+String(s).split(';').map(function(p){ return '<polyline points="'+esc(p)+'"/>'; }).join('')+'</svg>'; }
+function sgPad(el,d,on){
+  el.innerHTML='<div class="sg"><canvas width="600" height="360" aria-label="서명 칸"></canvas><i>여기에 서명</i></div><button type="button" class="sg-x">다시 쓰기</button>';
+  var c=el.querySelector('canvas'), g=c.getContext('2d'), L=d.sign?d.sign.split(';').map(function(p){ return p.split(' ').map(function(q){ return q.split(',').map(Number); }); }):[], cur=null;
+  g.lineWidth=7; g.lineCap=g.lineJoin='round'; g.strokeStyle='#1B1F28';
+  var seg=function(p,q){ g.beginPath(); g.moveTo(p[0]*2,p[1]*2); g.lineTo(q[0]*2,q[1]*2); g.stroke(); }, st=function(){ el.classList.toggle('has',!!L.length); };
+  var at=function(e){ var b=c.getBoundingClientRect(), f=function(v,m){ return Math.max(0,Math.min(m,Math.round(v))); }; return [f((e.clientX-b.left)/b.width*300,300),f((e.clientY-b.top)/b.height*180,180)]; };
+  L.forEach(function(p){ p.forEach(function(q,i){ seg(p[i?i-1:0],q); }); }); st();
+  c.onpointerdown=function(e){ if(cur||e.button>0) return; e.preventDefault(); try{ c.setPointerCapture(e.pointerId); }catch(x){} cur=[at(e)]; cur.id=e.pointerId; L.push(cur); seg(cur[0],cur[0]); st(); };
+  c.onpointermove=function(e){ if(!cur||e.pointerId!==cur.id) return; var q=at(e), p=cur[cur.length-1]; if(Math.abs(q[0]-p[0])+Math.abs(q[1]-p[1])<4) return; seg(p,q); cur.push(q); };
+  c.onpointerup=c.onpointercancel=function(e){ if(!cur||e.pointerId!==cur.id) return; cur=null; d.sign=L.map(function(p){ return p.map(function(q){ return q.join(','); }).join(' '); }).join(';').slice(0,5900).replace(/[ ;][^ ;]*$/,function(t){ return /^[ ;]\d+,\d+$/.test(t)?t:''; }); if(on) on(); };
+  el.querySelector('.sg-x').onclick=function(){ L=[]; cur=null; d.sign=''; g.clearRect(0,0,600,360); st(); };
+}
+function sgOk(s){ return String(s||'').split(/[ ;]/).length>=4; }
+/* 엑셀에 넣을 서명 그림: 빈 곳을 잘라 내고 칸이 작아도 보이게 굵게 */
+function sgImg(s){
+  var L=s.split(';').map(function(p){ return p.split(' ').map(function(q){ return q.split(',').map(Number); }); }), A=[].concat.apply([],L), X=A.map(function(q){ return q[0]; }), Y=A.map(function(q){ return q[1]; }), x0=Math.min.apply(null,X), y0=Math.min.apply(null,Y), w=Math.max.apply(null,X)-x0, h=Math.max.apply(null,Y)-y0, t=Math.max(w,h*.8,20)/24, m=t, z=240/(Math.max(w,h)+2*m);
+  var c=document.createElement('canvas'); c.width=Math.max(20,Math.round((w+2*m)*z)); c.height=Math.max(20,Math.round((h+2*m)*z)); var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.lineWidth=t*z; g.lineCap=g.lineJoin='round'; g.strokeStyle='#1B1F28';
+  L.forEach(function(p){ g.beginPath(); p.concat(p.length<2?p:[]).forEach(function(q,i){ g[i?'lineTo':'moveTo']((q[0]-x0+m)*z,(q[1]-y0+m)*z); }); g.stroke(); });
+  return canvasBlob({c:c,q:.9}).then(function(b){ return new Response(b).arrayBuffer(); }).then(function(b){ return {b:new Uint8Array(b),w:c.width,h:c.height}; });
+}
 function fkForm(f){
-  var d=fkDraft[f.id]; if(!d||d.day!==fk.day) d=fkDraft[f.id]={day:fk.day,v:{},note:'',pics:[],cid:newCid()};
-  var m=modal('<h2>'+esc(f.name)+' 작업 전 점검</h2>'+(f.memo?'<p class="muted" style="margin-top:2px">'+esc(f.memo)+'</p>':'')+'<div class="fk-q">'+fk.items.map(function(t,i){ var p=t.split(' ('); return '<div class="fk-r" data-i="'+i+'"><span><b>'+(i+1)+'. '+esc(p[0])+'</b>'+(p[1]?'<small>'+esc(p[1].replace(/\)$/,''))+'</small>':'')+'</span><button type="button" data-v="1">정상</button><button type="button" data-v="0">이상</button></div>'; }).join('')+'</div>'+
-    '<div id="fkN"><label class="f" for="fkT">이상 내용</label><textarea class="inp" id="fkT" maxlength="500" placeholder="예: 후진 경보음이 울리지 않음">'+esc(d.note)+'</textarea></div><label class="f" id="fkPl"></label><div id="hP"></div>'+
+  var d=fkDraft[f.id]; if(!d||d.day!==fk.day) d=fkDraft[f.id]={day:fk.day,v:{},note:'',sign:'',pics:[],cid:newCid()};
+  var sub=[f.memo,f.ton,f.no,f.drv?'지정 운전자 '+f.drv:''].filter(Boolean).join(' · '), m=modal('<h2>'+esc(f.name)+' 작업 전 점검</h2>'+(sub?'<p class="muted" style="margin-top:2px">'+esc(sub)+'</p>':'')+'<div class="fk-q">'+fk.items.map(function(t,i){ var p=t.split(' ('); return '<div class="fk-r" data-i="'+i+'"><span><b>'+(i+1)+'. '+esc(p[0])+'</b>'+(p[1]?'<small>'+esc(p[1].replace(/\)$/,''))+'</small>':'')+'</span><button type="button" data-v="1">정상</button><button type="button" data-v="0">이상</button></div>'; }).join('')+'</div>'+
+    '<div id="fkN"><label class="f" for="fkT">이상 내용</label><textarea class="inp" id="fkT" maxlength="500" placeholder="예: 후진 경보음이 울리지 않음">'+esc(d.note)+'</textarea></div><label class="f" id="fkPl"></label><div id="hP"></div><label class="f">점검자 서명</label><div id="fkSg"></div>'+
     '<p class="kinfo">점검자 '+esc(D.user.name)+' · 날짜와 시각은 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">점검 등록</button></div><button class="fk-off" id="fkO">오늘 사용 안 함</button>',{locked:true,nofocus:true});
   var pk=hzPicker($('hP'),d.pics,(hz&&hz.maxPics)||4), bad=function(){ return fk.items.some(function(t,i){ return d.v[i]===0; }); };
   var draw=function(){ m.el.querySelectorAll('.fk-r').forEach(function(r){ var v=d.v[r.dataset.i]; r.classList.toggle('no',v===0); r.querySelectorAll('button').forEach(function(b){ var on=v===+b.dataset.v; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }); $('fkN').classList.toggle('hidden',!bad()); $('fkPl').textContent=bad()?'이상 부위 사진':'사진 (선택)'; };
   m.el.querySelectorAll('.fk-r button').forEach(function(b){ b.onclick=function(){ d.v[b.parentNode.dataset.i]=+b.dataset.v; draw(); }; }); draw();
-  $('fkT').oninput=function(){ d.note=this.value; }; $('hX').onclick=m.close;
+  sgPad($('fkSg'),d,function(){ $('hE').textContent=''; }); $('fkT').oninput=function(){ d.note=this.value; }; $('hX').onclick=m.close;
   var send=function(o,res,msg){
     var at=nowAt(); delete fkDraft[f.id]; m.close(); toast(msg);
-    bgAdd('fork','addForkCheck',f.name+' 점검',Object.assign({fork:f.id},o),{id:'new_'+o.cid,day:at.slice(0,10),tm:at.slice(11),fork:f.id,name:f.name,who:D.user.name,res:res,note:o.note||'',fix:res==='이상'?'조치 필요':'',items:(o.items||[]),n:0,fn:0,cwho:'',cnote:'',fnote:'',fwho:'',canDel:false},o.off?null:{pg:'fork',k:f.id,dr:d});
+    bgAdd('fork','addForkCheck',f.name+' 점검',Object.assign({fork:f.id},o),{id:'new_'+o.cid,day:at.slice(0,10),tm:at.slice(11),fork:f.id,name:f.name,who:D.user.name,res:res,note:o.note||'',fix:res==='이상'?'조치 필요':'',items:(o.items||[]),sg:0,n:0,fn:0,cwho:'',cnote:'',fnote:'',fwho:'',canDel:false},o.off?null:{pg:'fork',k:f.id,dr:d});
   };
   $('hG').onclick=function(){
     var miss=-1; fk.items.forEach(function(t,i){ if(miss<0&&d.v[i]==null) miss=i; });
-    var e=miss>=0?(miss+1)+'번 항목을 선택해 주십시오.':pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':bad()&&!d.note.trim()?'이상 내용을 입력해 주십시오.':bad()&&!d.pics.length?'이상 부위 사진을 올려 주십시오.':'';
+    var e=miss>=0?(miss+1)+'번 항목을 선택해 주십시오.':pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':bad()&&!d.note.trim()?'이상 내용을 입력해 주십시오.':bad()&&!d.pics.length?'이상 부위 사진을 올려 주십시오.':!sgOk(d.sign)?'점검자 서명을 해 주십시오.':'';
     if(e){ $('hE').textContent=e; if(miss>=0) m.el.querySelector('.fk-r[data-i="'+miss+'"]').scrollIntoView({block:'center',behavior:'smooth'}); return; }
-    send({items:fk.items.map(function(t,i){ return [t,d.v[i]]; }),note:bad()?d.note:'',photos:d.pics,cid:d.cid},bad()?'이상':'정상',bad()?'이상을 등록했습니다. 관리자 확인과 수리가 끝날 때까지 사용하지 마십시오.':'점검을 등록했습니다.');
+    send({items:fk.items.map(function(t,i){ return [t,d.v[i]]; }),note:bad()?d.note:'',photos:d.pics,sign:d.sign,cid:d.cid},bad()?'이상':'정상',bad()?'이상을 등록했습니다. 관리자 확인과 수리가 끝날 때까지 사용하지 마십시오.':'점검을 등록했습니다.');
   };
   $('fkO').onclick=function(){ if(confirm(f.name+'을(를) 오늘 사용하지 않는 것으로 기록하시겠습니까?')) send({off:true,cid:d.cid+'o'},'미사용','오늘 사용 안 함으로 기록했습니다.'); };
 }
@@ -2948,7 +2970,7 @@ function fkView(x){
   var ph=function(k,n){ var h=''; for(var i=0;i<n;i++) h+='<div class="hz-ph" data-fp="'+k+'_'+i+'">'+hzImg('','사진')+'</div>'; return n?'<div class="hz-g">'+h+'</div>':''; }, row=function(l,v){ return '<div class="hz-r"><span>'+l+'</span><p class="esc-nl">'+esc(v)+'</p></div>'; }, f=fk.forks.filter(function(y){ return y.id===x.fork; })[0];
   var h='<h2>'+esc(x.name)+' 점검 기록</h2><div class="hz-m" style="margin:8px 0 10px"><span class="kst '+(x.res==='이상'?'R':x.res==='정상'?'G':'')+'">'+FKR[x.res][1]+'</span>'+'</div>'+(x.fix?'<ol class="ps-s fk-s">'+['이상 등록','관리자 확인','수리 완료'].map(function(t,i){ var c=x.fix==='완료'?2:x.fix==='수리 중'?1:0; return '<li class="'+(i<=c?'on':'')+(i===c?' cur':'')+'"'+(i===c?' aria-current="step"':'')+'>'+t+'</li>'; }).join('')+'</ol>':'')+row('점검일',x.day+' '+x.tm)+row('점검자',x.who);
   if(x.items.length) h+='<div class="fk-c">'+x.items.map(function(t){ return '<div class="'+(t[1]?'':'no')+'"><span>'+esc(t[0].split(' (')[0])+'</span><b>'+(t[1]?'정상':'이상')+'</b></div>'; }).join('')+'</div>';
-  if(x.note) h+=row('이상 내용',x.note); h+=ph(0,x.n);
+  if(x.note) h+=row('이상 내용',x.note); h+=ph(0,x.n); if(x.sg) h+='<div class="hz-r"><span>서명</span><div id="fkSv"></div></div>';
   if(x.wait) h+='<p class="fk-n">등록하는 중입니다.</p>';
   var adm=can('users')&&!x.wait, wait=x.fix==='조치 필요'&&!x.wait, fin=x.fix==='수리 중'&&!x.wait;
   if(x.cwho) h+=row('관리자 확인',x.cwho+' · '+x.cat)+row('수리 방법',x.cnote);
@@ -2959,6 +2981,7 @@ function fkView(x){
   h+='<div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button>'+(fin?'<button class="btn" id="hG">수리 완료</button>':wait&&adm?'<button class="btn" id="fkC">확인 · 수리 진행</button>':x.res==='미사용'&&x.day===fk.day&&f&&!x.wait?'<button class="btn" id="fkU">사용 전 점검</button>':'')+'</div>'+(x.canDel&&!x.wait?'<button class="fk-off" id="fkK">기록 삭제</button>':'');
   var m=modal(h,{locked:fin||(wait&&adm),nofocus:true}), pics=[], cid=newCid(); $('hX').onclick=m.close;
   m.el.querySelectorAll('[data-fp]').forEach(function(b){ var a=b.dataset.fp.split('_'); call('getForkPhoto',token,x.id,+a[0],+a[1]).then(function(r){ if(r.ok) b.innerHTML='<img src="data:image/jpeg;base64,'+r.data+'" alt="사진">'; }).catch(function(){}); });
+  if($('fkSv')) call('getForkSign',token,{id:x.id}).then(function(r){ var e=$('fkSv'); if(r.ok&&r.signs[x.id]&&e) e.innerHTML=sgSvg(r.signs[x.id]); }).catch(function(){});
   if($('fkC')){ var how=''; $('fkH').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ how=b.dataset.v; $('fkH').querySelectorAll('button').forEach(function(c){ c.classList.toggle('on',c===b); }); }; });
     $('fkC').onclick=function(){ if(!how){ $('hE').textContent='수리 방법을 선택해 주십시오.'; return; } var due=$('fkE').value, nt=$('fkM').value.trim(); m.close(); toast('이상을 확인했습니다. 직원 화면에 수리 중으로 표시됩니다.'); bgAdd('fork','confirmForkCheck',x.name+' 이상 확인',{id:x.id,how:how,due:due,note:nt},{id:x.id,fix:'수리 중',cwho:D.user.name,cat:nowAt(),cnote:how+(due?' · 예정일 '+due:'')+(nt?'\n'+nt:'')}); }; }
   if($('fkU')) $('fkU').onclick=function(){ m.close(); fkForm(f); };
@@ -2972,46 +2995,51 @@ function fkManage(){
   m.el.querySelectorAll('[data-d]').forEach(function(b){ b.onclick=function(){ if(!confirm(by(b.dataset.d).name+'을(를) 목록에서 삭제하시겠습니까? 지난 점검 기록은 남습니다.')) return; call('deleteFork',token,b.dataset.d).then(function(r){ toast(r.ok?'삭제했습니다.':r.message); m.close(); fkLoad(); }).catch(function(){ toast('처리하지 못했습니다. 다시 시도해 주십시오.'); }); }; });
 }
 function fkEdit(f){
-  var m=modal('<h2>지게차 '+(f?'수정':'등록')+'</h2><label class="f" for="fkA1">이름</label><input class="inp" id="fkA1" maxlength="30" placeholder="예: 1호기" value="'+esc(f?f.name:'')+'"><label class="f" for="fkA2">차량번호 · 위치 (선택)</label><input class="inp" id="fkA2" maxlength="40" placeholder="예: 2.5톤 전동 / 물류창고" value="'+esc(f?f.memo:'')+'"><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" data-close>취소</button><button class="btn" id="hG">'+(f?'저장':'등록')+'</button></div>');
-  $('hG').onclick=function(){ if(!$('fkA1').value.trim()){ $('hE').textContent='이름을 입력해 주십시오.'; return; } hzSend(this,$('hE'),'saveFork',{id:f?f.id:'',name:$('fkA1').value,memo:$('fkA2').value},function(){ m.close(); toast(f?'저장했습니다.':'지게차를 등록했습니다.'); fkLoad(); }); };
+  var m=modal('<h2>지게차 '+(f?'수정':'등록')+'</h2><label class="f" for="fkA1">이름</label><input class="inp" id="fkA1" maxlength="30" placeholder="예: 1호기" value="'+esc(f?f.name:'')+'"><label class="f" for="fkA2">위치 · 종류 (선택)</label><input class="inp" id="fkA2" maxlength="40" placeholder="예: 물류창고 / 전동" value="'+esc(f?f.memo:'')+'"><label class="f" for="fkA3">장비 톤급 (선택)</label><input class="inp" id="fkA3" maxlength="20" placeholder="예: 2.5 Ton" value="'+esc(f?f.ton:'')+'"><label class="f" for="fkA4">장비 NO (선택)</label><input class="inp" id="fkA4" maxlength="30" value="'+esc(f?f.no:'')+'"><label class="f" for="fkA5">지정 운전자 (선택)</label><input class="inp" id="fkA5" maxlength="40" value="'+esc(f?f.drv:'')+'"><p class="kinfo">여기 적은 내용이 점검표 엑셀 위쪽에 들어갑니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" data-close>취소</button><button class="btn" id="hG">'+(f?'저장':'등록')+'</button></div>');
+  $('hG').onclick=function(){ if(!$('fkA1').value.trim()){ $('hE').textContent='이름을 입력해 주십시오.'; return; } hzSend(this,$('hE'),'saveFork',{id:f?f.id:'',name:$('fkA1').value,memo:$('fkA2').value,ton:$('fkA3').value,no:$('fkA4').value,drv:$('fkA5').value},function(){ m.close(); toast(f?'저장했습니다.':'지게차를 등록했습니다.'); fkLoad(); }); };
 }
 /* 점검표 엑셀: 지게차 한 대에 시트 하나, A4 가로 한 장. 항목×날짜 표와 이상·조치 내역 */
 /* 사진 칸 안에 비율을 지켜 배치. a,b = 첫 칸·끝 칸, H = 칸 높이(픽셀) */
-function fkPut(P,n,name,a,b,row,H,reg){
-  var px=function(i){ return i===0?35:i===1?210:32; }, W=-12, i, best=-1, cols=1, bw=0, bh=0, g=6, anc=''; for(i=a;i<=b;i++) W+=px(i); H-=12;
+function fkPut(P,n,name,a,b,row,H,reg,pd){
+  if(pd==null) pd=6;
+  var px=function(i){ return i===0?35:i===1?210:32; }, W=-2*pd, i, best=-1, cols=1, bw=0, bh=0, g=6, anc=''; for(i=a;i<=b;i++) W+=px(i); H-=2*pd;
   for(var cc=1;cc<=n;cc++){ var rr=Math.ceil(n/cc), w1=(W-g*(cc-1))/cc, h1=(H-g*(rr-1))/rr, sum=P.reduce(function(t,p){ var z=Math.min(w1/p.w,h1/p.h); return t+p.w*p.h*z*z; },0); if(sum>best){ best=sum; cols=cc; bw=w1; bh=h1; } }
-  P.forEach(function(p,k){ var z=Math.min(bw/p.w,bh/p.h), w=p.w*z, h=p.h*z, x=6+(k%cols)*(bw+g)+(bw-w)/2, y=6+Math.floor(k/cols)*(bh+g)+(bh-h)/2, c=a, id=reg(p), e=function(v){ return Math.round(v*9525); }; while(x>=px(c)&&c<b){ x-=px(c); c++; }
+  P.forEach(function(p,k){ var z=Math.min(bw/p.w,bh/p.h), w=p.w*z, h=p.h*z, x=pd+(k%cols)*(bw+g)+(bw-w)/2, y=pd+Math.floor(k/cols)*(bh+g)+(bh-h)/2, c=a, id=reg(p), e=function(v){ return Math.round(v*9525); }; while(x>=px(c)&&c<b){ x-=px(c); c++; }
     anc+='<xdr:oneCellAnchor><xdr:from><xdr:col>'+c+'</xdr:col><xdr:colOff>'+e(x)+'</xdr:colOff><xdr:row>'+(row-1)+'</xdr:row><xdr:rowOff>'+e(y)+'</xdr:rowOff></xdr:from><xdr:ext cx="'+e(w)+'" cy="'+e(h)+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+id[0]+'" name="'+name+' '+(k+1)+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="'+id[1]+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+e(w)+'" cy="'+e(h)+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>'; });
   return anc;
 }
-/* 첫 장은 점검표, 이상 사진이 있으면 다음 장부터 한 장에 두 건씩 */
+/* 첫 장은 점검표(기장·팀장 결재란은 출력해서 서명), 사진이 있으면 다음 장부터 한 장에 두 건씩 */
 function fkXlsx(fk,pics){
   var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS='http://schemas.openxmlformats.org/', R=NS+'officeDocument/2006/relationships', x=function(v){ return esc(String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'')); };
   var y=+fk.ym.slice(0,4), mo=+fk.ym.slice(5), last=new Date(y,mo,0).getDate(), col=function(i){ return i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(39+i); }, E=col(32);
   var bd='<border><left style="thin"><color rgb="FF9AA1AD"/></left><right style="thin"><color rgb="FF9AA1AD"/></right><top style="thin"><color rgb="FF9AA1AD"/></top><bottom style="thin"><color rgb="FF9AA1AD"/></bottom></border>', xf=function(f,fl,b,h,w){ return '<xf xfId="0" fontId="'+f+'" fillId="'+fl+'" borderId="'+b+'" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+h+'" vertical="center"'+(w?' wrapText="1"':'')+'/></xf>'; };
   var fn=function(sz,b,c){ return '<font>'+(b?'<b/>':'')+'<sz val="'+sz+'"/><color rgb="FF'+c+'"/><name val="맑은 고딕"/></font>'; };
   // 0 기본 1 제목 2 정보 3 머리글 4 항목 5 칸 6 이상 7 이름(작게) 8 왼쪽 글 9 주말 머리글
-  var sty=X+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><fonts count="6">'+fn(10,0,'1B1F28')+fn(18,1,'1B1F28')+fn(10,1,'FFFFFF')+fn(10,1,'C02A15')+fn(7,0,'1B1F28')+fn(10,1,'1B1F28')+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B1F28"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBE3DF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF6B7382"/></patternFill></fill></fills><borders count="2"><border/>'+bd+'</borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="10"><xf xfId="0"/>'+xf(1,0,0,'left')+xf(5,0,0,'left')+xf(2,2,1,'center')+xf(0,0,1,'left',1)+xf(0,0,1,'center')+xf(3,3,1,'center')+xf(4,0,1,'center',1)+xf(0,0,1,'left',1)+xf(2,4,1,'center')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  var sty=X+'<styleSheet xmlns="'+NS+'spreadsheetml/2006/main"><fonts count="6">'+fn(10,0,'1B1F28')+fn(18,1,'1B1F28')+fn(10,1,'FFFFFF')+fn(10,1,'C02A15')+fn(7,0,'1B1F28')+fn(10,1,'1B1F28')+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B1F28"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBE3DF"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF6B7382"/></patternFill></fill></fills><borders count="2"><border/>'+bd+'</borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="11"><xf xfId="0"/>'+xf(1,0,0,'left')+xf(5,0,0,'left')+xf(2,2,1,'center')+xf(0,0,1,'left',1)+xf(0,0,1,'center')+xf(3,3,1,'center')+xf(4,0,1,'center',1)+xf(0,0,1,'left',1)+xf(2,4,1,'center')+xf(0,0,1,'center',1)+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   var used={}, sh=fkCols().map(function(f){
     var rows='', mg=[], r=0, L=fk.list.filter(function(k){ return k.fork===f.id&&k.day.slice(0,7)===fk.ym; }).sort(function(a,b){ return a.day<b.day?-1:1; }), on={}, names=[]; L.forEach(function(k){ on[+k.day.slice(8)]=k; k.items.forEach(function(t){ if(names.indexOf(t[0])<0) names.push(t[0]); }); }); fk.items.forEach(function(t){ if(names.indexOf(t)<0&&!names.length) names=fk.items.slice(); });
     var c=function(i,v,s){ return '<c r="'+col(i)+r+'" s="'+s+'"'+(v===''||v==null?'/>':typeof v==='number'?'><v>'+v+'</v></c>':' t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>'); }, line=function(ht,a){ rows+='<row r="'+r+'" ht="'+ht+'" customHeight="1">'+a.join('')+'</row>'; };
     var days=function(s,fnc){ var a=[]; for(var d=1;d<=31;d++){ var q=fnc(d); a.push(c(d+1,q[0],q[1]==null?s:q[1])); } return a; };
     var span=function(ht,parts){ var a=[]; parts.forEach(function(p){ for(var i=p[0];i<=p[1];i++) a.push(c(i,i===p[0]?p[2]:'',p[3])); if(p[1]>p[0]) mg.push(col(p[0])+r+':'+col(p[1])+r); }); line(ht,a); };
-    r=1; span(34,[[0,20,'지게차 일일점검표',1],[21,24,'작성',3],[25,28,'검토',3],[29,32,'확인',3]]);
-    r=2; span(34,[[0,20,y+'년 '+mo+'월   |   '+f.name+(f.memo?'   |   '+f.memo:''),2],[21,24,'',5],[25,28,'',5],[29,32,'',5]]);
-    r=3; line(8,[]);
-    r=4; line(20,[c(0,'번호',3),c(1,'점검 항목',3)].concat(days(3,function(d){ var w=d<=last?new Date(y,mo-1,d).getDay():1; return [d<=last?d:'',w===0||w===6?9:3]; })));
-    names.forEach(function(t,i){ r++; line(24,[c(0,i+1,5),c(1,t,4)].concat(days(5,function(d){ var k=on[d]; if(!k) return ['']; if(k.res==='미사용') return ['–']; var z=k.items.filter(function(q){ return q[0]===t; })[0]; return z?(z[1]?['○']:['×',6]):['']; }))); });
+    var md=[], anc='', reg=function(p){ var v=md.push(p); return [v+1,'rId'+v]; }, bx=function(s1,s2){ return [[21,22,s1,3],[23,27,s2?s2[0]:'',s2?3:5],[28,32,s2?s2[1]:'',s2?3:5]]; };
+    r=1; span(30,[[0,20,'지게차 일일점검표   |   '+f.name+(f.memo?'   |   '+f.memo:''),1]].concat(bx('결재',['기장','팀장'])));
+    r=2; span(18,[[0,1,'점검 월',3],[2,6,'소속',3],[7,11,'지정 운전자',3],[12,16,'장비 NO',3],[17,20,'장비 톤급',3]].concat(bx('')));
+    r=3; span(26,[[0,1,y+'년 '+mo+'월',5],[2,6,'광진티엘에스',5],[7,11,f.drv||'',5],[12,16,f.no||'',5],[17,20,f.ton||'',5]].concat(bx('')));
+    mg=mg.filter(function(q){ return !/^(V|X|AC)[123]:/.test(q); }); mg.push('V1:W3','X1:AB1','AC1:AG1','X2:AB3','AC2:AG3'); r=4; line(6,[]);
+    r=5; line(20,[c(0,'번호',3),c(1,'점검 항목',3)].concat(days(3,function(d){ var w=d<=last?new Date(y,mo-1,d).getDay():1; return [d<=last?d:'',w===0||w===6?9:3]; })));
+    names.forEach(function(t,i){ r++; line(20.5,[c(0,i+1,5),c(1,t,4)].concat(days(5,function(d){ var k=on[d]; if(!k) return ['']; if(k.res==='미사용') return ['–']; var z=k.items.filter(function(q){ return q[0]===t; })[0]; return z?(z[1]?['○']:['×',6]):['']; }))); });
     r++; line(16,[c(0,'',5),c(1,'점검 시각',4)].concat(days(7,function(d){ return [on[d]?on[d].tm:'']; })));
     r++; line(24,[c(0,'',5),c(1,'점검자',4)].concat(days(7,function(d){ return [on[d]?on[d].who:'']; })));
-    r++; span(18,[[0,32,'○ 정상    × 이상    – 사용 안 함    빈칸: 점검 기록 없음',0]]);
-    r++; span(20,[[0,1,'점검일',3],[2,11,'이상 항목 · 내용',3],[12,22,'관리자 확인 · 수리 내용',3],[23,27,'수리 등록자',3],[28,32,'수리 완료',3]]);
-    var B=L.filter(function(k){ return k.res==='이상'; }); (B.length?B:[null]).forEach(function(k){ r++; var a=k?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note:'이상 없음', b=k?(k.cwho?'확인: '+k.cwho+' '+k.cat+' · '+k.cnote+'\n':'')+(k.fix==='완료'?'수리: '+k.fnote:k.fix==='수리 중'?'수리 중':'관리자 확인 전'):''; if(!k&&!L.length) a=''; span(k?Math.max(32,Math.min(200,Math.max(fkLines(a,38),fkLines(b,42))*14+6)):22,[[0,1,k?k.day:'',5],[2,11,a,8],[12,22,b,8],[23,27,k?k.fwho:'',5],[28,32,k?k.fat:'',5]]); });
-    var one=r, F=B.filter(function(k){ return k.n+k.fn; }), md=[], anc='', brk=[]; F.forEach(function(k,i){
-      if(i%2===0){ brk.push(r); r++; span(26,[[0,32,f.name+' 이상 사진   |   '+y+'년 '+mo+'월',2]]); }
-      r++; span(34,[[0,32,k.day+'   '+k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note.replace(/\s+/g,' ').slice(0,150),8]]);
-      r++; span(18,[[0,13,'이상 부위',3],[14,32,'수리 후',3]]);
-      r++; var put=function(k2,n,nm,a,b){ var P=[]; for(var q=0;q<n;q++) if(pics[[k.id,k2,q].join('_')]) P.push(pics[[k.id,k2,q].join('_')]); anc+=fkPut(P,n,nm,a,b,r,320,function(p){ var v=md.push(p); return [v+1,'rId'+v]; }); return n?(P.length<n?'사진 누락 '+(n-P.length)+'장':''):k2?(k.fix==='완료'?'사진 없음':'수리 전'):'사진 없음'; };
+    r++; line(28,[c(0,'',5),c(1,'점검자 서명',4)].concat(days(5,function(d){ var p=on[d]&&pics['s_'+on[d].id]; if(p) anc+=fkPut([p],1,'서명 '+d+'일',d+1,d+1,r,37,reg,2); return ['']; })));
+    r++; span(18,[[0,32,'○ 정상    × 이상    – 사용 안 함    빈칸: 점검 기록 없음      |      이상이 있으면 사용을 멈추고 관리자에게 알릴 것      |      지정 운전자 외 탑승 금지',0]]);
+    r++; span(20,[[0,1,'점검일',3],[2,11,'문제점',3],[12,21,'조치 내용',3],[22,25,'정비 등록자',3],[26,29,'정비 완료',3],[30,32,'서명',3]]);
+    var B=L.filter(function(k){ return k.res==='이상'; }); (B.length?B:[null]).forEach(function(k){ r++; var a=k?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note:'이상 없음', b=k?(k.cwho?'확인: '+k.cwho+' '+k.cat+' · '+k.cnote+'\n':'')+(k.fix==='완료'?'수리: '+k.fnote:k.fix==='수리 중'?'수리 중':'관리자 확인 전'):''; if(!k&&!L.length) a=''; span(k?Math.max(32,Math.min(200,Math.max(fkLines(a,38),fkLines(b,38))*14+6)):22,[[0,1,k?k.day:'',5],[2,11,a,8],[12,21,b,8],[22,25,k?k.fwho:'',5],[26,29,k?k.fat:'',10],[30,32,'',5]]); });
+    for(var bl=Math.max(1,B.length);bl<4;bl++){ r++; span(22,[[0,1,'',5],[2,11,'',8],[12,21,'',8],[22,25,'',5],[26,29,'',5],[30,32,'',5]]); }   // 출력해서 손으로 적을 빈 줄
+    var F=L.filter(function(k){ return k.n+k.fn; }), brk=[]; F.forEach(function(k,i){
+      if(i%2===0){ brk.push(r); r++; span(26,[[0,32,f.name+' 점검 사진   |   '+y+'년 '+mo+'월',2]]); }
+      r++; span(34,[[0,32,k.day+'   '+(k.res==='이상'?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note.replace(/\s+/g,' ').slice(0,150):'정상'),8]]);
+      r++; span(18,[[0,13,k.res==='이상'?'이상 부위':'점검 사진',3],[14,32,k.res==='이상'?'수리 후':'',3]]);
+      r++; var put=function(k2,n,nm,a,b){ var P=[]; for(var q=0;q<n;q++) if(pics[[k.id,k2,q].join('_')]) P.push(pics[[k.id,k2,q].join('_')]); anc+=fkPut(P,n,nm,a,b,r,320,reg); return n?(P.length<n?'사진 누락 '+(n-P.length)+'장':''):k.res!=='이상'?'':k2?(k.fix==='완료'?'사진 없음':'수리 전'):'사진 없음'; };
       span(240,[[0,13,put(0,k.n,'이상 부위',0,13),5],[14,32,put(1,k.fn,'수리 후',14,32),5]]);
       r++; line(6,[]); });
     var nm=f.name.replace(/[\\\/?*\[\]:']/g,' ').slice(0,25)||'지게차', n0=nm, z=2; while(used[nm.toLowerCase()]) nm=n0+' '+z++; used[nm.toLowerCase()]=1;
