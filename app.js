@@ -786,11 +786,13 @@ function linkify(t){ return esc(t).replace(/https?:\/\/[^\s<]+/g,function(u){ret
 function reload(r){ var q=++siteSeq; loading(true); call('getSiteData',token,FIELD?'field':'team').then(function(x){ loading(false); if(q!==siteSeq) return; if(x.ok){ D=compat(x); saveShell(); buildChrome(); } go(r); }).catch(function(){loading(false);toast('화면을 새로 고치지 못했습니다. 잠시 후 다시 시도해 주십시오.');}); }
 function modal(inner,opts){
   var m=document.createElement('div'); m.className='modal';
-  m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+inner+'</div>';
+  m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+(opts&&opts.nox?'':'<button type="button" class="mx" aria-label="창 닫기">×</button>')+inner+'</div>';
   document.body.appendChild(m);
   var api={el:m,close:function(){m.remove();}};
   if(!(opts&&opts.locked)) m.addEventListener('click',function(e){ if(e.target===m) api.close(); });
   m.querySelectorAll('[data-close]').forEach(function(b){ b.onclick=api.close; });
+  /* 오른쪽 위 ×: 아래 닫기·취소 버튼이 있으면 그 버튼을 누른 것과 똑같이 (저장하지 않은 내용 확인 등) */
+  var mx=m.querySelector('.mx'); if(mx) mx.onclick=function(){ var b=m.querySelector('#hX,.acts [data-close]'); if(b) b.click(); else api.close(); };
   m.bkClose=api.close; bkSync();
   var f=m.querySelector('input,textarea'); if(f&&!(opts&&opts.nofocus)) setTimeout(function(){f.focus();},50);
   return api;
@@ -822,7 +824,7 @@ function openPwChange(forced){
     (forced&&lastPw?'':'<label class="f" for="cO">현재 비밀번호</label><input class="inp" id="cO" type="password" autocomplete="current-password">')+
     '<label class="f" for="cN">새 비밀번호</label><input class="inp" id="cN" type="password" autocomplete="new-password" placeholder="4자 이상 (사번과 동일한 값 사용 불가)">'+
     '<label class="f" for="cN2">새 비밀번호 확인</label><input class="inp" id="cN2" type="password" autocomplete="new-password">'+
-    '<div class="err" id="cErr"></div><div class="acts"><button class="btn ghost" id="cCancel">'+(forced?'로그아웃':'취소')+'</button><button class="btn" id="cSend">변경</button></div>',{locked:forced});
+    '<div class="err" id="cErr"></div><div class="acts"><button class="btn ghost" id="cCancel">'+(forced?'로그아웃':'취소')+'</button><button class="btn" id="cSend">변경</button></div>',{locked:forced,nox:forced});
   $('cCancel').onclick=function(){ mdl.close(); lastPw=''; if(forced) logout(); };
   $('cSend').onclick=function(){
     var o=$('cO')?$('cO').value:lastPw, n1=$('cN').value, n2=$('cN2').value;
@@ -3273,12 +3275,12 @@ function csIn(area,slot,pre){
 }
 function csOpenItem(x){
   if(!x) return; x=csGet(x.id)||x; var row=function(k,v){ return v?'<div class="cs-r"><span>'+k+'</span><b>'+esc(v)+'</b></div>':''; };
-  var m=modal('<div class="cs-vh"><h2>'+esc(x.no)+'</h2>'+csChip(x.st)+'</div>'+csRqOf(x.no).map(csRqBox).join('')+row('위치',x.area+' '+x.slot)+row('메모',x.memo)+row('마지막 변경',x.at+' · '+x.who)+'<div class="cs-dz"><div class="h">'+(x.dock?'<span>마지막 '+csDk(x.dock.k)+'</span><small>'+esc(x.dock.loc+' · '+csWhen(x.dock.at)+' · '+x.dock.who)+'</small><button class="u" id="ciU">취소</button>':'<span>상·하역</span><small>표시한 적이 없습니다.</small>')+'</div><div class="cs-dk"><button data-dk="하역">하역</button><button data-dk="상역">상역</button></div><div class="err" id="hE" role="alert"></div></div><div class="cs-ac"><button class="btn" id="ciM">이동</button><button class="btn ghost" id="ciS">상태 변경</button><button class="btn ghost" id="ciO">반출</button></div><button class="cs-del" id="ciD">잘못 등록한 CSA 삭제</button><div id="ciL"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+  var m=modal('<div class="cs-vh"><h2>'+esc(x.no)+'</h2>'+csChip(x.st)+'</div>'+csRqOf(x.no).map(csRqBox).join('')+row('위치',x.area+' '+x.slot)+row('메모',x.memo)+row('마지막 변경',x.at+' · '+x.who)+'<div class="cs-dz"><div class="h">'+(x.dock?'<span>마지막 '+csDk(x.dock.k)+'</span><small>'+esc(x.dock.loc+' · '+csWhen(x.dock.at)+' · '+x.dock.who)+'</small><button class="u" id="ciU">취소</button>':'<span>상·하역</span><small>표시한 적이 없습니다.</small>')+'</div><div class="cs-dk"><button data-dk="하역">하역</button><button data-dk="상역">상역</button></div><div class="err" id="hE" role="alert"></div></div><div class="cs-ac"><button class="btn" id="ciM">이동</button><button class="btn ghost" id="ciS">상태 변경</button><button class="btn ghost" id="ciO">반출</button></div>'+(csArea===x.area?'<button class="cs-del" id="ciD">잘못 등록한 CSA 삭제</button>':'')+'<div id="ciL"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
   csRqBoxBind(m,x);
   $('ciM').onclick=function(){ m.close(); csTab='map'; csMv=x.id; csArea=null; csQ=''; csDraw(); window.scrollTo(0,0); };
   var dc=newCid(); m.el.querySelectorAll('[data-dk]').forEach(function(b){ b.onclick=function(){ csEnd($('hE'),{op:'dock',id:x.id,dock:b.dataset.dk,was:csWas(x),cid:dc+b.dataset.dk},m,x.no+' '+b.dataset.dk+'으로 표시했습니다.'); }; });
   if($('ciU')) $('ciU').onclick=function(){ csEnd($('hE'),{op:'undock',id:x.id,cid:dc+'u'},m,x.no+' '+x.dock.k+' 표시를 취소했습니다.'); };
-  $('ciS').onclick=function(){ m.close(); csEdit(x); }; $('ciO').onclick=function(){ m.close(); csOut(x); }; $('ciD').onclick=function(){ m.close(); csDel(x); };
+  $('ciS').onclick=function(){ m.close(); csEdit(x); }; $('ciO').onclick=function(){ m.close(); csOut(x); }; if($('ciD')) $('ciD').onclick=function(){ m.close(); csDel(x); };   // 삭제는 창고 배치도에서 연 창에만 있음 (작업 요청·검색에서는 잘못 누르기 쉬움)
   if(!/^new_/.test(x.id)) call('getCsaLog',token,{id:x.id}).then(function(r){ var e=m.el.querySelector('#ciL'); if(e&&r.ok&&r.list.length) e.innerHTML='<label class="f">지난 기록</label><div class="cs-lg">'+r.list.slice(0,8).map(function(q){ return csLogRow(q,true); }).join('')+'</div>'; }).catch(function(){});
 }
 /* ---------- 작업 요청: 메일이나 카톡 글을 붙여 넣으면 CSA 번호와 할 일을 골라내어 CSA 현황 맨 위에 보임. 그 CSA에 하역·상역을 표시하면 자동으로 완료 ---------- */
