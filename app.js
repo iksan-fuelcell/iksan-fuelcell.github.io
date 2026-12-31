@@ -2576,7 +2576,7 @@ function hzExport(){
     }).catch(function(e){ if(stop) return; btn.disabled=$('hM').disabled=false; $('hPr').classList.add('hidden'); $('hE').textContent=e.message; });
   };
 }
-function hzShrink(b64){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){ var d=drawTo(im,1000,0.8); canvasBlob(d).then(function(b){ return new Response(b).arrayBuffer(); }).then(function(a){ res({w:d.c.width,h:d.c.height,b:new Uint8Array(a)}); }).catch(rej); }; im.onerror=rej; im.src='data:image/jpeg;base64,'+b64; }); }
+function hzShrink(b64,max){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){ var d=drawTo(im,max||1000,max?0.7:0.8); canvasBlob(d).then(function(b){ return new Response(b).arrayBuffer(); }).then(function(a){ res({w:d.c.width,h:d.c.height,b:new Uint8Array(a)}); }).catch(rej); }; im.onerror=rej; im.src='data:image/jpeg;base64,'+b64; }); }
 /* 글이 길면 줄 수를 어림해 행 높이를 정함 */
 function hzLines(s){ return String(s).split('\n').reduce(function(a,l){ var w=0; for(var i=0;i<l.length;i++) w+=l.charCodeAt(i)>255?2:1.1; return a+Math.max(1,Math.ceil(w/60)); },0); }
 function hzTexts(x){ var T=x.type||'H', S=T!=='H', nl=x.issue.split('\n'), title=nl[0].length>45?nl[0].slice(0,44)+'…':nl[0], body=(title===x.issue&&(x.why||!S)?'':x.issue+'\n')+(x.why?HZX[T].w+x.why:''); return {title:title,body:body.replace(/\n$/,'')}; }
@@ -2584,9 +2584,9 @@ function hzRowH(a,b){ return Math.min(400,Math.max(56,Math.max(hzLines(a),hzLine
 function xDay(d){ return d?Math.round((Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))-Date.UTC(1899,11,30))/864e5):null; }
 /* 사진 여러 장 받기: 4장씩 나누어 받고 실패하면 한 번 더. pics 에 이미 있는 사진은 다시 받지 않음 */
 function hzPull(L,pics,step,stopped,fn){
-  var jobs=[], done=0, bad=0, at=0; L.forEach(function(x){ for(var k=0;k<2;k++) for(var i=0;i<(k?x.dn:x.n);i++) jobs.push([x.id,k,i]); });
+  var jobs=[], small={}, done=0, bad=0, at=0; L.forEach(function(x){ for(var k=0;k<2;k++) for(var i=0;i<(k?x.dn:x.n);i++) jobs.push([x.id,k,i]); if(x.sz) small[x.id]=x.sz; });
   step(0,jobs.length);
-  var get=function(j,again){ return call(fn||'getHazardPhoto',token,j[0],j[1],j[2]).then(function(r){ if(!r.ok) throw new Error(r.message); return hzShrink(r.data); }).catch(function(e){ if(again&&!stopped()) return get(j,false); throw e; }); };
+  var get=function(j,again){ return call(fn||'getHazardPhoto',token,j[0],j[1],j[2]).then(function(r){ if(!r.ok) throw new Error(r.message); return hzShrink(r.data,small[j[0]]); }).catch(function(e){ if(again&&!stopped()) return get(j,false); throw e; }); };
   var work=function(){ if(stopped()||at>=jobs.length) return Promise.resolve(); var j=jobs[at++], key=j.join('_');
     return (pics[key]?Promise.resolve(pics[key]):get(j,true)).then(function(p){ pics[key]=p; },function(){ bad++; }).then(function(){ done++; if(!stopped()) step(done,jobs.length); return work(); }); };
   return Promise.all([work(),work(),work(),work()]).then(function(){ return {n:jobs.length,bad:bad}; });
@@ -2979,10 +2979,16 @@ function fkDraw(){
   document.querySelectorAll('[data-fk]').forEach(function(b){ b.onclick=function(){ var f=fk.forks.filter(function(x){ return x.id===b.dataset.fk; })[0], x=fkOn(f,fk.day); if(x) fkView(x); else fkForm(f); }; });
   document.querySelectorAll('[data-fv]').forEach(function(b){ b.onclick=function(){ fkView(fk.list.filter(function(x){ return x.id===b.dataset.fv; })[0]); }; });
   if($('fkSet')) $('fkSet').onclick=fkManage;
-  if($('fkX')) $('fkX').onclick=function(){ var K=fk, btn=this, t=btn.textContent, pics={}, Q=K.list.filter(function(k){ return k.day.slice(0,7)===K.ym; }), L=Q.map(function(k){ return {id:k.id,n:k.n,dn:k.fn}; }); btn.disabled=true;
-    hzPull(L,pics,function(a,n){ if(n) btn.textContent='사진 '+a+' / '+n; },function(){ return false; },'getForkPhoto').then(function(z){ return (Q.some(function(k){ return k.sg; })?call('getForkSign',token,{ym:K.ym}):Promise.resolve({ok:true,signs:{}})).then(function(r){ if(!r.ok) throw new Error(r.message); return Promise.all(Object.keys(r.signs).map(function(i){ return sgImg(r.signs[i]).then(function(p){ pics['s_'+i]=p; }); })); }).then(function(){ return z; }); }).then(function(z){ saveBlob({blob:fkXlsx(K,pics),name:'지게차 일일점검표_'+K.ym+'.xlsx'});
-      if(z.bad) alert('사진 '+z.bad+'장을 불러오지 못했습니다. 엑셀에 「사진 누락」으로 표시했으니 다시 내려받아 주십시오.'); else toast('엑셀을 내려받았습니다.'); }).catch(function(e){ console.error(e); toast('엑셀을 만들지 못했습니다. 다시 시도해 주십시오.'); }).then(function(){ btn.disabled=false; btn.textContent=t; }); };
+  if($('fkX')) $('fkX').onclick=function(){ var btn=this, t=btn.textContent, ym=fk.ym;
+    /* 방금 등록한 점검은 임시 번호라 서명·사진이 빠지므로, 받기 직전에 목록을 새로 읽음 */
+    if(bgJ.some(function(j){ return j.fn==='addForkCheck'; })){ toast('등록 중인 점검이 있습니다. 저장이 끝난 뒤 다시 눌러 주십시오.'); return; }
+    btn.disabled=true; btn.textContent='준비 중'; var end=function(){ btn.disabled=false; btn.textContent=t; };
+    call('getForks',token,ym).then(function(r){ if(!r.ok) throw new Error(r.message); fk=r; fkX(r,btn,end); }).catch(function(e){ console.error(e); end(); toast('엑셀을 만들지 못했습니다. 다시 시도해 주십시오.'); }); };
   document.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ var d=new Date(+fkYm.slice(0,4),+fkYm.slice(5,7)-1+(+b.dataset.fm),1); fkYm=ymd(d).slice(0,7); $('fkMt').innerHTML='<div class="empty">불러오는 중…</div>'; $('fkYm').textContent=fkYm.slice(0,4)+'년 '+(+fkYm.slice(5))+'월'; fkLoad(); }; });
+}
+function fkX(K,btn,end){ var pics={}, Q=K.list.filter(function(k){ return k.day.slice(0,7)===K.ym; }), L=Q.map(function(k){ return k.res==='이상'?{id:k.id,n:k.n,dn:k.fn}:{id:k.id,n:Math.min(1,k.n),dn:0,sz:480}; }); 
+    hzPull(L,pics,function(a,n){ if(n) btn.textContent='사진 '+a+' / '+n; },function(){ return false; },'getForkPhoto').then(function(z){ return (Q.some(function(k){ return k.res!=='미사용'; })?call('getForkSign',token,{ym:K.ym}):Promise.resolve({ok:true,signs:{}})).then(function(r){ if(!r.ok) throw new Error(r.message); return Promise.all(Object.keys(r.signs).map(function(i){ return sgImg(r.signs[i]).then(function(p){ pics['s_'+i]=p; }); })); }).then(function(){ return z; }); }).then(function(z){ saveBlob({blob:fkXlsx(K,pics),name:'지게차 일일점검표_'+K.ym+'.xlsx'});
+      if(z.bad) alert('사진 '+z.bad+'장을 불러오지 못했습니다. 엑셀에 「사진 누락」으로 표시했으니 다시 내려받아 주십시오.'); else toast('엑셀을 내려받았습니다.'); }).catch(function(e){ console.error(e); toast('엑셀을 만들지 못했습니다. 다시 시도해 주십시오.'); }).then(end);
 }
 /* 2호기 2.5톤 입식 지게차 */
 function fkT(f){ return f.name+(f.ton?' '+f.ton+(/지게차/.test(f.name+f.ton)?'':' 지게차'):''); }
@@ -3117,14 +3123,19 @@ function fkXlsx(fk,pics){
     names.forEach(function(t,i){ r++; line(20.5,[c(0,i+1,5),c(1,t,4)].concat(days(5,function(d){ var k=on[d]; if(!k) return ['',W(d,5,13)]; if(k.res==='미사용') return ['–',W(d,15,19)]; var z=k.items.filter(function(q){ return q[0]===t; })[0]; return z?(z[1]?['○',W(d,12,17)]:['×',6]):['',W(d,5,13)]; }))); });
     r++; line(16,[c(0,'',3),c(1,'점검 시각',16)].concat(days(7,function(d){ return [on[d]?on[d].tm:'',W(d,7,18)]; })));
     r++; line(24,[c(0,'',3),c(1,'점검자',16)].concat(days(7,function(d){ return [on[d]?on[d].who:'',W(d,7,18)]; })));
-    r++; line(28,[c(0,'',3),c(1,'점검자 서명',16)].concat(days(5,function(d){ var p=on[d]&&pics['s_'+on[d].id]; if(p) anc+=fkPut([p],1,'서명 '+d+'일',d+1,d+1,r,37,reg,2); return ['',5]; })));
+    r++; line(30,[c(0,'',3),c(1,'점검자 서명',16)].concat(days(5,function(d){ var p=on[d]&&pics['s_'+on[d].id]; if(p) anc+=fkPut([p],1,'서명 '+d+'일',d+1,d+1,r,40,reg,1); return [!p&&on[d]&&on[d].sg?'서명 누락':'',5]; })));
     r++; span(18,[[0,32,'○ 정상    × 이상    – 사용 안 함    빈칸: 점검 기록 없음      |      이상이 있으면 사용을 멈추고 관리자에게 알릴 것      |      지정 운전자 외 탑승 금지',14]]);
     r++; line(4,[]);
     r++; span(20,[[0,1,'점검일',3],[2,11,'문제점',3],[12,21,'조치 내용',3],[22,25,'정비 등록자',3],[26,29,'정비 완료',3],[30,32,'서명',3]]);
     var B=L.filter(function(k){ return k.res==='이상'; }); (B.length?B:[null]).forEach(function(k){ r++; var a=k?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note:'이상 없음', b=k?(k.cwho?'확인: '+k.cwho+' '+k.cat+' · '+k.cnote+'\n':'')+(k.fix==='완료'?'수리: '+k.fnote:k.fix==='수리 중'?'수리 중':'관리자 확인 전'):''; if(!k&&!L.length) a=''; span(k?Math.max(32,Math.min(200,Math.max(fkLines(a,38),fkLines(b,38))*14+6)):22,[[0,1,k?k.day:'',5],[2,11,a,8],[12,21,b,8],[22,25,k?k.fwho:'',5],[26,29,k?k.fat:'',10],[30,32,'',5]]); });
     for(var bl=Math.max(1,B.length);bl<4;bl++){ r++; span(22,[[0,1,'',5],[2,11,'',8],[12,21,'',8],[22,25,'',5],[26,29,'',5],[30,32,'',5]]); }   // 출력해서 손으로 적을 빈 줄
-    var F=L.filter(function(k){ return k.n+k.fn; }), brk=[]; F.forEach(function(k,i){
-      if(i%2===0){ brk.push(r); r++; span(26,[[0,32,f.name+' 점검 사진   |   '+y+'년 '+mo+'월',2]]); }
+    var brk=[], N=L.filter(function(k){ return k.res!=='이상'&&k.n; }), G=[[0,1],[2,6],[7,11],[12,16],[17,21],[22,26],[27,32]];
+    /* 정상인 날의 사진과 서명: 한 달 치를 한 쪽에 모음 (한 줄에 7일). 원본 사진은 앱에 있음 */
+    if(N.length){ brk.push(r); r++; span(26,[[0,32,f.name+' 일일 점검 사진과 서명   |   '+y+'년 '+mo+'월',2]]); for(var u=0;u<N.length;u+=7){ (function(R7){
+      r++; span(26,G.map(function(g,i){ var k=R7[i], p=k&&pics['s_'+k.id]; if(p) anc+=fkPut([p],1,'서명 '+(+k.day.slice(8))+'일',i?g[1]-1:1,g[1],r,35,reg,1); return [g[0],g[1],k?(+k.day.slice(8))+'일 '+k.who:'',8]; }));
+      r++; span(104,G.map(function(g,i){ var k=R7[i], p=k&&pics[k.id+'_0_0']; if(p) anc+=fkPut([p],1,(+k.day.slice(8))+'일 사진',g[0],g[1],r,138,reg,3); return [g[0],g[1],k&&!p?'사진 누락':'',5]; })); })(N.slice(u,u+7)); } }
+    var F=L.filter(function(k){ return k.res==='이상'&&k.n+k.fn; }); F.forEach(function(k,i){
+      if(i%2===0){ brk.push(r); r++; span(26,[[0,32,f.name+' 이상 사진   |   '+y+'년 '+mo+'월',2]]); }
       r++; span(34,[[0,32,k.day+'   '+(k.res==='이상'?k.items.filter(function(t){ return !t[1]; }).map(function(t){ return t[0].split(' (')[0]; }).join(', ')+'\n'+k.note.replace(/\s+/g,' ').slice(0,150):'정상'),8]]);
       r++; span(18,[[0,13,k.res==='이상'?'이상 부위':'점검 사진',3],[14,32,k.res==='이상'?'수리 후':'',3]]);
       r++; var put=function(k2,n,nm,a,b){ var P=[]; for(var q=0;q<n;q++) if(pics[[k.id,k2,q].join('_')]) P.push(pics[[k.id,k2,q].join('_')]); anc+=fkPut(P,n,nm,a,b,r,320,reg); return n?(P.length<n?'사진 누락 '+(n-P.length)+'장':''):k.res!=='이상'?'':k2?(k.fix==='완료'?'사진 없음':'수리 전'):'사진 없음'; };
@@ -3138,9 +3149,9 @@ function fkXlsx(fk,pics){
 /* 시트들을 엑셀 파일 하나로. sh = [[이름, 시트 XML, 사진들, 사진 위치 XML, 반복해서 인쇄할 줄]] */
 function xlPack(sh,sty){
   var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS='http://schemas.openxmlformats.org/', R=NS+'officeDocument/2006/relationships', x=esc;
-  var P=NS+'package/2006/', MT='application/vnd.openxmlformats-officedocument.spreadsheetml.', DR=NS+'drawingml/2006/', ex=[], no=0, relx=function(a){ return X+'<Relationships xmlns="'+P+'relationships">'+a.map(function(q,i){ return '<Relationship Id="rId'+(i+1)+'" Type="'+R+'/'+q[0]+'" Target="'+q[1]+'"/>'; }).join('')+'</Relationships>'; };
+  var P=NS+'package/2006/', MT='application/vnd.openxmlformats-officedocument.spreadsheetml.', DR=NS+'drawingml/2006/', ex=[], no=0, seen=[], relx=function(a){ return X+'<Relationships xmlns="'+P+'relationships">'+a.map(function(q,i){ return '<Relationship Id="rId'+(i+1)+'" Type="'+R+'/'+q[0]+'" Target="'+q[1]+'"/>'; }).join('')+'</Relationships>'; };
   sh.forEach(function(s,i){ if(!s[2].length) return; i++; ex.push(['xl/worksheets/_rels/sheet'+i+'.xml.rels',relx([['drawing','../drawings/drawing'+i+'.xml']])],['xl/drawings/drawing'+i+'.xml',X+'<xdr:wsDr xmlns:xdr="'+DR+'spreadsheetDrawing" xmlns:a="'+DR+'main" xmlns:r="'+R+'">'+s[3]+'</xdr:wsDr>']);
-    ex.push(['xl/drawings/_rels/drawing'+i+'.xml.rels',relx(s[2].map(function(p){ ex.push(['xl/media/image'+(++no)+'.jpeg',p.b]); return ['image','../media/image'+no+'.jpeg']; }))]); });
+    ex.push(['xl/drawings/_rels/drawing'+i+'.xml.rels',relx(s[2].map(function(p){ var i=seen.indexOf(p)+1; if(!i){ i=++no; seen.push(p); ex.push(['xl/media/image'+i+'.jpeg',p.b]); } return ['image','../media/image'+i+'.jpeg']; }))]); });
   return new Blob([zipStore([['[Content_Types].xml',X+'<Types xmlns="'+P+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="'+MT+'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="'+MT+'styles+xml"/>'+sh.map(function(s,i){ return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+MT+'worksheet+xml"/>'+(s[2].length?'<Override PartName="/xl/drawings/drawing'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':''); }).join('')+'</Types>'],
     ['_rels/.rels',X+'<Relationships xmlns="'+P+'relationships"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
     ['xl/workbook.xml',X+'<workbook xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'"><sheets>'+sh.map(function(s,i){ return '<sheet name="'+x(s[0])+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>'; }).join('')+'</sheets>'+(sh.some(function(s){ return s[4]; })?'<definedNames>'+sh.map(function(s,i){ return s[4]?'<definedName name="_xlnm.Print_Titles" localSheetId="'+i+'">\''+x(s[0])+'\'!'+s[4]+'</definedName>':''; }).join('')+'</definedNames>':'')+'</workbook>'],
