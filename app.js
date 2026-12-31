@@ -356,7 +356,7 @@ function bkSteps(){
   for(var i=ms.length-1;i>=0;i--) L.push({m:ms[i]});
   if($('lv')) L.push({f:function(){ $('lvX').click(); }});
   if(!bkIn()) return L;
-  if($('xPanel')&&xOpen) L.push({f:closeXPanel}); if(xc&&xc.open&&!CHATW&&!xcPC()) L.push({f:xcClose});
+  if($('xPanel')&&xOpen) L.push({f:closeXPanel}); if(xc&&xc.open&&!CHATW&&(xc.mob||!xcPC())){ if(xc.tray) L.push({f:function(){ xcTray(false); }}); if(xc.mob&&!xc.ls) L.push({f:xcList}); L.push({f:xcClose}); }
   if(route==='csa'&&csFull) L.push({f:function(){ csFull=false; csDraw(); }}); if(route==='csa'&&csMv) L.push({f:function(){ csMv=null; csDraw(); }}); if(route==='csa'&&csTab==='log') L.push({f:function(){ csTab='map'; csDraw(); }}); if(route==='csa'&&csTab==='map'&&csArea) L.push({f:function(){ csArea=null; csSt=''; csDraw(); window.scrollTo(0,0); }});
   var b=route==='library'&&libOpen?$('lBack'):route==='hazard'&&hzOpen?$('hzBack'):route==='stock'&&stkPast?$('stkBack'):route==='stock'&&stkAdmin()&&stk&&stk.cur&&stkTab!=='board'?document.querySelector('[data-kt2=board]'):null;
   if(b) L.push({f:function(){ b.click(); }});
@@ -1401,7 +1401,8 @@ function xKey(){ return 'xseen_'+(D&&D.user?D.user.name:''); }
 function xMine(){ try{ return JSON.parse((store()&&store().getItem('xmine'))||'[]'); }catch(e){ return []; } }
 function xRememberBatch(b){ var a=xMine(); a.push(b); a=a.slice(-200); try{ store().setItem('xmine',JSON.stringify(a)); }catch(e){} }
 /* 새로 받은 사진 수 (이 기기에서 보낸 것은 제외) → 아이콘 숫자 */
-function xNewItems(){ var seen=Number((store()&&store().getItem(xKey()))||0), mine=xMine(), sr=xcSeen(); return X.items.filter(function(x){ return x.ts>seen&&mine.indexOf(x.batch)<0&&!(x.mine&&x.to!=='ME')&&x.ts>(sr[xcOf(x)[0]]||0); }); }
+function xNewItems(){ var seen=Number((store()&&store().getItem(xKey()))||0), mine=xMine(), sr=xcSeen(); X.items.forEach(function(x){ if(x.mine&&x.to!=='ME') xcOf(x).forEach(function(k){ if(x.ts>(sr[k]||0)) sr[k]=x.ts; }); });   // 내가 답한 방은 그 앞까지 읽은 것
+  return X.items.filter(function(x){ return x.ts>seen&&mine.indexOf(x.batch)<0&&!(x.mine&&x.to!=='ME')&&x.ts>(sr[xcOf(x)[0]]||0); }); }
 function xUnread(){ return xNewItems().length; }
 function xUpdateBadge(){
   var el=$('xBadge'); if(!el||!X) return;
@@ -1417,7 +1418,7 @@ function xBoot(){
   clearInterval(xTimer); if(!can('transfer')){ xcOff(); if(CHATW&&!$('xcNo')) document.body.insertAdjacentHTML('beforeend','<p id="xcNo" class="card empty" style="margin:20px">대화창 사용으로 지정된 관리자만 이용할 수 있습니다.</p>'); return; }
   xcBoot(); loadX(false);
   xTimer=setInterval(function(){ xcBack(); if(!D||!can('transfer')){ clearInterval(xTimer); return; } if(!xBusy&&!xIng&&Date.now()-xLast>=xGap()) loadX(false).then(function(){ if(xOpen) xMarkSeen(); }); },1000);
-  if(sharedPending){ sharedPending=false; if(!xc.open) xcOpen(true); xc.pick=false; xc.room='ME'; xcSave(); xcDraw(true); loadShared(); }
+  if(sharedPending){ sharedPending=false; if(!xc.open) xcOpen(true); xc.pick=false; xc.ls=false; xc.room='ME'; xcSave(); xcDraw(true); loadShared(); }
 }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'&&D&&can('transfer')&&!xBusy) loadX(false); });
 function openXPanel(){
@@ -1604,28 +1605,33 @@ function xcRooms(){
   r.push(['ME','나에게']); return r;
 }
 function xcNew(){ var o={}; if(X) xNewItems().forEach(function(x){ var k=xcOf(x)[0]; o[k]=(o[k]||0)+1; }); return o; }
-function xcSave(){ try{ sstore().setItem('xc',JSON.stringify({o:xc.open?1:0,b:xc.blk?1:0,r:xc.room})); }catch(e){} }
+function xcSave(){ try{ sstore().setItem('xc',JSON.stringify({o:xc.open?1:0,l:xc.ls?1:0,b:xc.blk?1:0,r:xc.room})); }catch(e){} }
 function xcOff(){ [$('xc'),$('xcFab')].forEach(function(e){ if(e) e.remove(); }); if(xc) xc.files.concat.apply(xc.files,xc.jobs.map(function(j){ return j.files; })).forEach(function(f){ if(f.url) URL.revokeObjectURL(f.url); }); xc=null; try{ sstore().removeItem('xc'); }catch(e){} document.title=document.title.replace(/^\(\d+\+?\) /,''); }
 function xcBoot(){
   if($('xcFab')) return;
   var s={}; try{ s=JSON.parse(sstore().getItem('xc')||'{}'); }catch(e){}
-  xc={open:false,room:s.r||'',txt:{},files:[],jobs:[],act:Date.now()};
+  xc={open:false,room:s.r||'',ls:!!s.l,txt:{},files:[],jobs:[],act:Date.now()};
   var b=document.createElement('button'); b.id='xcFab'; b.type='button'; b.innerHTML=ICON.chat+'<span>대화</span><em class="xbadge hidden"></em>'; b.onclick=xcShow; document.body.appendChild(b);
   xc.blk=!!s.b; if(CHATW||s.o&&(s.b||!xcDesk())||xcWant) xcOpen(true); xcWant=false;
 }
 function xcOpen(quiet){
   if(!xc||$('xc')) return; xc.open=true; xc.act=Date.now();
   var mob=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent), w=document.createElement('section'); w.id='xc'; w.setAttribute('role','dialog'); w.setAttribute('aria-label','대화');
-  w.innerHTML='<header><b>대화</b>'+(xcDesk()&&!CHATW&&!window.SAMPLE?'<button type="button" id="xcOut">창 분리</button>':'')+'<button type="button" id="xcAll">사진 모아보기</button><button type="button" id="xcX" aria-label="대화창 닫기" title="닫기">×</button></header><div class="xc-r" id="xcR"></div><div class="xc-l" id="xcL" tabindex="0" aria-live="polite"></div>'+
-    '<div class="xc-f hidden" id="xcF"></div>'+(mob?'<div class="xc-c"><label><input type="file" id="xcCam" accept="image/*" capture="environment" hidden>'+ICON.transfer+'촬영</label><label><input type="file" id="xcGal" accept="image/*" multiple hidden>'+ICON.image+'앨범</label><label><input type="file" id="xcFile" multiple hidden>'+ICON.clip+'파일</label></div>':'')+'<div class="xc-i">'+(mob?'':'<label title="사진·파일" aria-label="사진·파일 첨부"><input type="file" id="xcFile" multiple hidden>'+ICON.clip+'</label>')+'<textarea id="xcT" rows="1" maxlength="1000" placeholder="'+(mob?'글 쓰기':'글 쓰기, 사진 붙여넣기')+'" aria-label="글"></textarea><button type="button" id="xcGo">보내기</button></div>';
+  xc.mob=mob; xc.tray=false; if(mob&&!(quiet&&xc.room)) xc.ls=true;
+  w.innerHTML='<header>'+(mob?'<button type="button" id="xcBk" aria-label="대화 목록">'+CHEV_L+'</button>':'')+'<b id="xcTi">대화</b>'+(xcDesk()&&!CHATW&&!window.SAMPLE?'<button type="button" id="xcOut">창 분리</button>':'')+'<button type="button" id="xcAll">사진 모아보기</button><button type="button" id="xcX" aria-label="대화창 닫기" title="닫기">×</button></header><div class="xc-r" id="xcR"></div>'+(mob?'<div class="xc-ls" id="xcLs"></div>':'')+'<div class="xc-l" id="xcL" tabindex="0" aria-live="polite"></div>'+
+    '<div class="xc-f hidden" id="xcF"></div>'+(mob?'<div class="xc-i mb"><button type="button" id="xcPl" aria-label="사진·파일 보내기" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="xcT" rows="1" maxlength="1000" placeholder="메시지 입력" aria-label="글"></textarea><button type="button" id="xcGo" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>'+
+      '<div class="xc-c hidden" id="xcC"><label><input type="file" id="xcGal" accept="image/*" multiple hidden><i>'+ICON.image+'</i>앨범</label><label><input type="file" id="xcCam" accept="image/*" capture="environment" hidden><i>'+ICON.transfer+'</i>촬영</label><label><input type="file" id="xcFile" multiple hidden><i>'+ICON.clip+'</i>파일</label></div>'
+    :'<div class="xc-i"><label title="사진·파일" aria-label="사진·파일 첨부"><input type="file" id="xcFile" multiple hidden>'+ICON.clip+'</label><textarea id="xcT" rows="1" maxlength="1000" placeholder="글 쓰기, 사진 붙여넣기" aria-label="글"></textarea><button type="button" id="xcGo">보내기</button></div>');
   document.body.appendChild(w); $('xcFab').classList.add('hidden');
-  if(!xc.room||(X&&!xcNew()[xc.room])) xcPick0(); if(!X&&(!quiet||CHATW)) xc.pick=true;
+  if(!mob){ if(!xc.room||(X&&!xcNew()[xc.room])) xcPick0(); if(!X&&(!quiet||CHATW)) xc.pick=true; }
   $('xcX').onclick=xcClose; if($('xcOut')) $('xcOut').onclick=xcSplit; $('xcAll').onclick=openXPanel;
-  ['xcCam','xcGal','xcFile'].forEach(function(i){ if($(i)) $(i).onchange=function(){ xcAdd(this.files); this.value=''; }; });
+  ['xcCam','xcGal','xcFile'].forEach(function(i){ if($(i)) $(i).onchange=function(){ xcAdd(this.files); this.value=''; if(xc.tray) xcTray(false); }; });
   var t=$('xcT'), grow=function(){ t.style.height='auto'; t.style.height=Math.min(120,t.scrollHeight+2)+'px'; }; t.value=xc.txt[xc.room]||'';
-  t.oninput=function(){ xc.txt[xc.room]=t.value; xc.act=Date.now(); grow(); };
+  t.oninput=function(){ xc.txt[xc.room]=t.value; xc.act=Date.now(); grow(); if(mob) $('xc').classList.toggle('has',!!t.value.trim()||xc.files.length>0); };
   t.onkeydown=function(e){ if(e.key==='Enter'&&!mob&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){ e.preventDefault(); xcSend(); } };   // 한글 조합 중에는 보내지 않음
   $('xcGo').onclick=xcSend;
+  if(mob){ $('xcGo').onpointerdown=function(e){ if(document.activeElement===t) e.preventDefault(); };   // 보내도 자판이 그대로 있게
+    $('xcBk').onclick=xcList; $('xcPl').onclick=function(){ xcTray(!xc.tray); }; t.addEventListener('focus',function(){ xcTray(false); }); }
   w.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!CHATW){ e.stopPropagation(); xcClose(); } });
   w.ondragover=function(e){ e.preventDefault(); w.classList.add('drop'); }; w.ondragleave=function(e){ if(!w.contains(e.relatedTarget)) w.classList.remove('drop'); };
   w.ondrop=function(e){ e.preventDefault(); w.classList.remove('drop'); if(e.dataTransfer.files.length) xcAdd(e.dataTransfer.files); };
@@ -1633,9 +1639,22 @@ function xcOpen(quiet){
 }
 /* 처음 열 때: 새 글이 있는 방, 없으면 마지막 방 */
 function xcPick0(){ var n=xcNew(), k=Object.keys(n), R=xcRooms().map(function(r){ return r[0]; }); if(k.length) xc.room=xcOf(xNewItems()[0])[0]; else if(!xc.room||(X&&R.indexOf(xc.room)<0)) xc.room=X&&!X.people.length?'ME':'ALL'; }
+/* 휴대폰: 대화 목록 ↔ 대화방 */
+function xcTray(on){ xc.tray=on; $('xcC').classList.toggle('hidden',!on); $('xcPl').classList.toggle('on',on); $('xcPl').setAttribute('aria-expanded',on); if(on) $('xcT').blur(); $('xcL').scrollTop=$('xcL').scrollHeight; }
+function xcList(){ if(xc.tray) xcTray(false); xc.ls=true; $('xcT').blur(); xcSave(); xcDraw(); }
+function xcGoRoom(k){ xc.ls=false; $('xc').classList.remove('ls'); xc.room=k; $('xcT').value=xc.txt[k]||''; $('xcT').oninput(); xcSave(); xcDraw(true); }
+function xcMob(rm,n){
+  var w=$('xc'), me=rm.filter(function(r){ return r[0]===xc.room; })[0]; w.classList.toggle('ls',xc.ls); w.classList.toggle('has',!!$('xcT').value.trim()||xc.files.length>0); $('xcTi').textContent=xc.ls||!me?'대화':me[1]; if(!xc.ls) return;
+  if(!X){ $('xcLs').innerHTML='<p class="n">불러오는 중…</p>'; return; }
+  var W=new Date(), td=W.toDateString(), L=rm.map(function(r){ var x=X.items.filter(function(i){ return xcOf(i).indexOf(r[0])>=0; }).reduce(function(a,i){ return !a||i.ts>a.ts?i:a; },null); return {k:r[0],n:r[1],x:x}; });
+  var h=L.map(function(o){ var x=o.x, d=x&&new Date(x.ts), who=x&&o.k==='ALL'?(x.mine?'나: ':x.fromName+': '):'', tx=!x?(o.k==='ME'?'내 컴퓨터로 옮길 사진과 글':o.k==='ALL'?'대화창을 쓰는 모든 사람':'대화 시작하기'):who+(x.memo||(isImg(x.name,'')?'사진':x.name));
+    return '<button type="button" data-xm="'+esc(o.k)+'"><i class="'+(o.k==='ALL'?'a':o.k==='ME'?'s':'')+'">'+esc(o.k==='ALL'?'전체':o.k==='ME'?'나':o.n.split(' ')[0].slice(-2))+'</i><span><b>'+esc(o.n)+'</b><small>'+esc(tx)+'</small></span><em>'+(d?(d.toDateString()===td?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):(d.getMonth()+1)+'월 '+d.getDate()+'일'):'')+(n[o.k]?'<u>'+n[o.k]+'</u>':'')+'</em></button>'; }).join('')+
+    (X.people.length?'':'<p class="n">대화할 사람이 아직 없습니다.<br>관리 → 회원 목록에서 <b>대화창 사용</b>을 지정합니다.</p>');
+  var el=$('xcLs'); if(el._h===h) return; el._h=h; el.innerHTML=h; el.querySelectorAll('[data-xm]').forEach(function(b){ b.onclick=function(){ xcGoRoom(b.dataset.xm); }; });
+}
 function xcClose(){ if(CHATW){ window.close(); return; } if(!$('xc')) return; xc.open=false; $('xc').remove(); $('xcFab').classList.remove('hidden'); xcSave(); xUpdateBadge(); }
 function xcMark(){   // 보고 있는 방만 읽은 것으로
-  if(!xc||!xc.open||!X||document.visibilityState!=='visible') return;
+  if(!xc||!xc.open||xc.mob&&xc.ls||!X||document.visibilityState!=='visible') return;
   var m=X.items.reduce(function(a,x){ return xcOf(x).indexOf(xc.room)>=0?Math.max(a,x.ts):a; },0), s=xcSeen(); if(m>(s[xc.room]||0)){ s[xc.room]=m; try{ store().setItem('xcseen_'+D.user.name,JSON.stringify(s)); }catch(e){} }
 }
 function xcAdd(list){
@@ -1645,13 +1664,14 @@ function xcAdd(list){
 }
 function xcFiles(){
   var el=$('xcF'); el.classList.toggle('hidden',!xc.files.length);
+  if(xc.mob) $('xc').classList.toggle('has',xc.files.length>0||!!$('xcT').value.trim());
   el.innerHTML=xc.files.map(function(f,i){ return '<div>'+(f.url?'<img src="'+f.url+'" alt="">':'<small>'+esc(f.file.name)+'</small>')+'<button type="button" data-i="'+i+'" aria-label="빼기">×</button></div>'; }).join('');
   el.querySelectorAll('button').forEach(function(b){ b.onclick=function(){ var f=xc.files.splice(+b.dataset.i,1)[0]; if(f.url) URL.revokeObjectURL(f.url); xcFiles(); }; });
 }
 function xcSend(){
   var t=$('xcT').value.trim(); if(!t&&!xc.files.length) return;
   var j={k:Date.now().toString(36)+Math.random().toString(36).slice(2,6),room:xc.room,text:t,files:xc.files,st:'go',ts:Date.now()};
-  xRememberBatch(j.k); xc.jobs.push(j); xc.files=[]; xc.txt[xc.room]=''; $('xcT').value=''; $('xcT').style.height='auto'; xc.act=Date.now(); xcFiles(); xcDraw(true); xcRun(j); $('xcT').focus();
+  xRememberBatch(j.k); xc.jobs.push(j); xc.files=[]; xc.txt[xc.room]=''; $('xcT').value=''; $('xcT').style.height='auto'; xc.act=Date.now(); xcFiles(); xcDraw(true); xcRun(j); if(!xc.mob||t) $('xcT').focus();
 }
 var xcQ=Promise.resolve();   // 쓴 차례대로 하나씩 보냄
 function xcRun(j){
@@ -1668,7 +1688,7 @@ function xcDraw(end){
   if(xc) xc.jobs=xc.jobs.filter(function(j){ var gone=j.st==='done'&&X&&X.items.some(function(x){ return x.batch===j.k; }); if(gone) j.files.forEach(function(f){ if(f.url) URL.revokeObjectURL(f.url); }); return !gone; });
   var el=$('xcL'); if(!el) return; xcMark(); xUpdateBadge();
   var n=xcNew(), rm=xcRooms(), h=rm.map(function(r){ return '<button type="button" data-xr="'+esc(r[0])+'"'+(r[0]===xc.room?' class="on"':'')+'>'+esc(r[1])+(n[r[0]]?'<i>'+n[r[0]]+'</i>':'')+'</button>'; }).join('');
-  if($('xcR').dataset.h!==h){ $('xcR').dataset.h=h; $('xcR').innerHTML=h; $('xcR').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ xc.pick=false; xc.room=b.dataset.xr; $('xcT').value=xc.txt[xc.room]||''; $('xcT').oninput(); xcSave(); xcDraw(true); if(!$('xcCam')) $('xcT').focus(); }; }); }
+  if(xc.mob) xcMob(rm,n); else if($('xcR').dataset.h!==h){ $('xcR').dataset.h=h; $('xcR').innerHTML=h; $('xcR').querySelectorAll('button').forEach(function(b){ b.onclick=function(){ xc.pick=false; xc.room=b.dataset.xr; $('xcT').value=xc.txt[xc.room]||''; $('xcT').oninput(); xcSave(); xcDraw(true); if(!$('xcCam')) $('xcT').focus(); }; }); }
   if(!X){ el.innerHTML='<p class="n">불러오는 중…</p>'; return; }
   var live={}; xc.jobs.forEach(function(j){ live[j.k]=1; });
   var G=[], gi={}; X.items.slice().reverse().forEach(function(x){ if(live[x.batch]||xcOf(x).indexOf(xc.room)<0) return; var k=x.batch||x.id; if(gi[k]==null){ gi[k]=G.length; G.push([]); } G[gi[k]].push(x); });
