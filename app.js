@@ -2201,6 +2201,14 @@ function zipStore(files){
   var o=new Uint8Array(parts.reduce(function(a,b){ return a+b.length; },0)), p=0; parts.forEach(function(b){ o.set(b,p); p+=b.length; }); return o;
 }
 
+/* 묶기만 한 zip(zipStore 결과)을 압축해 작게. 압축을 못 하는 브라우저에서는 그대로 */
+function zipPack(blob){
+  if(typeof CompressionStream==='undefined') return Promise.resolve(blob);
+  return blob.arrayBuffer().then(function(ab){ var u=new Uint8Array(ab), v=new DataView(ab), p=0, L=[], td=new TextDecoder(); while(p+30<u.length&&v.getUint32(p,true)===0x04034b50){ var n=v.getUint16(p+26,true), z=v.getUint32(p+18,true), a=p+30+n; L.push([td.decode(u.subarray(p+30,a)),u.subarray(a,a+z),v.getUint32(p+14,true)]); p=a+z; }
+    return Promise.all(L.map(function(f){ return new Response(new Blob([f[1]]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer().then(function(d){ return [f[0],new Uint8Array(d),{m:8,c:f[2],u:f[1].length}]; }); })); })
+  .then(function(L){ return new Blob([zipStore(L)],{type:blob.type}); }).catch(function(){ return blob; });
+}
+
 /* =====================================================================
    자재 찾기: 품번별 사진. 재고실사 입력 창과 함께 씀
    · 찍은 사진은 휴대폰에 먼저 보관하고 뒤에서 전송 (인터넷이 끊겨도 사라지지 않음)
@@ -3372,37 +3380,37 @@ function csXlsx(d,inc){
   areas.forEach(function(a,i){ ord[a.n]=i; }); var items=d.items.filter(function(x){ return x.area in ord; }), skip=d.items.length-items.length;
   items.sort(function(a,b){ return ord[a.area]-ord[b.area]||+a.slot.slice(1)-+b.slot.slice(1)||(a.slot<b.slot?-1:1); }); items.forEach(function(x){ at[x.area+'|'+x.slot]=x; });
   /* 왼쪽 B~F: 상태별 수량, 상태 바꾸기 표, 자동으로 정렬되는 목록 / 가운데 I부터: 위치별 수량과 배치도 (I 왼쪽 시설, J 줄 번호, K부터 A칸) / 오른쪽 R부터: 기타 재고, 입고·반출 / 숨긴 CSH열부터: 자리 정보와 계산용 */
-  var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, E0=X+9+most, hide=E0+8+cs.st.length, F=[], N=B.sheet(CSN,{txt:'A1:'+A(hide)+'600',one:1,a3:1,fz:3,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[8.6,R,R+11],[3,R+12,X-1],[3,X,hide,1]]});
-  var HD={b:1,c:'FFFFFF',g:ink}, SB={b:1,g:'E9EBEF'}, TX={}, SUM={b:1,g:'F4F5F7',f:0}, IN={g:'FFF8DC',f:0}, NT={n:1,a:'left',c:'5B6270',z:9}, LB={b:1,g:'E3E6EB',c:'4A5160',w:1,z:9}, HX={n:1}, H2={n:1,b:1,z:12,a:'left'}, day=d.day.slice(0,4)+'년 '+ +d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일', meta={v:5,day:d.day,inc:inc,stock:[],lab:[],sz:{},nw:1}; meta.e=E0; areas.forEach(function(a){ meta.sz[a.n]=a.rows; });
-  B.dxf=cs.st.map(function(s){ var c=csCol(s.n).slice(1); return '<dxf><font><color rgb="FF'+csInk('#'+c).replace('#fff','#FFFFFF').slice(1)+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor rgb="FF'+c+'"/></patternFill></fill></dxf>'; }); var bad=B.dxf.push('<dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFC02A15"/><bgColor rgb="FFC02A15"/></patternFill></fill></dxf>')-1, pr=1, dn=B.dxf.push('<dxf><font><b val="0"/><color rgb="FFB4B9C4"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFF9FAFB"/><bgColor rgb="FFF9FAFB"/></patternFill></fill></dxf>')-1;   // dn: 상태를 골라 목록에 들어간 줄은 흐리게
+  var most=Math.max.apply(null,areas.map(function(a){ return a.cols; }).concat(6)), R=13+most, X=CSH, E0=X+9+most, hide=E0+9+cs.st.length, F=[], N=B.sheet(CSN,{txt:'A1:'+A(hide)+'600',one:1,a3:1,fz:3,tab:ink,rh:18,zoom:85,cols:[[2],[6],[14],[22],[20],[22],[1],[2.5],[10],[5],[9.7,11,11+most],[2.5,12+most,12+most],[8.6,R,R+11],[3,R+12,X-1],[3,X,hide,1]]});
+  var HD={b:1,c:'FFFFFF',g:ink}, SB={b:1,g:'E9EBEF'}, TX={}, SUM={b:1,g:'F4F5F7',f:0}, IN={g:'FFF8DC',f:0}, NT={n:1,a:'left',c:'5B6270',z:9}, LB={b:1,g:'E3E6EB',c:'4A5160',w:1,z:9}, HX={n:1}, H2={n:1,b:1,z:12,a:'left'}, day=d.day.slice(0,4)+'년 '+ +d.day.slice(5,7)+'월 '+ +d.day.slice(8)+'일', meta={v:6,day:d.day,inc:inc,stock:[],lab:[],sz:{}}; meta.e=E0; areas.forEach(function(a){ meta.sz[a.n]=a.rows; });
+  B.dxf=cs.st.map(function(s){ var c=csCol(s.n).slice(1); return '<dxf><font><color rgb="FF'+csInk('#'+c).replace('#fff','#FFFFFF').slice(1)+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor rgb="FF'+c+'"/></patternFill></fill></dxf>'; }); var bad=B.dxf.push('<dxf><font><b/><color rgb="FFFFFFFF"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFC02A15"/><bgColor rgb="FFC02A15"/></patternFill></fill></dxf>')-1, pr=1;
+  /* 목록의 상태 칸: 칸 안의 글자와 상관없이 그 줄 번호의 지금 상태가 보이게 하는 서식 */
+  var fm=function(k,t){ var z='&quot;'+esc(String(t).replace(/["\\]/g,''))+'&quot;'; return B.dxf.push(B.dxf[k].replace('<fill>','<numFmt numFmtId="'+(171+B.dxf.length)+'" formatCode="'+[z,z,z,z].join(';')+'"/><fill>'))-1; }, lf=cs.st.map(function(s,i){ return fm(i,s.n); }), l0=fm(bad,'상태 고르기'), l2=fm(bad,'번호 겹침'), hx=B.dxf.push('<dxf><numFmt numFmtId="170" formatCode=";;;"/></dxf>')-1;
   var cf=function(sq,L){ return '<conditionalFormatting sqref="'+sq+'">'+L.map(function(r){ return '<cfRule type="expression" dxfId="'+r[0]+'" priority="'+(pr++)+'"><formula>'+esc(r[1])+'</formula></cfRule>'; }).join('')+'</conditionalFormatting>'; };
   var g=[], G={}; cs.st.forEach(function(s){ var k=s.grp||'CSA 상태별'; if(!G[k]){ G[k]=[]; g.push(k); } G[k].push(s); });
-  var n0=4+g.reduce(function(t,k){ return t+G[k].length+4; },0)+2, n1=n0+14, t0=n1+4, t1=t0+9, r0=t1+4, tg=function(c){ return '$'+c+'$'+t0+':$'+c+'$'+t1; }, nF=areas.reduce(function(t,a){ var ds=csDoors(a), n=0; for(var y=1;y<=a.rows;y++) for(var c=0;c<a.cols;c++) if(!csDoorAt(ds,c,y)) n++; return t+n; },0)+1, nK=0, rk, fg=function(i){ var c=A(X+3+i); return '$'+c+'$2:$'+c+'$'+nF; }, cnt=function(k,v){ return items.filter(function(x){ return x[k]===v; }).length; }, sums=[], r=4, c, y; rk=r0+nF-2;
-  N.H[1]=30; N.set(2,1,'일일 재고 현황',{n:1,b:1,z:18,a:'left'}); N.set(6,1,day,{n:1,b:1,z:12,a:'left'}); N.set(2,2,'배치도 칸의 번호만 고치면 됩니다. 목록, 색, 수량은 자동으로 바뀝니다.',NT);
+  var n0=4+g.reduce(function(t,k){ return t+G[k].length+4; },0)+2, r0=n0, nF=areas.reduce(function(t,a){ var ds=csDoors(a), n=0; for(var y=1;y<=a.rows;y++) for(var c=0;c<a.cols;c++) if(!csDoorAt(ds,c,y)) n++; return t+n; },0)+1, nK=0, rk, fg=function(i){ var c=A(X+3+i); return '$'+c+'$2:$'+c+'$'+nF; }, cnt=function(k,v){ return items.filter(function(x){ return x[k]===v; }).length; }, sums=[], r=4, c, y; rk=r0+nF-2; var L6=cs.st.length, KR='$'+A(E0+6)+'$'+r0+':$'+A(E0+6)+'$'+rk, AR=' → ';
+  N.H[1]=30; N.set(2,1,'일일 재고 현황',{n:1,b:1,z:18,a:'left'}); N.set(6,1,day,{n:1,b:1,z:12,a:'left'}); N.set(2,2,'배치도에 번호를 적으면 CSA 목록에 저절로 나옵니다. 목록에서 상태를 고릅니다.',NT);
   /* 상태별 수량 */
   g.forEach(function(k){ N.set(2,r,k,H2); r++; N.box(2,r,3,r,'상태',HD); N.set(4,r,'수량',HD); N.box(5,r,6,r,'비고',HD); var a=++r; G[k].forEach(function(s){ var h=csCol(s.n).slice(1); N.box(2,r,3,r,s.n,{b:1,g:h,c:csInk('#'+h)==='#fff'?'FFFFFF':ink}); N.set(4,r,cnt('st',s.n),{f:0},'COUNTIF('+fg(3)+',B'+r+')'); N.box(5,r,6,r,s.note||'',{z:9,c:'C02A15'}); r++; }); N.box(2,r,3,r,'소계',SUM); N.set(4,r,G[k].reduce(function(t,s){ return t+cnt('st',s.n); },0),SUM,'SUM(D'+a+':D'+(r-1)+')'); N.box(5,r,6,r,'',SUM); sums.push('D'+r); r+=2; });
-  /* 상태 바꾸기: 번호와 상태를 적는 표. 번호로 찾으므로 목록이 다시 정렬되어도 상태가 다른 번호로 밀리지 않음 */
-  var GR={b:1,f:'@',g:'FFF8DC'}, nb=B.dxf.push('<dxf><fill><patternFill patternType="solid"><fgColor rgb="FFF4F5F7"/><bgColor rgb="FFF4F5F7"/></patternFill></fill><border><left style="thin"><color rgb="FFBFC4CE"/></left><right style="thin"><color rgb="FFBFC4CE"/></right><top style="thin"><color rgb="FFBFC4CE"/></top><bottom style="thin"><color rgb="FFBFC4CE"/></bottom></border></dxf>')-1, x, hc=function(c,r){ return '$'+A(c)+'$'+r; }, hr=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+nF; }, hb=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+Math.max(2,d.items.length+1); };
-  /* 새로 들어온 CSA: 번호는 자동으로 나오고 상태만 고름. 고르는 값에 번호를 함께 넣어(번호 상태) 줄이 바뀌어도 다른 번호로 밀리지 않음 */
-  var WAIT='배치도에 새 번호를 먼저 적으십시오'.replace(/ /g,'\u00a0'), ng=function(c){ return '$'+c+'$'+n0+':$'+c+'$'+n1; }, kC=A(E0+6), sC=A(E0+7), nos=items.filter(function(x){ return !x.st; });
-  N.set(2,n0-2,'새로 들어온 CSA',H2); N.set(4,n0-2,'상태를 고르면 아래 목록에 들어가고, 이 줄은 흐려집니다.',NT); ['','CSA 번호','상태 고르기','메모','위치'].forEach(function(h,i){ N.set(i+2,n0-1,h,HD); });
-  for(r=n0;r<=n1;r++){ x=nos[r-n0]; N.set(2,r,r-n0+1,{c:'5B6270',g:'F4F5F7'}); N.set(3,r,x?x.no:'',{b:1,g:'F4F5F7'},'IF($D'+r+'<>"",$'+kC+r+',IFERROR(INDEX('+fg(0)+',MATCH(COUNTBLANK($D$'+n0+':$D'+r+'),'+hr(E0+5)+',0)),""))'); N.set(4,r,'',{g:'FFF8DC'}); N.set(5,r,'',{a:'left',f:'@',g:'FFF8DC'}); N.set(6,r,x?x.area:'',{c:'5B6270',g:'F4F5F7'},'IF($C'+r+'="","",IFERROR(INDEX('+fg(1)+',MATCH($C'+r+','+fg(0)+',0))&IF($D'+r+'="",""," · 완료"),"배치도에 없음"))');
-    N.set(E0+6,r,'',HX,'IFERROR(LEFT($D'+r+',FIND(" ",$D'+r+')-1),"")'); N.set(E0+7,r,'',HX,'IFERROR(MID($D'+r+',FIND(" ",$D'+r+')+1,60),"")'); cs.st.forEach(function(s,i){ N.set(E0+8+i,r,x?x.no+' '+s.n:i?'':WAIT,HX,'IF($C'+r+'="","'+(i?'':WAIT)+'",$C'+r+'&" "&$'+A(X+1)+'$'+(i+2)+')'); }); }
-  N.set(2,t0-2,CSCH,H2); N.set(5,t0-2,'바뀐 것이 없으면 비워 둡니다.',NT); ['','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,t0-1,h,HD); });
-  for(r=t0;r<=t1;r++){ N.set(2,r,r-t0+1,{c:'5B6270',g:'F4F5F7'}); N.set(3,r,'',GR); N.set(4,r,'',{g:'FFF8DC'}); N.set(5,r,'',{a:'left',f:'@',g:'FFF8DC'}); N.set(6,r,'',{c:'5B6270',g:'F4F5F7'},'IF($C'+r+'="","",IFERROR(INDEX('+fg(1)+',MATCH($C'+r+','+fg(0)+',0)),"배치도에 없음"))'); }
-  /* CSA 목록: 배치도에 적힌 순서(창고, 줄, 칸)대로 자동으로 나옴 */
-  N.set(2,r0-2,'CSA 목록',H2); N.set(4,r0-2,'배치도 순서대로 자동 정렬됩니다. 여기는 고치지 않습니다.',NT); ['No','CSA 번호','상태','메모','위치'].forEach(function(h,i){ N.set(i+2,r0-1,h,HD); });
+  var nb=B.dxf.push('<dxf><fill><patternFill patternType="solid"><fgColor rgb="FFF4F5F7"/><bgColor rgb="FFF4F5F7"/></patternFill></fill><border><left style="thin"><color rgb="FFBFC4CE"/></left><right style="thin"><color rgb="FFBFC4CE"/></right><top style="thin"><color rgb="FFBFC4CE"/></top><bottom style="thin"><color rgb="FFBFC4CE"/></bottom></border></dxf>')-1, x, hc=function(c,r){ return '$'+A(c)+'$'+r; }, hr=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+nF; }, hb=function(c){ return '$'+A(c)+'$2:$'+A(c)+'$'+Math.max(2,d.items.length+1); };
+  /* CSA 목록: 배치도에 적힌 순서(창고, 줄, 칸)대로 자동으로 나옴. 상태는 목록에서 바로 고름
+     · 고르는 값은 '번호 → 상태'라서, 새 번호가 끼어 줄이 밀려도 상태는 번호를 따라감
+     · 밀려서 다른 번호의 선택이 들어 있는 칸에서 고르면, 그 선택도 뒤에 붙여 함께 남김(번호 → 상태 / 번호 → 상태) */
+  N.set(2,r0-2,'CSA 목록',H2); N.set(4,r0-2,'배치도 순서대로 저절로 나옵니다. 상태 칸을 눌러 고릅니다.',NT); ['No','CSA 번호','상태 ▼','메모','위치'].forEach(function(h,i){ N.set(i+2,r0-1,h,HD); });
   for(r=r0;r<=rk;r++){ x=items[r-r0]||{}; var k0=r-r0+1, m0='MATCH('+k0+','+hr(E0)+',0)', get=function(rng){ return 'IFERROR(INDEX('+rng+','+m0+'),"")'; };
-    N.set(2,r,x.no?k0:'',{n:1,c:'5B6270'},'IF($C'+r+'="","",'+k0+')'); N.set(3,r,x.no||'',{n:1,b:1},get(fg(0))); N.set(4,r,x.no?x.st||'상태 없음':'',{n:1},get(fg(3))); N.set(6,r,x.area||'',{n:1,c:'5B6270'},get(fg(1)));
-    N.set(5,r,x.memo||'',{n:1,a:'left'},'IF($C'+r+'="","",IFERROR(LOOKUP(2,1/(('+tg('C')+'=$C'+r+')*('+tg('E')+'<>"")),'+tg('E')+'),IFERROR(LOOKUP(2,1/(('+ng(kC)+'=$C'+r+')*('+ng('E')+'<>"")),'+ng('E')+'),IFERROR(INDEX('+hb(E0+3)+',MATCH($C'+r+','+hb(E0+1)+',0))&"",""))))'); }
+    N.set(2,r,x.no?k0:'',{n:1,c:'5B6270'},'IF($C'+r+'="","",'+k0+')'); N.set(3,r,x.no||'',{n:1,b:1},get(fg(0))); N.set(4,r,x.no?x.st||'상태 고르기':'',{n:1},'IF($C'+r+'="","",IFERROR(INDEX('+hb(E0+2)+',MATCH($C'+r+','+hb(E0+1)+',0))&"","상태 고르기"))'); N.set(6,r,x.area||'',{n:1,c:'5B6270'},get(fg(1)));
+    N.set(5,r,x.memo||'',{n:1,a:'left'},'IF($C'+r+'="","",IFERROR(INDEX('+hb(E0+3)+',MATCH($C'+r+','+hb(E0+1)+',0))&"",""))');
+    var K='$'+A(E0+6)+r, P='FIND("/ "&$C'+r+'&"'+AR+'",'+K+')', Z='$'+A(E0+8+L6)+r;
+    N.set(E0+6,r,'',HX,'IF(ISNUMBER(FIND("'+AR+'",$D'+r+')),"/ "&$D'+r+'&" /","")'); N.set(E0+7,r,x.no?x.st||'상태 없음':'',HX,get(fg(3)));
+    N.set(E0+8+L6,r,'',HX,'IF(OR($C'+r+'="",'+K+'=""),"",IFERROR(LEFT('+K+','+P+'-1)&MID('+K+',FIND(" /",'+K+','+P+'+2)+1,999),'+K+'))');   // 이 칸에 들어 있는 다른 번호의 선택
+    cs.st.forEach(function(s,i){ N.set(E0+8+i,r,x.no?x.no+AR+s.n:'',HX,'IF($C'+r+'="","",$C'+r+'&"'+AR+'"&$'+A(X+1)+'$'+(i+2)+'&IF(LEN('+Z+')>1," "&LEFT('+Z+',LEN('+Z+')-2),""))'); }); }
   /* 앱이 아는 번호와 상태 (엑셀에 넣지 않는 창고 포함) */
   d.items.forEach(function(z,i){ N.set(E0+1,i+2,z.no,HX); N.set(E0+2,i+2,z.st||'',HX); N.set(E0+3,i+2,z.memo||'',HX); });
-  N.cf=cf('D'+r0+':D'+rk,cs.st.map(function(s,i){ return [i,'$D'+r0+'='+q(s.n)]; }).concat([[bad,'OR($D'+r0+'="상태 없음",$D'+r0+'="겹침")']]))+cf('B'+r0+':F'+rk,[[nb,'$C'+r0+'<>""']])+cf('B'+n0+':C'+n1+' E'+n0+':F'+n1,[[dn,'AND($D'+n0+'<>"",$F'+n0+'<>"배치도에 없음")']])+cf('D'+n0+':D'+n1,[[dn,'$D'+n0+'<>""'],[bad,'AND($C'+n0+'<>"",$D'+n0+'="")']])+cf('C'+n0+':C'+n1,[[bad,'AND($C'+n0+'<>"",$D'+n0+'="")']])+cf('F'+n0+':F'+n1,[[bad,'$F'+n0+'="배치도에 없음"']])+cf('D'+t0+':D'+t1,[[bad,'AND($C'+t0+'<>"",$D'+t0+'="",$E'+t0+'="")']].concat(cs.st.map(function(s,i){ return [i,'$D'+t0+'='+q(s.n)]; })))+cf('F'+t0+':F'+t1,[[bad,'$F'+t0+'="배치도에 없음"']]);
-  N.dv='<dataValidations count="5"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="상태" error="목록에 있는 상태를 선택해 주십시오." sqref="D'+n0+':D'+n1+'"><formula1>$'+A(E0+8)+n0+':$'+A(E0+7+cs.st.length)+n0+'</formula1></dataValidation><dataValidation type="custom" showErrorMessage="1" errorTitle="자동 표" error="번호는 자동으로 나옵니다. 번호는 배치도에서 고쳐 주십시오." sqref="C'+n0+':C'+n1+'"><formula1>FALSE</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="상태" error="목록에 있는 상태를 선택해 주십시오." sqref="D'+t0+':D'+t1+'"><formula1>$'+A(X+1)+'$2:$'+A(X+1)+'$'+(cs.st.length+1)+'</formula1></dataValidation><dataValidation type="list" allowBlank="1" sqref="C'+t0+':C'+t1+'"><formula1>OFFSET('+hc(E0+4,2)+',0,0,MAX(1,MAX('+hr(E0)+')+MAX('+hr(E0+5)+')),1)</formula1></dataValidation><dataValidation type="custom" showErrorMessage="1" errorTitle="자동 목록" error="여기는 자동으로 나옵니다. 상태는 위의 두 표에서 고르고, 번호는 배치도에서 고쳐 주십시오." sqref="B'+r0+':F'+rk+'"><formula1>FALSE</formula1></dataValidation></dataValidations>';
+  var sQ='$'+A(E0+7)+r0; N.cf=cf('D'+r0+':D'+rk,[[hx,'$C'+r0+'=""'],[l0,sQ+'="상태 없음"'],[l2,sQ+'="겹침"']].concat(cs.st.map(function(s,i){ return [lf[i],sQ+'='+q(s.n)]; })))+cf('C'+r0+':C'+rk,[[bad,'AND($C'+r0+'<>"",OR('+sQ+'="상태 없음",'+sQ+'="겹침"))']])+cf('B'+r0+':F'+rk,[[nb,'$C'+r0+'<>""']]);
+  N.dv='<dataValidations count="2"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="상태" error="적지 말고 칸 오른쪽의 화살표를 눌러 상태를 골라 주십시오." sqref="D'+r0+':D'+rk+'"><formula1>$'+A(E0+8)+r0+':$'+A(E0+7+L6)+r0+'</formula1></dataValidation><dataValidation type="custom" showErrorMessage="1" errorTitle="자동 목록" error="번호와 위치는 자동으로 나옵니다. 번호는 배치도에서 고치고, 여기서는 상태만 골라 주십시오." sqref="B'+r0+':C'+rk+' E'+r0+':F'+rk+'"><formula1>FALSE</formula1></dataValidation></dataValidations>';
   cs.st.forEach(function(s,i){ N.set(X+1,i+2,s.n,HX); });
   /* 맨 위에 늘 보이는 안내: 겹친 번호 → 상태를 골라야 하는 번호 → 없으면 빈칸. 누르면 그 줄로 이동 */
   var NO='상태 없음', DUP='겹침', pick=function(k){ return 'INDEX('+fg(0)+',MATCH('+q(k)+','+fg(3)+',0))'; };
-  N.box(9,1,16,1,'',{n:1,b:1,z:13,a:'left',c:'C02A15'},'IF(COUNTIF('+fg(3)+','+q(DUP)+')>0,"번호 겹침: "&'+pick(DUP)+'&" 이(가) 배치도에 두 번 있습니다.",IF(COUNTIF('+fg(3)+','+q(NO)+')>0,HYPERLINK("#D"&IFERROR(MATCH('+pick(NO)+','+ng('C')+',0)+'+(n0-1)+','+n0+'),"▶ "&'+pick(NO)+'&" 상태 고르기 (여기를 누르십시오)"),""))');
+  N.box(9,1,16,1,'',{n:1,b:1,z:13,a:'left',c:'C02A15'},'IF(COUNTIF('+fg(3)+','+q(DUP)+')>0,"번호 겹침: "&'+pick(DUP)+'&" 이(가) 배치도에 두 번 있습니다.",IF(COUNTIF('+fg(3)+','+q(NO)+')>0,HYPERLINK("#D"&(INDEX('+hr(E0)+',MATCH('+q(NO)+','+fg(3)+',0))+'+(r0-1)+'),"▶ "&'+pick(NO)+'&" 상태 고르기 (여기를 누르십시오)"),""))');
   /* 배치도 */
   var sq=[], fr=2, mR=11+most, BG={n:1,g:'F4F5F7'}, yy; r=5;
   N.set(9,4,'배치도',H2); N.box(9,2,12,2,'배치도로 이동',{n:1,z:9,a:'left',c:'5B6270'},'HYPERLINK("#K6","▲ 배치도로 이동")'); N.C[2][9][0]='▲ 배치도로 이동';
@@ -3412,8 +3420,10 @@ function csXlsx(d,inc){
     for(yy=r+1;yy<=top+a.rows+D;yy++) for(c=9;c<=mR;c++) N.set(c,yy,'',BG);
     N.set(10,r+1,'',SB); for(c=0;c<a.cols;c++) N.set(11+c,r+1,String.fromCharCode(65+c),SB);
     for(y=1;y<=a.rows;y++){ N.set(10,top+y,y,SB); for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,y)) continue; var s=String.fromCharCode(65+c)+y, u=at[a.n+'|'+s], N0='$'+A(X+3)+'$'+fr; N.set(11+c,top+y,u?u.no:'',{b:1,f:'@'}); N.set(X+3,fr,u?u.no:'',HX,'UPPER(SUBSTITUTE(INDEX('+ab+','+y+','+(c+1)+')&""," ",""))'); N.set(X+4,fr,a.n,HX); N.set(X+5,fr,s,HX); N.set(X+6,fr,u?u.st||NO:'',HX,'IF('+N0+'="","",IF(COUNTIF('+fg(0)+','+N0+')>1,'+q(DUP)+',IF('+hc(X+7,fr)+'="",'+q(NO)+','+hc(X+7,fr)+')))');
-      N.set(X+7,fr,u?u.st:'',HX,'IF('+N0+'="","",IFERROR(LOOKUP(2,1/(('+tg('C')+'='+N0+')*('+tg('D')+'<>"")),'+tg('D')+'),IFERROR(LOOKUP(2,1/('+ng(kC)+'='+N0+'),'+ng(sC)+'),IFERROR(INDEX('+hb(E0+2)+',MATCH('+N0+','+hb(E0+1)+',0))&"",""))))'); if(u) nK++;
-      N.set(E0,fr,u?nK:'',HX,'IF('+N0+'="","",COUNTIF($'+A(X+3)+'$2:'+N0+',"?*"))'); N.set(E0+5,fr,'',HX,'IF('+hc(X+6,fr)+'='+q(NO)+',COUNTIF($'+A(X+6)+'$2:'+hc(X+6,fr)+','+q(NO)+'),"")'); N.set(E0+4,fr,items[fr-2]?items[fr-2].no:'',HX,'IFERROR(INDEX('+fg(0)+',MATCH('+(fr-1)+','+hr(E0+5)+',0)),IFERROR(INDEX('+fg(0)+',MATCH('+(fr-1)+'-MAX('+hr(E0+5)+'),'+hr(E0)+',0)),""))');
+      var sr='$'+A(E0+9+L6)+'$'+fr, tk='"/ "&'+N0+'&"'+AR+'"', wc='"*/ "&'+N0+'&"'+AR+'*"', p5='FIND('+tk+','+sr+')+LEN('+N0+')+5';
+      N.set(E0+9+L6,fr,'',HX,'IF('+N0+'="","",IF(ISNUMBER(FIND('+tk+',INDEX('+KR+','+hc(E0,fr)+'))),INDEX('+KR+','+hc(E0,fr)+'),IF(COUNTIF('+KR+','+wc+')>1,"?",IFERROR(INDEX('+KR+',MATCH('+wc+','+KR+',0)),""))))');   // 제 줄에서 고른 것이 먼저. 다른 줄 두 곳에 남아 있으면 다시 고르게 함
+      N.set(X+7,fr,u?u.st:'',HX,'IF('+N0+'="","",IF('+sr+'="?","",IFERROR(MID('+sr+','+p5+',FIND(" /",'+sr+','+p5+')-('+p5+')),IFERROR(INDEX('+hb(E0+2)+',MATCH('+N0+','+hb(E0+1)+',0))&"",""))))'); if(u) nK++;
+      N.set(E0,fr,u?nK:'',HX,'IF('+N0+'="","",COUNTIF($'+A(X+3)+'$2:'+N0+',"?*"))');
       N.set(X+8+c,top+y,u?u.st||NO:'',HX,'$'+A(X+6)+'$'+fr); fr++; } }
     ds.forEach(function(z){ N.box(z.c1<0?9:11+z.c1,top+z.r1,z.c1<0?9:11+z.c2,top+z.r2,z.t,LB); }); sq.push(f+':'+l); r=top+a.rows+D+2; });
   var e2=r; N.cf+=cf(sq.join(' '),cs.st.map(function(s,i){ return [i,A(X+8)+sq[0].match(/\d+/)[0]+'='+q(s.n)]; }).concat([[bad,'OR('+A(X+8)+sq[0].match(/\d+/)[0]+'='+q(NO)+','+A(X+8)+sq[0].match(/\d+/)[0]+'='+q(DUP)+')']]));
@@ -3437,13 +3447,17 @@ function csXlsx(d,inc){
   return {b:B.blob([['_xlnm.Print_Area',CSN+'!$A$1:$'+A(R+11)+'$'+Math.max(r0+items.length+11,e2,r),0]]),skip:skip};
 }
 /* 앱에서 내려받은 일일재고 엑셀 읽기 */
-function csMeta(W){ var m=null; Object.keys(W.T).forEach(function(n){ var v=W.T[n].val(csColL(CSH)+1); if(!m&&/^\{"v":[45],/.test(v)) try{ m=JSON.parse(v); m.S=W.T[n]; }catch(e){} }); return m; }
+function csMeta(W){ var m=null; Object.keys(W.T).forEach(function(n){ var v=W.T[n].val(csColL(CSH)+1); if(!m&&/^\{"v":[456],/.test(v)) try{ m=JSON.parse(v); m.S=W.T[n]; }catch(e){} }); return m; }
 function csRead2(W){
   var meta=csMeta(W), S=meta.S, hr=0, col={}, L=[], T={}, seen={}, miss=[], no, fix=csNoFix, last=Math.max.apply(null,Object.keys(S.R).map(Number)), r, c;
   if(meta.v===5){ var e=meta.e, t=0; for(r=2;r<=last;r++){ no=fix(S.val(csColL(e+1)+r)); if(no) T[no]={st:S.val(csColL(e+2)+r),memo:S.val(csColL(e+3)+r)}; }
     var nr=0, chg=function(r){ var v=S.val('B'+r); return v===CSCH||v==='상태 바꾸기'; }; for(r=1;r<=last&&!chg(r);r++){ if(S.val('B'+r)==='새로 들어온 CSA') nr=r; var dv=nr&&r>nr+1?S.val('D'+r):'', sp=dv.indexOf(' '); if(sp>0&&(no=fix(dv.slice(0,sp)))) T[no]={st:dv.slice(sp+1),memo:S.val('E'+r)}; }
     for(r=1;r<=last;r++){ if(chg(r)){ t=r+2; break; } } if(!t) throw new Error('상태 바꾸기 표를 찾지 못했습니다. 표의 제목은 그대로 두어 주십시오.');
     for(r=t;r<=last&&S.val('B'+r)!=='CSA 목록';r++){ no=fix(S.val('C'+r)); if(!no) continue; T[no]=T[no]||{st:'',memo:''}; if(S.val('D'+r)) T[no].st=S.val('D'+r); if(S.val('E'+r)) T[no].memo=S.val('E'+r); } }
+  else if(meta.v===6){ var e6=meta.e, h6=0, own={}, etc={}; for(r=2;r<=last;r++){ no=fix(S.val(csColL(e6+1)+r)); if(no) T[no]={st:S.val(csColL(e6+2)+r),memo:S.val(csColL(e6+3)+r)}; }
+    for(r=1;r<=last&&!h6;r++) if(S.val('B'+r)==='CSA 목록') h6=r+2; if(!h6) throw new Error('CSA 목록을 찾지 못했습니다. 표의 제목은 그대로 두어 주십시오.');
+    for(r=h6;r<=last;r++){ var dv=S.val('D'+r); if(dv.indexOf(' → ')<0) continue; no=fix(S.val('C'+r)); dv.split(' / ').forEach(function(p){ var k=p.indexOf(' → '), n=k>0?fix(p.slice(0,k)):'', v=p.slice(k+3).trim(); if(!n) return; if(n===no) own[n]=v; else (etc[n]=etc[n]||[]).push(v); }); }
+    Object.keys(etc).concat(Object.keys(own)).forEach(function(n){ var v=own[n]||(etc[n].every(function(z){ return z===etc[n][0]; })?etc[n][0]:''); T[n]={st:v,memo:T[n]?T[n].memo:''}; }); }
   else {
   for(r=1;r<80&&!hr;r++) if([2,3,4,5,6,7].some(function(c){ return S.val(csColL(c)+r)==='CSA 번호'; })) hr=r; if(!hr) throw new Error('CSA 목록의 제목 줄을 찾지 못했습니다.'); for(c=2;c<8;c++) col[S.val(csColL(c)+hr)]=csColL(c); ['상태','메모'].forEach(function(k){ if(!col[k]) throw new Error('CSA 목록에 '+k+' 칸이 없습니다.'); });
   for(r=hr+1;r<=last;r++){ var no=fix(S.val(col['CSA 번호']+r)); if(!no) continue; if(T[no]&&T[no].st) continue; T[no]={st:S.val(col['상태']+r),memo:S.val(col['메모']+r)}; } }
@@ -3473,7 +3487,7 @@ function csDown(day,btn,pick){
   if(csJ.length){ toast('저장 중입니다. 잠시 후 다시 눌러 주십시오.'); return; }
   if(!pick){ csPick(cs.areas,function(L){ csDown(day,btn,L); }); return; }
   var t=btn.textContent; btn.disabled=true; btn.textContent='만드는 중…';
-  Promise.all([call('getCsaDay',token,day),call('getCsa',token)]).then(function(r){ r.forEach(function(x){ if(!x.ok) throw new Error(x.message); }); cs=r[1]; var q=csXlsx(r[0],pick); saveBlob({blob:q.b,name:day.slice(2).replace(/-/g,'.')+'_일일재고관리.xlsx'}); toast('엑셀을 내려받았습니다.'+(q.skip?' 고르지 않은 구역의 CSA '+q.skip+'대는 뺐습니다.':'')); })
+  Promise.all([call('getCsaDay',token,day),call('getCsa',token)]).then(function(r){ r.forEach(function(x){ if(!x.ok) throw new Error(x.message); }); cs=r[1]; var q=csXlsx(r[0],pick); return zipPack(q.b).then(function(bz){ saveBlob({blob:bz,name:day.slice(2).replace(/-/g,'.')+'_일일재고관리.xlsx'}); toast('엑셀을 내려받았습니다.'+(q.skip?' 고르지 않은 구역의 CSA '+q.skip+'대는 뺐습니다.':'')); }); })
     .catch(function(e){ console.error(e); toast(/[가-힣]/.test(e.message||'')?e.message:'엑셀을 만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주십시오.'); }).then(function(){ btn.disabled=false; btn.textContent=t; });
 }
 
