@@ -1835,10 +1835,11 @@ function getCsa(token) {
     items: rows.map(x => ({ id: x.id, no: x.r[CS.NO], area: x.r[CS.AREA], slot: x.r[CS.SLOT], st: x.r[CS.ST], memo: x.r[CS.MEMO], at: x.r[CS.AT], who: x.r[CS.WHO], dock: x.r[CS.DK] ? { k: x.r[CS.DK], loc: x.r[CS.DK + 1], at: x.r[CS.DK + 2], who: x.r[CS.DK + 3] } : null })),
     today: log.filter(r => r[CL.AT].slice(0, 10) === day && r[CL.KIND] !== '엑셀').length };
 }
-/** d = {day} 하루 기록, 또는 {id} CSA 한 대의 최근 기록 */
+/** d = {day} 하루 기록, 또는 {id} CSA 한 대의 최근 기록, 또는 {out: true} 나간 것 전체 (반출, 그리고 올린 엑셀에서 빠진 것). 최근 500대 */
 function getCsaLog(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   d = d || {}; const L = csaLog_(0).reverse();
+  if (d.out) return { ok: true, list: L.filter(r => r[CL.KIND] === '반출' || (r[CL.KIND] === '엑셀' && r[CL.CID] && r[CL.FROM] && !r[CL.TO])).slice(0, 500).map(r => Object.assign(csaLogOut_(r), { cid: r[CL.CID] })) };
   return { ok: true, list: (d.id ? L.filter(r => r[CL.CID] === String(d.id)).slice(0, 20) : L.filter(r => r[CL.AT].slice(0, 10) === String(d.day))).map(csaLogOut_) };
 }
 /** 그날 끝났을 때의 현황: 지금 현황에서 그 뒤의 기록을 거꾸로 되돌림 (관리자, 엑셀용) */
