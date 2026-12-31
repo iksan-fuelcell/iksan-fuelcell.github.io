@@ -1167,6 +1167,7 @@ button.kit:hover{border-color:var(--main)}
 .fk-i.ok{background:#E9F6EF;border-color:#B6DFC8}.fk-i.ok em{background:#0F7A4C}.fk-i.df{background:#FDECEA;border-color:#F2B8AF}.fk-i.df em{background:#C02A15}.fk-i.un em{background:#E3E5EA;color:var(--ink-2)}
 .fk-bad{display:block;width:100%;text-align:left;background:#fff;border:1px solid #F2B8AF;border-left:5px solid #D93A22;border-radius:10px;padding:14px 16px;margin-bottom:10px;color:var(--ink)}.fk-bad b{display:block;font-size:16px;font-weight:800;color:#B3261E}.fk-bad span{display:block;font-size:15px;margin-top:3px;overflow-wrap:anywhere}.fk-bad small{display:block;font-size:13.5px;color:var(--ink-2);margin-top:4px}
 .fk-a{display:flex;justify-content:flex-end;margin-top:14px}
+.fk-all{display:block;width:100%;height:52px;margin-top:12px;border:1.5px solid #0F7A4C;border-radius:10px;background:#fff;color:#0F7A4C;font-size:17px;font-weight:800}.fk-all.on{background:#E9F6EF}
 .fk-q{margin-top:12px;border-top:1px solid var(--line)}.fk-r{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:6px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .fk-r b{display:block;font-size:15.5px;font-weight:700;line-height:1.35}.fk-r small{display:block;font-size:13px;color:var(--ink-3);margin-top:1px}
 .fk-r button{height:44px;border:1px solid #C9CDD6;border-radius:9px;background:#fff;color:var(--ink-2);font-size:15px;font-weight:600}.fk-r button.on{font-weight:800;color:#fff;background:#0F7A4C;border-color:#0F7A4C}.fk-r button[data-v="0"].on{background:#C02A15;border-color:#C02A15}
