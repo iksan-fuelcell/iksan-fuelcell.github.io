@@ -1297,3 +1297,6 @@ button.kit:hover{border-color:var(--main)}
 @media print{#xc,#xcFab{display:none!important}}
 .xc-f button{width:26px;height:26px;font-size:16px}.xc-f button.tn,.xs-it button.tn{top:auto;left:0;right:0;bottom:0;width:100%;height:30px;border-radius:0;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px}.tn svg,#xvTn svg{width:15px;height:15px}#xvTn{display:inline-flex;align-items:center;gap:6px}
 .fk-i .dr{color:var(--ink-2);margin-top:2px}
+.fk-i u{display:inline-block;text-decoration:none;font-size:13px;font-weight:700;background:var(--main);color:#fff;border-radius:6px;padding:2px 8px;margin-bottom:4px}.fk-m thead th small{display:block;font-weight:500;color:var(--ink-3);font-size:12px;white-space:nowrap}
+.fk-i .dr{white-space:normal}.fk-i .dr b{display:inline;font-size:15px;font-weight:700;color:var(--ink)}
+.fk-i .dr b,.fk-i .dr i{white-space:nowrap;font-style:normal}
