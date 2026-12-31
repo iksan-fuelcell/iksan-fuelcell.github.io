@@ -1300,3 +1300,4 @@ button.kit:hover{border-color:var(--main)}
 .fk-i u{display:inline-block;text-decoration:none;font-size:13px;font-weight:700;background:var(--main);color:#fff;border-radius:6px;padding:2px 8px;margin-bottom:4px}.fk-m thead th small{display:block;font-weight:500;color:var(--ink-3);font-size:12px;white-space:nowrap}
 .fk-i .dr{white-space:normal}.fk-i .dr b{display:inline;font-size:15px;font-weight:700;color:var(--ink)}
 .fk-i .dr b,.fk-i .dr i{white-space:nowrap;font-style:normal}
+.bk-c{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:16px}.bk-c b{font-size:16px;margin-right:10px}.bk-c span{font-size:14px;color:var(--ink-2)}.bk-c small{display:block;font-size:13px;color:var(--ink-3);margin-top:4px}.bk-c.bad span{color:#C02A15;font-weight:700}.bk-b{display:flex;gap:8px}

@@ -200,10 +200,14 @@ function enter(){
     var t=saveShell(); showApp();
     if(!sh) go(first,true); else siteFresh(t===sh.t);
     if(/[?&]kpi=sample\b/.test(location.search)&&can('report')&&D.kpiUpload){ try{ history.replaceState(history.state,'',location.pathname+location.hash); }catch(e){} kuSample(); }   // 예시 화면 바로 열기 (관리자)
-    xBoot(); bgLoad(); csQLoad();
+    xBoot(); bgLoad(); csQLoad(); bkDay=ymd(new Date()); if(r.bk) bkGo();
   }).catch(function(e){ if(token!==mine||q!==siteSeq) return; if(!sh) loading(false); console.error(e);
     if(D) siteFail(); else showLogin('자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주십시오.'); });
 }
+/* 하루 한 번 자료 백업: 화면이 다 뜬 뒤 서버에 알리기만 함. 앱을 켜 둔 채 날이 바뀐 것도 챙김 */
+var bkDay='';
+function bkGo(){ var tk=token; setTimeout(function(){ if(token===tk&&D) call('backupDaily',tk).catch(function(){}); },6000); }
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState!=='visible'||!D||!bkDay||token==='guest') return; var d=ymd(new Date()); if(d!==bkDay){ bkDay=d; bkGo(); } });
 function siteFail(){ D.failed=true; if(route==='home'||route==='voice') go(route,true); toast('새 자료를 받지 못해 지난번 자료를 표시합니다.'); }
 /* 새 자료 도착: 바뀐 것이 있을 때만, 보던 위치 그대로 다시 그림 */
 function siteFresh(same){
@@ -848,14 +852,21 @@ function admUsers(){ return '회원 목록'+(D.pendingUsers?' ('+D.pendingUsers+
 function renderAdmin(){
   var h='<div class="page-h">'+admHead()+'</div>'+
     '<div class="filters" id="aTabs">'+[['users',admUsers()],['add','직원 등록'],['roles','권한 설정']].map(function(t){
-      return '<button data-at="'+t[0]+'" class="'+(adminTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div><div id="aBody"><div class="card empty">불러오는 중…</div></div>';
-  $('main').innerHTML=h;
+      return '<button data-at="'+t[0]+'" class="'+(adminTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join('')+'</div><div id="aBody"><div class="card empty">불러오는 중…</div></div><div id="bkB"></div>';
+  $('main').innerHTML=h; bkDraw();
   document.querySelectorAll('[data-at]').forEach(function(b){ b.onclick=function(){ adminTab=b.dataset.at; renderAdmin(); }; });
   call('listUsers',token).then(function(r){
     if(!$('aBody')) return;
     if(!r.ok){ $('aBody').innerHTML='<div class="card empty">'+esc(r.message)+'</div>'; return; }
     adminData=r; ({users:adminUsers,add:adminAdd,roles:adminRoles})[adminTab]();
   }).catch(function(){ if($('aBody')) $('aBody').innerHTML='<div class="card empty">불러오지 못했습니다.</div>'; });
+}
+function bkDraw(){
+  call('getBackup',token).then(function(r){ var el=$('bkB'); if(!el||!r.ok) return;
+    var old=!r.last||(new Date()-new Date(r.last.replace(' ','T')))>3*864e5;
+    el.innerHTML='<div class="card bk-c'+(r.err||(r.last&&old)?' bad':'')+'"><div><b>자동 백업</b><span>'+(r.last?'마지막 '+esc(r.last)+' · '+r.n+'개 보관':'아직 없음')+(r.err?' · 최근 백업 실패':'')+'</span><small>하루 한 번 시트 전체를 구글 드라이브에 복사하고 '+r.keep+'일 보관합니다.</small></div><div class="bk-b"><button class="btn sm" id="bkN">지금 백업</button>'+(r.url?'<a class="btn sm ghost" href="'+esc(r.url)+'" target="_blank" rel="noopener">백업 폴더</a>':'')+'</div></div>';
+    $('bkN').onclick=function(){ var b=this; b.disabled=true; b.textContent='백업 중…'; call('backupDaily',token,true).then(function(x){ toast(x.ok?'백업했습니다.':x.message); },function(){ toast('백업 결과를 확인하지 못했습니다. 인터넷 연결을 확인하십시오.'); }).then(bkDraw); };
+  }).catch(function(){});
 }
 var userFilter='전체', userQ='';
 function adminUsers(){

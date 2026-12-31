@@ -77,7 +77,7 @@ const ACTIONS = {
   getSiteData: getSiteData, saveKpi: saveKpi, getPosts: getPosts, addPost: addPost, addComment: addComment, setPostVisible: setPostVisible,
   addNotice: addNotice, deleteNotice: deleteNotice, saveMyInfo: saveMyInfo,
   addEvent: addEvent, deleteEvent: deleteEvent, addLibrary: addLibrary, deleteLibrary: deleteLibrary, getLibraryFile: getLibraryFile, getLibraryPreview: getLibraryPreview,
-  addPraise: addPraise, hidePraise: hidePraise,
+  addPraise: addPraise, hidePraise: hidePraise, backupDaily: backupDaily, getBackup: getBackup,
   getTransfers: getTransfers, addTransfer: addTransfer, turnTransfer: turnTransfer, getTransferFile: getTransferFile, deleteTransfer: deleteTransfer, deleteTransfers: deleteTransfers,
   getStock: getStock, getStockResult: getStockResult, startStock: startStock, assignStock: assignStock, claimStock: claimStock, releaseStock: releaseStock, saveStock: saveStock,
   getHazards: getHazards, getHazard: getHazard, getHazardPhoto: getHazardPhoto, addHazard: addHazard, doneHazard: doneHazard, reopenHazard: reopenHazard, deleteHazard: deleteHazard,
@@ -93,7 +93,7 @@ const ACTIONS = {
  * · 앱에서 등록·수정·삭제하면 바로 새로 읽음 (MEMO_KEEP 에 없는 기능은 모두 '바꾸는 기능'으로 봄)
  * · 시트를 직접 고치면 onEdit 가 새로 읽게 함. 줄 삭제처럼 onEdit 가 모르는 변경은 늦어도 MEMO_SEC 초 뒤 반영 */
 const MEMO_SEC = 300, MEMO_CHUNK = 30000, MEMO_MAX = 12;
-const MEMO_KEEP = ['getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'turnTransfer', 'deleteTransfer', 'deleteTransfers',
+const MEMO_KEEP = ['backupDaily', 'getBackup', 'getBrand', 'login', 'logout', 'getSiteData', 'getPosts', 'getLibraryFile', 'getLibraryPreview', 'getTransfers', 'addTransfer', 'getTransferFile', 'turnTransfer', 'deleteTransfer', 'deleteTransfers',
   'getStock', 'getStockResult', 'claimStock', 'releaseStock', 'saveStock', 'assignStock', 'recheckStock', 'getHazards', 'getHazard', 'getHazardPhoto', 'getForks', 'getForkPhoto', 'getForkSign', 'getPostPhoto',
   'getParts', 'getPartThumbs', 'getPartPhoto', 'addPartPhoto', 'okPartPhoto', 'deletePartPhoto', 'listUsers', 'getCsa', 'getCsaLog', 'getCsaDay', 'saveCsaStock', 'saveCsa', 'saveCsaAll', 'addCsaReq', 'doneCsaReq'];
 let MEMO = null, MEMO_OFF = true;   // doPost 의 읽기 기능에서만 켬
@@ -399,6 +399,7 @@ function getSiteData(token, scope) {
   if (p.hazard && !s.guest) out.month = memo_('hzmonth', hazardMonth_);   // 이번 달 잠재위험·3정5S 진행 상황 (직원 이상)
   if (p.report) out.kpiUpload = true;   // 화면에서 'KPI 엑셀 올리기' 버튼을 보여도 되는지
   if (p.users) out.sheetUrl = ss_().getUrl();   // 구글 시트 바로가기: 회원 관리 권한이 있는 관리자에게만
+  if (!s.guest && bkDue_()) out.bk = true;   // 오늘 백업 전: 화면이 다 뜬 뒤 조용히 부름
   if (p.users) out.pendingUsers = USERS_SEEN.filter(u => status_(u) === ST.WAIT).length;
   return out;
 }
@@ -1018,6 +1019,43 @@ function getTransferFile(token, id) {
   if (!x || !x.live || !x.fileId || !xferVisible_(x, me_(s))) return { ok: false, message: '파일을 찾을 수 없습니다. (보관 기간이 지났거나 삭제됨)' };
   const blob = DriveApp.getFileById(x.fileId).getBlob();
   return { ok: true, name: x.name, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+}
+/* ===================== 자동 백업 =====================
+ * 하루에 한 번, 그날 처음 앱을 연 사람이 있을 때 시트 전체를 드라이브 백업 폴더에 복사 (예약 실행은 새 권한 승인이 필요해 쓰지 않음)
+ * 지난 복사본은 BK_KEEP 일 뒤 휴지통으로. 앱이 만든 것만(bk_list) 지우고, 최근 BK_MIN 개는 늘 남김 */
+const BK_KEEP = 30, BK_MIN = 7;
+function bkList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('bk_list') || '[]'); } catch (e) { return []; } }   // [[시각, 파일ID], …] 오래된 것부터
+function bkDue_() { const L = bkList_(); return !L.length || String(L[L.length - 1][0]).slice(0, 10) !== stamp_().slice(0, 10); }
+function bkFolder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('bk_folder');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  const f = DriveApp.createFolder((readInfo_()['팀명'] || '팀') + ' 자료 백업 (자동 · 지우지 마세요)');
+  props.setProperty('bk_folder', f.getId());
+  return f;
+}
+/** now: 관리자가 누른 '지금 백업' */
+function backupDaily(token, now) {
+  const s = session_(token); if (!s || s.guest || s.mustChange) return { ok: false, message: '로그인 후 사용하세요.' };
+  if (now === true && !s.perms.users) return { ok: false, message: '관리자만 사용할 수 있습니다.' };
+  if (now !== true && !bkDue_()) return { ok: true, skip: true };
+  const props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {   // 두 사람이 함께 열어도 한 번만. 복사하는 동안 다른 저장을 막지 않도록 잠금은 바로 풂
+    if (Date.now() - Number(props.getProperty('bk_try') || 0) < (now === true ? 60000 : 600000)) return { ok: now !== true, skip: true, message: '방금 백업을 시작했습니다. 1분 뒤 다시 눌러 주십시오.' };
+    props.setProperty('bk_try', String(Date.now()));
+  } finally { lock.releaseLock(); }
+  try {
+    SpreadsheetApp.flush();
+    const at = stamp_(), id = DriveApp.getFileById(SHEET_ID).makeCopy('백업 ' + at.replace(':', '시 ') + '분', bkFolder_()).getId();
+    let L = bkList_().concat([[at, id]]); const old = stamp_(new Date(Date.now() - BK_KEEP * 864e5));
+    while (L.length > BK_MIN && L[0][0] < old || L.length > 60) { const x = L.shift(); try { DriveApp.getFileById(x[1]).setTrashed(true); } catch (e) {} }
+    props.setProperty('bk_list', JSON.stringify(L)); props.deleteProperty('bk_err');
+    return { ok: true };
+  } catch (e) { props.setProperty('bk_err', stamp_() + ' ' + String(e.message).slice(0, 120)); return { ok: false, message: '백업하지 못했습니다. 잠시 후 다시 눌러 주십시오.' }; }
+}
+function getBackup(token) {
+  if (!admin_(token)) return { ok: false, message: '관리자만 볼 수 있습니다.' };
+  const L = bkList_(), props = PropertiesService.getScriptProperties(), f = props.getProperty('bk_folder');
+  return { ok: true, last: L.length ? L[L.length - 1][0] : '', n: L.length, keep: BK_KEEP, err: props.getProperty('bk_err') ? true : false, url: f ? 'https://drive.google.com/drive/folders/' + f : '' };
 }
 /** 사진 돌리기: 원본은 그대로 두고 각도(오른쪽으로 90도씩 0~3번)와 미리보기만 저장. 그 대화를 볼 수 있는 사람만 */
 function turnTransfer(token, id, rot, thumb) {
