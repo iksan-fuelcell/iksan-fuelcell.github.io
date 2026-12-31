@@ -2982,8 +2982,10 @@ function fkDraw(){
   if($('fkX')) $('fkX').onclick=function(){ var btn=this, t=btn.textContent, ym=fk.ym;
     /* 방금 등록한 점검은 임시 번호라 서명·사진이 빠지므로, 받기 직전에 목록을 새로 읽음 */
     if(bgJ.some(function(j){ return j.fn==='addForkCheck'; })){ toast('등록 중인 점검이 있습니다. 저장이 끝난 뒤 다시 눌러 주십시오.'); return; }
-    btn.disabled=true; btn.textContent='준비 중'; var end=function(){ btn.disabled=false; btn.textContent=t; };
-    call('getForks',token,ym).then(function(r){ if(!r.ok) throw new Error(r.message); fk=r; fkX(r,btn,end); }).catch(function(e){ console.error(e); end(); toast('엑셀을 만들지 못했습니다. 다시 시도해 주십시오.'); }); };
+    var m=modal('<h2>점검표 엑셀 받기</h2><p class="kinfo">'+(+ym.slice(5))+'월 점검표입니다. 서명은 모두 들어갑니다. 사진을 빼고 받아도 앱에는 그대로 남아 있습니다.</p><div class="acts"><button class="btn ghost" id="fkX1">사진 포함</button><button class="btn" id="fkX0">사진 없이</button></div>');
+    $('fkX0').onclick=function(){ m.close(); run(false); }; $('fkX1').onclick=function(){ m.close(); run(true); };
+    var run=function(pic){ btn.disabled=true; btn.textContent='준비 중'; var end=function(){ btn.disabled=false; btn.textContent=t; };
+    call('getForks',token,ym).then(function(r){ if(!r.ok) throw new Error(r.message); fk=r; fkX(pic?r:Object.assign({},r,{list:r.list.map(function(k){ return Object.assign({},k,{n:0,fn:0}); })}),btn,end); }).catch(function(e){ console.error(e); end(); toast('엑셀을 만들지 못했습니다. 다시 시도해 주십시오.'); }); }; };
   document.querySelectorAll('[data-fm]').forEach(function(b){ b.onclick=function(){ var d=new Date(+fkYm.slice(0,4),+fkYm.slice(5,7)-1+(+b.dataset.fm),1); fkYm=ymd(d).slice(0,7); $('fkMt').innerHTML='<div class="empty">불러오는 중…</div>'; $('fkYm').textContent=fkYm.slice(0,4)+'년 '+(+fkYm.slice(5))+'월'; fkLoad(); }; });
 }
 function fkX(K,btn,end){ var pics={}, Q=K.list.filter(function(k){ return k.day.slice(0,7)===K.ym; }), L=Q.map(function(k){ return k.res==='이상'?{id:k.id,n:k.n,dn:k.fn}:{id:k.id,n:Math.min(1,k.n),dn:0,sz:480}; }); 
