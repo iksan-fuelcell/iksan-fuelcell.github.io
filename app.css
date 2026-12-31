@@ -1200,7 +1200,15 @@ button.kit:hover{border-color:var(--main)}
 .zm-b{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:rgba(40,44,54,.9);border-radius:12px;padding:5px}.zm-b button{width:52px;height:44px;border:0;border-radius:9px;background:none;color:#fff;font-size:24px;font-weight:700}.zm-b span{min-width:54px;text-align:center;color:#fff;font-size:15px;font-weight:700}
 /* 재고실사: 필요한 내용, 엑셀로 넣기 */
 .kneed{border:1px solid var(--line,#DDE0E6);border-radius:10px;overflow:hidden}.kneed div{display:grid;grid-template-columns:82px 46px 1fr;gap:10px;align-items:center;padding:10px 14px;font-size:15px;line-height:1.5}.kneed div+div{border-top:1px solid var(--line,#DDE0E6)}.kneed i{font-style:normal;font-size:13px;font-weight:700;text-align:center;border-radius:6px;padding:2px 0;background:#F0F2F5;color:var(--ink-2)}.kneed i.on{background:#FBE3DF;color:#A8230F}.kneed span{color:var(--ink-2)}
-.kfile{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:460px}
+.kfile [hidden]{display:none}
+.kfile{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.kstep{margin:0 0 10px;padding-left:20px;line-height:1.8;font-size:15px}
+.kxl{overflow-x:auto;margin-bottom:10px}.kxl table{border-collapse:collapse;font-size:13.5px}.kxl th,.kxl td{border:1px solid var(--line);padding:6px 12px;text-align:left;white-space:nowrap}.kxl th{background:#F3F4F6}.kxl td{color:var(--ink-2)}
+#skB .err:empty{display:none}#skB .err{color:var(--ink);margin-bottom:8px}
+#skB textarea.inp{height:110px;border:2px dashed #B9BEC8;background:#FAFBFC}#skB textarea.inp:focus{border-color:var(--ink);border-style:solid;background:#fff}
+.kgot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.kgot b{font-size:18px}.kgot span{color:var(--ink-2);margin-right:auto}
+.ksee td:nth-child(2),.ksee td:nth-child(4){white-space:nowrap}
+.ksee{margin-top:14px;max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:10px}.ksee table{width:100%;border-collapse:collapse;font-size:14px}.ksee th,.ksee td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}.ksee th{position:sticky;top:0;background:#F3F4F6;white-space:nowrap}.ksee td:first-child{color:var(--ink-2);font-size:12.5px;width:1%}.ksee .r{text-align:right;white-space:nowrap}.ksee i{color:var(--red,#D93A22);font-style:normal;font-weight:700}
 /* CSA 현황 */
 .cs-bk{display:inline-flex;align-items:center;min-width:44px;height:48px;margin:-9px -16px -9px 0;border:0;background:none;font-size:32px;line-height:1;color:var(--ink);padding:0 0 5px;font-weight:500;vertical-align:middle}
 @media(max-width:819px){.org a[href^="tel:"],.node a[href^="tel:"],.grp a[href^="tel:"]{padding-top:8px;padding-bottom:8px;display:inline-block}}

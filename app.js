@@ -2159,33 +2159,48 @@ function stkGuess(rows){
 function toNum(t){ t=String(t==null?'':t).replace(/[,\s₩원]/g,''); return /^\(\d+(\.\d+)?\)$/.test(t)?-Number(t.slice(1,-1)):/^[-+]?\d*\.?\d+$/.test(t)?Number(t):null; }
 var STK_NEED=[['품번','필수','자재마다 정해진 번호','ABC-1001'],['위치','필수','자재가 놓인 선반이나 구역. 직원이 찾아가고 담당을 나누는 기준','A-01-03'],['전산 수량','필수','전산에 있는 수량. 직원에게는 보이지 않음','120'],['품명','권장','자재 이름. 단위가 다르면 이름 뒤에 표시','육각볼트 M8 (EA)']];
 function stkForm(){
-  var G=[['칸','구분','적는 내용','예시']].concat(STK_NEED,[['','','',''],['주의','','한 줄에 품번 하나, 위치 하나를 적습니다.',''],['','','같은 품번이 두 위치에 있으면 두 줄로 나누어 적습니다.',''],['','','전산 수량은 실사를 시작하기 직전에 뽑은 자료를 사용합니다.',''],['','','[재고실사] 시트에 적고 저장한 뒤, 앱의 재고실사에서 「엑셀 파일 선택」을 누릅니다.','']]);
+  var G=[['칸','구분','적는 내용','예시']].concat(STK_NEED,[['','','',''],['주의','','한 줄에 품번 하나, 위치 하나를 적습니다.',''],['','','같은 품번이 두 위치에 있으면 두 줄로 나누어 적습니다.',''],['','','전산 수량은 실사를 시작하기 직전에 뽑은 자료를 사용합니다.',''],['','','[재고실사] 시트에 적은 뒤, 제목 줄까지 표 전체를 복사해 앱의 재고실사 화면에 붙여넣습니다.','']]);
   saveBlob({blob:makeXlsx([['재고실사',[['품번','품명','위치','전산 수량']],[22,34,18,14],[4,4,4,2]],['작성 방법',G,[14,9,74,22]]]),name:'재고실사_양식.xlsx'}); toast('빈 양식을 내려받았습니다.');
 }
-/* 엑셀 첫 시트를 붙여넣기와 같은 글로 바꿈. 제목 줄 위의 줄은 버림 */
+/* 제목 줄 위의 줄(문서 제목 등)은 버림 */
+function stkTop(rows){ for(var i=0;i<Math.min(20,rows.length);i++){ var g=stkGuess(rows.slice(i,i+1)); if(g.head&&g.map.p>=0) return rows.slice(i); } return rows; }
+function stkTsv(rows){ return rows.map(function(r){ return r.map(function(v){ return v[0]==='"'?'"'+v.replace(/"/g,'""')+'"':v; }).join('\t'); }).join('\n'); }
+/* 이어서 붙여넣은 표를 앞의 표와 같은 칸 순서로 맞춤 */
+function stkMore(text,more,map){
+  var A=parseTsv(text), B=stkTop(parseTsv(more)), g=stkGuess(B), w=A.reduce(function(a,r){ return Math.max(a,r.length); },0);
+  if(g.head) B=B.slice(1).map(function(r){ var o=[]; for(var i=0;i<w;i++) o.push(''); STK_COLS.forEach(function(c){ var k=c[0]; if(map[k]>=0&&g.map[k]>=0) o[map[k]]=r[g.map[k]]||''; }); return o; });
+  return stkTsv(A.concat(B));
+}
+/* 엑셀 첫 시트를 붙여넣기와 같은 글로 바꿈 */
 function stkFile(f){
   return new Response(f).arrayBuffer().then(function(a){ return readXlsx(a); }).then(function(W){
     var C=W[Object.keys(W)[0]]||{}, rows=[], w=0; Object.keys(C).forEach(function(k){ var m=k.match(/^([A-Z]+)(\d+)$/); if(!m) return; var c=m[1].split('').reduce(function(n,q){ return n*26+q.charCodeAt(0)-64; },0)-1, v=C[k]; if(c>=60||v==null||typeof v==='object') return; (rows[m[2]-1]=rows[m[2]-1]||[])[c]=String(v).replace(/\s+/g,' ').trim(); if(c>=w) w=c+1; });
     rows=rows.filter(function(r){ return r&&r.some(function(v){ return v; }); }).map(function(r){ var o=[]; for(var i=0;i<w;i++) o.push(r[i]||''); return o; });
-    for(var i=0;i<Math.min(20,rows.length);i++){ var g=stkGuess(rows.slice(i,i+1)); if(g.head&&g.map.p>=0){ rows=rows.slice(i); break; } }
+    rows=stkTop(rows);
     if(rows.length<2) throw new Error('첫 시트에 품목이 없습니다. 제목 줄 아래에 품목을 적었는지 확인해 주십시오.');
-    return rows.map(function(r){ return r.map(function(v){ return v[0]==='"'?'"'+v.replace(/"/g,'""')+'"':v; }).join('\t'); }).join('\n'); });
+    return stkTsv(rows); });
 }
 function stkStartForm(b){
   var today=new Date(), ti=today.getFullYear()+'년 '+(today.getMonth()+1)+'월 정기 재고실사', d=stkDraft||(stkDraft={title:ti,text:'',map:null,mode:null});
   b.innerHTML='<div class="card kform"><h2>새 실사 시작</h2>'+
     '<label class="f" for="skT">제목</label><input class="inp" id="skT" maxlength="60" value="'+esc(d.title)+'">'+
-    '<label class="f">필요한 내용</label><div class="kneed">'+STK_NEED.map(function(n){ return '<div><b>'+n[0]+'</b><i class="'+(n[1]==='필수'?'on':'')+'">'+n[1]+'</i><span>'+n[2]+'</span></div>'; }).join('')+'</div>'+
-    '<label class="f">엑셀로 넣기</label><div class="kfile"><button class="btn ghost" id="skD">빈 양식 내려받기</button><button class="btn" id="skU">엑셀 파일 선택</button><input type="file" id="skI" accept=".xlsx" hidden></div><div class="err" id="skE" role="alert"></div>'+
-    '<label class="f" for="skP">붙여넣기로 넣기</label><p class="muted" style="margin-bottom:8px;line-height:1.6">가지고 있는 엑셀에서 제목 줄까지 함께 복사해 붙여넣어도 됩니다.</p>'+
-    '<textarea class="inp" id="skP" spellcheck="false" placeholder="품번&#9;품명&#9;위치&#9;전산수량"></textarea><div style="margin-top:8px"><button class="btn sm ghost" id="skEx">연습용 예시 넣기</button></div><div id="skV"></div></div>'+
+    '<label class="f" for="skP">재고 목록</label><div id="skB"><ol class="kstep"><li>엑셀에서 <b>제목 줄까지</b> 표를 선택해 복사 (Ctrl+C)</li><li>아래 칸을 누르고 붙여넣기 (Ctrl+V)</li></ol>'+
+    '<div class="kxl"><table><tr>'+['품번','품명','위치','전산 수량'].map(function(x){ return '<th>'+x+'</th>'; }).join('')+'</tr><tr><td>ABC-1001</td><td>육각볼트 M8</td><td>A-01-03</td><td>120</td></tr></table></div>'+
+    '<p class="err" id="skM2"></p><textarea class="inp" id="skP" spellcheck="false" placeholder="여기를 누르고 Ctrl+V"></textarea>'+
+    '<div class="kfile"><button class="btn sm ghost" id="skD">빈 양식 내려받기</button><button class="btn sm ghost" id="skEx">연습용 예시 넣기</button><button class="btn sm ghost" id="skU">엑셀 파일로 넣기</button><button class="btn sm ghost" id="skNo" hidden>취소</button><input type="file" id="skI" accept=".xlsx" hidden></div></div>'+
+    '<div class="err" id="skE" role="alert"></div><div id="skV"></div></div>'+
     (stk.past.length?'<div class="card"><h2 style="margin-bottom:10px">지난 실사</h2>'+stk.past.map(function(x){ return '<div class="kpast"><div><b>'+esc(x.title)+'</b><small>'+esc(x.start)+' ~ '+esc(x.end)+'</small></div><button class="btn sm ghost" data-kv="'+esc(x.id)+'">결과 보기</button><button class="btn sm ghost" data-ko="'+esc(x.id)+'">다시 열기</button><button class="btn sm ghost danger" data-kd="'+esc(x.id)+'">삭제</button></div>'; }).join('')+'</div>':'');
-  $('skP').value=d.text; $('skT').oninput=function(){ d.title=this.value; };
-  $('skP').oninput=function(){ d.text=this.value; d.map=d.mode=null; view(); };
+  var add=false; $('skT').oninput=function(){ d.title=this.value; };
+  /* 붙여넣으면 칸을 접고 목록을 보여 줌. 손으로 적을 때는 칸을 그대로 둠 */
+  function box(on,more){ add=!!more; $('skB').hidden=!on; $('skNo').hidden=!(on&&d.text); $('skP').value=on&&!d.text?'':d.fold?'':d.text; $('skM2').textContent=more?'추가할 표를 붙여넣으면 지금 목록 아래에 붙습니다.':''; if(on&&d.text) $('skP').focus(); }
+  function put(x){ var rows=stkTop(parseTsv(x)); if(!rows.length) return; if(add&&d.text) d.text=stkMore(d.text,x,d.map); else { d.text=stkTsv(rows); d.map=null; } d.mode=null; d.fold=true; box(false); view(); $('skV').scrollIntoView({behavior:'smooth',block:'start'}); }
+  $('skP').oninput=function(e){ if(e&&/^insertFrom(Paste|Drop)/.test(e.inputType||'')&&(d.fold||!d.text||/[\t\n]/.test(this.value))){ put(this.value); return; } if(d.fold) return; d.text=this.value; d.map=d.mode=null; view(); };
+  $('skNo').onclick=function(){ box(false); };
+  box(!d.fold);
   $('skD').onclick=stkForm; $('skU').onclick=function(){ $('skI').click(); };
   $('skI').onchange=function(){ var f=this.files[0], e=$('skE'); this.value=''; e.textContent=''; if(!f) return; loading(true);
-    stkFile(f).then(function(t){ loading(false); if(!$('skP')) return; d.text=$('skP').value=t; d.map=d.mode=null; view(); $('skV').scrollIntoView({behavior:'smooth',block:'start'}); toast('엑셀 내용을 불러왔습니다. 확인한 뒤 실사 시작을 눌러 주십시오.'); },function(x){ loading(false); e.textContent=x&&/[가-힣]/.test(x.message)?x.message:KU_BAD; }); };
-  $('skEx').onclick=function(){ if(d.text&&!confirm('입력한 자료를 지우고 예시를 넣으시겠습니까?')) return; d.text=$('skP').value=STK_EX; d.title=$('skT').value='연습용 실사'; d.map=d.mode=null; view(); };
+    stkFile(f).then(function(t){ loading(false); if(!$('skP')) return; add=false; put(t); toast('엑셀 내용을 불러왔습니다. 확인한 뒤 실사 시작을 눌러 주십시오.'); },function(x){ loading(false); e.textContent=x&&/[가-힣]/.test(x.message)?x.message:KU_BAD; }); };
+  $('skEx').onclick=function(){ if(d.text&&!confirm('입력한 자료를 지우고 예시를 넣으시겠습니까?')) return; add=false; put(STK_EX); d.title=$('skT').value='연습용 실사'; };
   function view(){
     var v=$('skV'), rows=parseTsv(d.text); if(!rows.length){ v.innerHTML=''; return; }
     var g=stkGuess(rows); if(!d.map) d.map=g.map; var m=d.map, body=g.head?rows.slice(1):rows, w=rows.reduce(function(a,r){ return Math.max(a,r.length); },0);
@@ -2194,15 +2209,17 @@ function stkStartForm(b){
     var out=L.map(function(r){ var q=toNum(get(r,'sys')), p=get(r,'p'), l=get(r,'loc'); if(q==null) noq++; if(!l) noloc++; (by['k'+p]=by['k'+p]||[]).push(q); if(same[p+'\t'+l]) dup++; same[p+'\t'+l]=1; return [p,get(r,'nm'),l,q]; });
     var P=Object.keys(by), multi=P.filter(function(k){ return by[k].length>1; });
     if(multi.length&&!d.mode) d.mode=multi.every(function(k){ return by[k].slice(1).every(function(q){ return q==null||q===by[k][0]; }); })?'total':'loc';
-    var warn=[miss?'품번이 없는 '+miss+'줄은 제외됩니다.':'', noq?'전산 수량이 없거나 숫자가 아닌 줄이 '+noq+'개 있습니다. 0개로 계산됩니다.':'', noloc?'위치가 없는 줄이 '+noloc+'개 있습니다.':'', dup?'품번과 위치가 똑같은 줄이 '+dup+'개 있습니다. 각각 따로 입력하게 됩니다.':'', out.length>stk.maxRows?'한 번에 '+n0(stk.maxRows)+'줄까지 등록할 수 있습니다.':''].filter(Boolean);
-    v.innerHTML='<div class="kmap">'+STK_COLS.map(function(c){ var o='<option value="-1">없음</option>'; for(var i=0;i<w;i++) o+='<option value="'+i+'"'+(m[c[0]]===i?' selected':'')+'>'+esc(g.head?(rows[0][i]||(i+1)+'번째 칸'):(i+1)+'번째 칸 ('+(rows[0][i]||'').slice(0,12)+')')+'</option>'; return '<label>'+c[1]+'<select class="inp" data-sm="'+c[0]+'">'+o+'</select></label>'; }).join('')+'</div>'+
+    var odd=out.filter(function(r){ return /^#+$|^\d(\.\d+)?E\+\d+$/i.test(r[0]); }).length;
+    var warn=[w<2?'칸이 나뉘지 않았습니다. 엑셀에서 표를 선택해 복사해 주십시오.':'', odd?'품번이 ###이나 1.2E+11처럼 복사된 줄이 '+odd+'개 있습니다. 엑셀에서 품번 칸을 넓히고 서식을 「텍스트」나 「숫자」로 바꾼 뒤 다시 복사해 주십시오.':'', miss?'품번이 없는 '+miss+'줄은 제외됩니다.':'', noq?'전산 수량이 없거나 숫자가 아닌 줄이 '+noq+'개 있습니다. 0개로 계산됩니다.':'', noloc?'위치가 없는 줄이 '+noloc+'개 있습니다.':'', dup?'품번과 위치가 똑같은 줄이 '+dup+'개 있습니다. 각각 따로 입력하게 됩니다.':'', out.length>stk.maxRows?'한 번에 '+n0(stk.maxRows)+'줄까지 등록할 수 있습니다.':''].filter(Boolean);
+    v.innerHTML='<div class="kgot"><b>품번 '+n0(P.length)+'개</b><span>'+n0(out.length)+'줄</span>'+(d.fold?'<button class="btn sm ghost" id="skR">다시 붙여넣기</button><button class="btn sm ghost" id="skA">이어서 추가</button>':'')+'</div><div class="kmap">'+STK_COLS.map(function(c){ var o='<option value="-1">없음</option>'; for(var i=0;i<w;i++) o+='<option value="'+i+'"'+(m[c[0]]===i?' selected':'')+'>'+esc(g.head?(rows[0][i]||(i+1)+'번째 칸'):(i+1)+'번째 칸 ('+(rows[0][i]||'').slice(0,12)+')')+'</option>'; return '<label>'+c[1]+'<select class="inp" data-sm="'+c[0]+'">'+o+'</select></label>'; }).join('')+'</div>'+
       (multi.length?'<div style="margin-top:14px"><b>같은 품번이 여러 위치에 있습니다 ('+n0(multi.length)+'개). 전산 수량은 어느 쪽입니까?</b>'+
         [['loc','위치별 수량','각 줄의 수량을 더한 값이 그 품번의 전체 수량'],['total','품번 전체 수량','같은 품번의 모든 줄에 전체 수량이 똑같이 적혀 있음']].map(function(o){ return '<label class="kopt"><input type="radio" name="skM" value="'+o[0]+'"'+(d.mode===o[0]?' checked':'')+'><span>'+o[1]+'<small>'+o[2]+'</small></span></label>'; }).join('')+'</div>':'')+
       (warn.length?'<div class="kwait" style="line-height:1.7">'+warn.join('<br>')+'</div>':'')+
-      '<div class="card ktbl" style="margin:14px 0 0"><table><thead><tr><th>품번</th><th>품명</th><th>위치</th><th class="r">전산 수량</th></tr></thead><tbody>'+out.slice(0,5).map(function(r){ return '<tr><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td class="r" data-l="전산">'+n0(r[3])+'</td></tr>'; }).join('')+'</tbody></table></div>'+
-      '<p class="muted" style="margin:8px 0 14px">품번 '+n0(P.length)+'개, 위치 '+n0(out.length)+'곳'+(out.length>5?' 중 처음 5줄':'')+'</p><button class="btn full" id="skGo"'+(!out.length||m.sys<0||out.length>stk.maxRows?' disabled':'')+'>실사 시작</button>'+(m.sys<0?'<p class="muted" style="margin-top:8px">전산 수량 칸을 선택해 주십시오.</p>':'');
+      '<div class="ksee"><table><thead><tr><th></th><th>품번</th><th>품명</th><th>위치</th><th class="r">전산 수량</th></tr></thead><tbody>'+out.slice(0,300).map(function(r,i){ return '<tr><td>'+(i+1)+'</td><td><b>'+esc(r[0])+'</b></td><td>'+esc(r[1])+'</td><td>'+(r[2]?esc(r[2]):'<i>없음</i>')+'</td><td class="r">'+(r[3]==null?'<i>없음</i>':n0(r[3]))+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+      '<p class="muted" style="margin:8px 0 14px">품번 '+n0(P.length)+'개, 위치 '+n0(out.length)+'곳'+(out.length>300?' 중 처음 300줄':'')+'</p><button class="btn full" id="skGo"'+(!out.length||m.sys<0||out.length>stk.maxRows?' disabled':'')+'>실사 시작</button>'+(m.sys<0?'<p class="muted" style="margin-top:8px">전산 수량 칸을 선택해 주십시오.</p>':'');
     v.querySelectorAll('[data-sm]').forEach(function(s){ s.onchange=function(){ m[s.dataset.sm]=Number(s.value); d.mode=null; view(); }; });
     v.querySelectorAll('[name=skM]').forEach(function(r){ r.onchange=function(){ d.mode=r.value; }; });
+    if($('skR')){ $('skR').onclick=function(){ box(true); }; $('skA').onclick=function(){ box(true,true); }; }
     $('skGo').onclick=function(){ if(!d.title.trim()){ toast('제목을 입력해 주십시오.'); $('skT').focus(); return; }
       loading(true); call('startStock',token,{title:d.title.trim(),mode:multi.length?d.mode:'loc',rows:out}).then(function(r){ loading(false); if(!r.ok){ toast(r.message); return; } stkDraft=null; stkTab=stkNew()?'assign':'board'; stkA={who:{},from:'',to:'',s:'',f:'all'}; stkAF='all'; stkQ=''; stkStale(); toast(stkNew()?'실사를 시작했습니다. 담당을 지정해 주십시오.':'실사를 시작했습니다.'); stkLoad(true); }).catch(function(){ loading(false); toast('응답이 없습니다. 새로고침해서 실사가 시작되었는지 확인해 주십시오.'); }); };
   }
