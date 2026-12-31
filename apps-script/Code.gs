@@ -1692,7 +1692,7 @@ function getForkPhoto(token, id, after, i) {
  * [기타재고]: CSA가 아닌 재고 표. 한 줄에 숫자 한 칸 (표, 줄, 칸, 수량, 합계 이름) / [기타재고기록]: 바꾸기 전 숫자 */
 const CS = { ID: 0, NO: 1, AREA: 2, SLOT: 3, ST: 4, MEMO: 5, AT: 6, WHO: 7, LIVE: 8, DK: 9 }, CSCOLS = 13;   // DK부터 네 칸: 마지막 상·하역 (구분, 위치, 시각, 이름)
 const CL = { ID: 0, AT: 1, KIND: 2, NO: 3, FROM: 4, TO: 5, ST0: 6, ST1: 7, SITE: 8, MEMO: 9, WHO: 10, SABUN: 11, CID: 12, A: 13, B: 14, DK: 15 }, CLCOLS = 16;
-const CSDK = ['하역', '상역'], CSDKHEAD = ['상·하역', '상·하역 위치', '상·하역 시각', '상·하역 표시한 사람'], CSUNDO = '표시 취소';
+const CSDK = ['하역', '상역'], CSDKHEAD = ['상·하역', '상·하역 위치', '상·하역 시각', '상·하역 표시한 사람'], CSUNDO = '표시 취소', CSDEL = '삭제';
 const CSAHEAD = ['번호', '구역', '줄 수', '칸 수', '앱에서 추가(Y)', '엑셀에 넣기(Y/N)', '문·시설 표시'];
 /** 'F1:F2, A4:D4=게시판, 위A=출입문, 우1:우2=셔터문' → {F1:1, F2:1, …}. 이름이 없으면 출입문. 위·아래·좌·우는 배치도 바깥. 잘못된 글이면 null */
 function csaDoor_(v, rows, cols) {
@@ -1716,7 +1716,7 @@ function csaLogSheet_() { return csaOnce_('log', () => csaWide_(ensureSheet_('CS
 /** 예전에 만든 탭에 상·하역 칸 제목 추가 */
 function csaHead_() { const c = CacheService.getScriptCache(); if (c.get('cs_head')) return; c.put('cs_head', '1', 21600); [[csaSheet_(), CS.DK + 1, CSDKHEAD], [csaLogSheet_(), CL.DK + 1, ['상·하역']]].forEach(q => { const g = q[0].getRange(1, q[1], 1, q[2].length); if (g.getDisplayValues()[0][0] !== q[2][0]) g.setValues([q[2]]); }); }
 /** 기록에서 취소하지 않은 상·하역만 (오래된 것부터) */
-function csaDocks_(L) { const o = []; L.forEach(r => { if (r[CL.KIND] === CSUNDO) { for (let i = o.length - 1; i >= 0; i--) if (o[i][CL.CID] === r[CL.CID]) { o.splice(i, 1); break; } } else if (r[CL.DK]) o.push(r); }); return o; }
+function csaDocks_(L) { let o = []; L.forEach(r => { if (r[CL.KIND] === CSDEL) o = o.filter(q => q[CL.CID] !== r[CL.CID]); else if (r[CL.KIND] === CSUNDO) { for (let i = o.length - 1; i >= 0; i--) if (o[i][CL.CID] === r[CL.CID]) { o.splice(i, 1); break; } } else if (r[CL.DK]) o.push(r); }); return o; }
 function csaDockOut_(r) { return { id: r[CL.CID], k: r[CL.DK], no: r[CL.NO], loc: r[CL.TO] || r[CL.FROM], at: r[CL.AT], who: r[CL.WHO] }; }
 function csaAreaSheet_() { return ensureSheet_('CSA구역', CSAHEAD); }
 function csaStSheet_() { return ensureSheet_('CSA상태', ['상태', '색', '비고', '묶음']); }
@@ -1837,9 +1837,9 @@ function getCsaDay(token, day) {
   const now = {}, L = csaLog_(0); csaRows_().forEach(x => { now[x.id] = csaState_(x.r); });
   if (!L.length || L[0][CL.AT].slice(0, 10) > day) return { ok: false, message: '이 날짜에는 앱 기록이 없습니다.' };
   for (let i = L.length - 1; i >= 0 && L[i][CL.AT].slice(0, 10) > day; i--) { if (L[i][CL.A]) now[L[i][CL.CID]] = JSON.parse(L[i][CL.A]); else delete now[L[i][CL.CID]]; }
-  return { ok: true, day: day, items: Object.keys(now).map(k => now[k]), log: L.filter(r => r[CL.AT].slice(0, 10) === day).map(csaLogOut_), docks: csaDocks_(L).filter(r => r[CL.AT].slice(0, 10) === day).map(csaDockOut_), stock: csaStockDay_(day) };
+  return { ok: true, day: day, items: Object.keys(now).map(k => now[k]), log: (T => { const X = {}; T.forEach(r => { if (r[CL.KIND] === CSDEL) X[r[CL.CID]] = 1; }); return T.filter(r => !(r[CL.KIND] === '입고' && X[r[CL.CID]])); })(L.filter(r => r[CL.AT].slice(0, 10) === day)).map(csaLogOut_), docks: csaDocks_(L).filter(r => r[CL.AT].slice(0, 10) === day).map(csaDockOut_), stock: csaStockDay_(day) };
 }
-/** op: in 입고 {no, area, slot, st, site, memo} / move 이동 {id, area, slot, st}. via: 'in' = 이미 있는 번호를 다른 칸에 새로 등록한 경우 / edit 상태·메모·번호 {id, st, memo, no} / out 반출 {id, site, memo} / dock 상·하역 표시 {id, dock} / undock 마지막 표시 취소 {id}. in·move·out 에도 dock(하역, 상역)을 함께 보낼 수 있음. was = 화면에서 보던 위치와 상태 */
+/** op: in 입고 {no, area, slot, st, site, memo} / move 이동 {id, area, slot, st}. via: 'in' = 이미 있는 번호를 다른 칸에 새로 등록한 경우 / edit 상태·메모·번호 {id, st, memo, no} / out 반출 {id, site, memo} / del 잘못 등록한 것 삭제 {id} / dock 상·하역 표시 {id, dock} / undock 마지막 표시 취소 {id}. in·move·out 에도 dock(하역, 상역)을 함께 보낼 수 있음. was = 화면에서 보던 위치와 상태 */
 function saveCsa(token, d) { const u = hazardUser_(token); return u.bad || csaSave_(u, d); }
 /** 앱에 밀린 것을 한 번에 저장. 'new_'로 시작하는 임시 번호는 앞에서 저장한 새 번호로 바꿈. 하나가 거절되면 같은 CSA의 뒷일은 하지 않음 */
 function saveCsaAll(token, list) {
@@ -1852,7 +1852,7 @@ function saveCsaAll(token, list) {
   return { ok: true, list: out };
 }
 function csaSave_(u, d) {
-  d = d || {}; const op = String(d.op), cache = CacheService.getScriptCache(), cid = 'cs_' + String(d.cid || '').slice(0, 40); if (['in', 'move', 'edit', 'out', 'dock', 'undock'].indexOf(op) < 0) return { ok: false, message: '다시 시도해 주십시오.' };
+  d = d || {}; const op = String(d.op), cache = CacheService.getScriptCache(), cid = 'cs_' + String(d.cid || '').slice(0, 40); if (['in', 'move', 'edit', 'out', 'del', 'dock', 'undock'].indexOf(op) < 0) return { ok: false, message: '다시 시도해 주십시오.' };
   if (d.cid && cache.get(cid)) return { ok: true, id: cache.get(cid) };
   const site = String(d.site || '').trim().slice(0, 40), memo = String(d.memo || '').trim().slice(0, 200), areas = op === 'in' || op === 'move' ? memo_('csaAreas', csaAreas_) : [], sts = op === 'in' || op === 'move' || op === 'edit' ? memo_('csaSts', () => csaBody_(csaStSheet_(), 1).map(r => r[0])) : [];
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -1863,7 +1863,7 @@ function csaSave_(u, d) {
     const L = csaLive_(all), x = op === 'in' ? null : L.find(y => y.id === String(d.id)), old = x ? csaState_(x.r) : null, no = csaNo_(d.no);
     if (op !== 'in' && !x) return { ok: false, stale: true, message: '이미 반출되었거나 없는 CSA입니다.' };
     if (x && d.was != null && String(d.was) !== [old.area, old.slot, old.st].join('|')) return { ok: false, stale: true, message: x.r[CS.WHO] + '님이 먼저 바꾸었습니다. 바뀐 내용을 확인해 주십시오.' };
-    const dk = op === 'edit' || op === 'undock' ? '' : String(d.dock || ''); if ((dk || op === 'dock') && CSDK.indexOf(dk) < 0) return { ok: false, message: '하역 또는 상역을 선택해 주십시오.' };
+    const dk = op === 'edit' || op === 'undock' || op === 'del' ? '' : String(d.dock || ''); if ((dk || op === 'dock') && CSDK.indexOf(dk) < 0) return { ok: false, message: '하역 또는 상역을 선택해 주십시오.' };
     if (dk) csaHead_();
     if (op === 'dock' || op === 'undock') {
       const at = stamp_(), mine = op === 'undock' ? csaDocks_(csaLog_(0)).filter(r => r[CL.CID] === x.id) : []; if (op === 'undock' && !mine.length) return { ok: false, stale: true, message: '취소할 표시가 없습니다.' };
@@ -1874,7 +1874,7 @@ function csaSave_(u, d) {
       if (d.cid) cache.put(cid, String(x.id), 21600);
       return { ok: true, id: x.id };
     }
-    const b = op === 'out' ? null : Object.assign({}, old || {});
+    const b = op === 'out' || op === 'del' ? null : Object.assign({}, old || {});
     if (op === 'in' || (op === 'edit' && d.no != null)) {
       if (!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no)) return { ok: false, message: 'CSA 번호는 영문, 숫자, - 로 입력해 주십시오.' };
       const dup = L.find(y => y !== x && y.r[CS.NO] === no); if (dup) return { ok: false, dup: op === 'in', message: no + '은(는) ' + csaLoc_(csaState_(dup.r)) + '에 이미 있습니다.' + (op === 'in' ? ' 이 자리에 있는 것이 맞으면 이 자리로 옮기기를 눌러 주십시오.' : '') };
@@ -1893,9 +1893,9 @@ function csaSave_(u, d) {
     if (op === 'edit' && ['no', 'st', 'memo'].every(k => b[k] === old[k])) return { ok: true };
     const at = stamp_(), id = x ? x.id : all.reduce((q, r) => Math.max(q, Number(r[0]) || 0), 0) + 1, row = b ? [id, txt_(b.no), txt_(b.area), b.slot, txt_(b.st), txt_(b.memo), txt_(at), txt_(u.s.name), 'Y'] : null, tail = dk ? [dk, txt_(csaLoc_(b || old)), txt_(at), txt_(u.s.name)] : x ? csaTail_(x.r) : ['', '', '', '']; if (row) row.push(...tail);
     if (!x) sh.appendRow(row); else if (b) sh.getRange(x.row, 1, 1, CSCOLS).setValues([row]); else sh.getRange(x.row, CS.AT + 1, 1, 7).setValues([[txt_(at), txt_(u.s.name), 'N'].concat(tail)]);
-    const kind = { in: '입고', move: '이동', out: '반출', edit: b && old && b.st !== old.st ? '상태' : '수정' }[op];
+    const kind = { in: '입고', move: '이동', out: '반출', del: CSDEL, edit: b && old && b.st !== old.st ? '상태' : '수정' }[op];
     lg.appendRow(csaLogRow_(n, at, kind, old, b, op === 'in' || op === 'out' ? site : '', op === 'move' ? (d.via === 'in' ? '새로 등록해서 이전 자리에서 뺌' : '') : op === 'edit' && b.no !== old.no ? '번호 수정: ' + old.no + ' → ' + b.no : memo, u, id, dk));
-    if (dk) csaReqHit_((b || old).no, dk, at, u);
+    if (dk) csaReqHit_((b || old).no, dk, at, u); else if (op === 'del' && x.r[CS.DK]) csaReqBack_(old.no, x.r[CS.DK]);
     if (d.cid) cache.put(cid, String(id), 21600);
     return { ok: true, id: String(id) };
   } finally { SpreadsheetApp.flush(); lock.releaseLock(); }

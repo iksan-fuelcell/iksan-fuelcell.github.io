@@ -3053,6 +3053,7 @@ function csDkPick(){ return '<label class="f">상·하역 (선택)</label><div c
 function csDkBind(){ var v='', L=$('cfD').querySelectorAll('button'); L.forEach(function(b){ b.onclick=function(){ v=v===b.dataset.v?'':b.dataset.v; L.forEach(function(q){ q.classList.toggle('on',q.dataset.v===v); q.setAttribute('aria-pressed',q.dataset.v===v); }); }; }); return function(){ return v; }; }
 function csWas(x){ return [x.area,x.slot,x.st].join('|'); }
 function csDraw(){
+  if(csDg){ csDgR=true; return; }   // 끄는 중에는 다시 그리지 않음
   var adm=can('users'), M=$('main'), y=window.scrollY, h='<div class="page-h"><h1>'+(csTab==='map'&&csArea?'<button class="cs-bk" id="csB" aria-label="창고 목록">‹</button>'+esc(csArea):'CSA 현황')+'</h1>'+(csTab==='map'&&csArea&&adm&&!csMv?'<button class="btn sm ghost" id="csG">구역 설정</button>':'')+'</div>';
   if(!cs.ready){ M.innerHTML=h+'<div class="card empty">'+(adm?'지금 쓰시는 일일재고 엑셀을 한 번 올리면 창고 배치도가 만들어집니다.<br><button class="btn" id="csU" style="margin-top:14px">엑셀로 배치도 만들기</button>':'관리자가 배치도를 준비하고 있습니다.')+'</div>'; if($('csU')) $('csU').onclick=csUpload; return; }
   if((!csArea&&!csMv)||csTab!=='map') h+='<div class="seg" style="margin-bottom:12px"><button data-ct="map" class="'+(csTab==='map'?'on':'')+'">창고</button><button data-ct="log" class="'+(csTab==='log'?'on':'')+'">변경 기록</button></div>';
@@ -3102,7 +3103,7 @@ function csMapHtml(){
   h+='<div class="card cs-m'+(csMv?' mv':'')+'" id="csM" data-n="'+(a.cols+(lf+rt)*.7)+'" data-r="'+(a.rows+up+dn)+'" style="--c:'+cl.join(' ')+'"><span class="k" style="grid-column:1;grid-row:1"></span>'; for(c=0;c<a.cols;c++) h+='<span class="t'+g5(c,0)+'" style="grid-column:'+(c+2+lf)+';grid-row:1">'+L(c)+'</span>';
   ds.forEach(function(d){ h+='<div class="dr'+g5(d.c2,d.r2)+(d.r2-d.r1>d.c2-d.c1?' v':'')+(d.c1<0||d.c1>=a.cols?' sd':'')+'" style="'+at(d.c1,d.r1,d.c2,d.r2)+'">'+esc(d.t)+'</div>'; });
   for(r=1;r<=a.rows;r++){ h+='<span class="l'+g5(-1,r)+'" style="grid-column:1;grid-row:'+(r+1+up)+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,r)) continue; var k=L(c)+r, x=by[k], z5=g5(c,r), ps=at(c,r); h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+(csRqOf(x.no).length?' rq':'')+z5+'" style="'+ps+';'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st+(x.dock?' '+x.dock.k:''))+'"><s>'+csNoSp(x.no)+(x.dock?'<q class="'+(x.dock.k==='하역'?'dn':'up')+'">'+x.dock.k+'</q>':'')+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" style="'+ps+'" aria-label="'+k+' 빈칸"><s>＋</s></button>'; } }
-  return h+'</div>'+(csMv||!cs.items.some(function(x){ return x.area===a.n&&csRqOf(x.no).length; })?'':'<p class="cs-rl">빨간 테두리는 작업 요청이 있는 CSA입니다.</p>')+(csMv?'':csLastHtml(a.n))+st+'<p class="muted" style="margin-top:10px;line-height:1.6">빈칸을 누르면 새 CSA를 적고, CSA를 누르면 하역·상역 표시, 이동, 상태 변경, 반출을 합니다.</p>';
+  return h+'</div>'+(csMv||!cs.items.some(function(x){ return x.area===a.n&&csRqOf(x.no).length; })?'':'<p class="cs-rl">빨간 테두리는 작업 요청이 있는 CSA입니다.</p>')+(csMv?'':csLastHtml(a.n))+st+'<p class="muted" style="margin-top:10px;line-height:1.6">'+(matchMedia('(pointer:coarse)').matches?'CSA를 꾹 눌러 끌면':'CSA를 마우스로 끌면')+' 다른 빈칸으로 옮겨집니다. 빈칸을 누르면 새 CSA를 적고, CSA를 누르면 하역·상역 표시, 상태 변경, 반출, 삭제를 합니다.</p>';
 }
 /* 배치도 확대·축소: 칸 너비(px)를 구역마다 기억. 버튼, 두 손가락, Ctrl+휠. 글자가 안 보일 만큼 작으면 누른 자리를 확대함 */
 var csZ={}, csPos={}, csFull=false;
@@ -3115,6 +3116,7 @@ function csZoomBind(){
     var st=M.style; st.setProperty('--w',Math.floor(w*10)/10+'px'); st.setProperty('--h',h+'px'); st.setProperty('--g',(whole&&g>3?'3px 5px':g+'px')); st.setProperty('--k',(ph?0:w<30?3:7)+'px'); var nr=w<40&&h>=30; st.setProperty('--f',(nr?Math.max(7.5,Math.min(12,(w-2)/2.55)):Math.max(6.5,Math.min(18,h*.62,w*(w<44?.245:.21))))+'px'); M.classList.toggle('nr',nr); M.classList.toggle('tiny',w<(ph?19.5:21)); M.classList.toggle('sm',w<40||h<30); M.classList.toggle('big',w>f+1||(!ph&&M.scrollHeight>window.innerHeight*.75));
     if(old){ M.scrollLeft=sx; M.scrollTop=sy; } csZ[area]=whole?'all':Math.abs(w-f)<.6?0:w; $('czO').disabled=whole||w<=lo+.5; $('czI').disabled=!whole&&w>=hi-.5; $('czF').disabled=whole||(M.scrollHeight<=M.clientHeight+2&&M.scrollWidth<=M.clientWidth+2); };
   var z=csZ[area], f0=fit(); if(z==='all'||(z==null&&csFull&&f0>=40)) set(0,null,null,true); else set(z==null?(f0<(ph?19.5:44)?52:f0):z||f0); var p=csPos[area]; if(p){ M.scrollLeft=p[0]; M.scrollTop=p[1]; } M.onscroll=function(){ csPos[area]=[M.scrollLeft,M.scrollTop]; };
+  csDragBind(M);
   $('czO').onclick=function(){ set(w/1.3); }; $('czI').onclick=function(){ set(w*1.3); }; $('czF').onclick=function(){ set(0,null,null,true); };
   $('czX').onclick=function(){ csFull=!csFull; delete csZ[area]; delete csPos[area]; csDraw(); };
   M.addEventListener('click',function(e){ if(w>=(ph?19.5:30)) return; e.stopPropagation(); e.preventDefault(); set(60,e.clientX,e.clientY); },true);
@@ -3135,19 +3137,20 @@ function csEnd(err,d,m,msg){
   var no=d.no!=null?csNoFix(d.no):null, x=d.id?csGet(d.id):null; if(d.id&&!x){ err.textContent='이미 반출되었거나 없는 CSA입니다.'; return; }
   if(no!=null&&!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no)){ err.textContent='CSA 번호는 영문, 숫자, - 로 입력해 주십시오.'; return; }
   var dup=no!=null&&cs.items.filter(function(y){ return y!==x&&y.no===no; })[0]; if(dup){ err.textContent=no+'은(는) '+dup.area+' '+dup.slot+'에 이미 있습니다.'; return; }
-  var j={cid:d.cid=d.cid||newCid(),d:d,no:no||x.no,user:D.user.name,t:Date.now(),mem:true}; csSeq++; csJ.push(j); csApply(d,x,no); csKeep(j); csMv=null; m.close(); toast(msg); if(route==='csa') csDraw(); csRun();
+  var j={cid:d.cid=d.cid||newCid(),d:d,no:no||x.no,user:D.user.name,t:Date.now(),mem:true}; csSeq++; csJ.push(j); csApply(d,x,no); csKeep(j); csMv=null; m.close(); if(msg) toast(msg); if(route==='csa') csDraw(); csRun();
 }
 function csApply(d,x,no){
   var at=new Date(Date.now()+324e5).toISOString().slice(0,16).replace('T',' '), who=D.user.name;
   if(d.op==='in'){ x={id:d.id='new_'+d.cid,no:no,area:d.area,slot:d.slot,st:d.st,memo:(d.memo||'').trim(),dock:null}; cs.items.push(x); }
-  if(d.op==='move'){ x.area=d.area; x.slot=d.slot; x.st=d.st; }
+  if(d.op==='move'){ x.area=d.area; x.slot=d.slot; if(d.st!=null) x.st=d.st; }
   if(d.op==='edit'){ x.st=d.st; x.memo=(d.memo||'').trim(); if(no) x.no=no; }
-  if(d.op==='undock'&&x.dock) (cs.req||[]).filter(function(q){ return q.s==='완료'&&q.k===x.dock.k&&csSame(q.no,x.no); }).slice(-1).forEach(function(q){ q.s='대기'; });
+  if((d.op==='undock'||d.op==='del')&&x.dock) (cs.req||[]).filter(function(q){ return q.s==='완료'&&q.k===x.dock.k&&csSame(q.no,x.no); }).slice(-1).forEach(function(q){ q.s='대기'; });
   if(d.op==='undock'){ var o=(cs.last||{})[x.dock&&x.dock.loc.replace(/ [^ ]+$/,'')]; if(o&&o[x.dock.k]&&o[x.dock.k].id===x.id) delete o[x.dock.k]; x.dock=null; }
   if(d.dock) csRqOf(x.no).forEach(function(q){ if(q.k===d.dock){ q.s='완료'; q.done=at; q.who=who; } });
   if(d.dock){ x.dock={k:d.dock,loc:x.area+' '+x.slot,at:at,who:who}; cs.last=cs.last||{}; (cs.last[x.area]=cs.last[x.area]||{})[d.dock]=Object.assign({id:x.id,no:x.no},x.dock); }
   if(d.op!=='dock'&&d.op!=='undock'){ x.at=at; x.who=who; }
-  if(d.op==='out') cs.items=cs.items.filter(function(y){ return y!==x; });
+  if(d.op==='del') Object.keys(cs.last||{}).forEach(function(n){ ['하역','상역'].forEach(function(k){ var o=cs.last[n][k]; if(o&&o.id===x.id) delete cs.last[n][k]; }); });
+  if(d.op==='out'||d.op==='del') cs.items=cs.items.filter(function(y){ return y!==x; });
 }
 /* 보내기 전까지 휴대폰에 보관: 인터넷이 끊긴 채 앱이 꺼져도 다음에 열 때 이어서 보냄 */
 function csDb(fn){ return window.SAMPLE?Promise.resolve([]):ptDb(fn,'fuelcell_csa'); }
@@ -3178,7 +3181,7 @@ function csSwap(a,b){ if(!cs) return; cs.items.forEach(function(x){ if(x.id===a)
 var csBad=[], csBarT=0;
 function csFail(j,r){ var id=j.d.id; csJ=csJ.filter(function(q){ if(q.d.id!==id) return true; csDrop(q); return false; }); csBad.push([j,r]); }
 /* 거절되었어도 이미 그대로 되어 있으면(먼저 보낸 것이 저장된 경우) 알리지 않음 */
-function csDone(j){ var d=j.d, x=cs&&cs.items&&cs.items.filter(function(y){ return y.no===j.no; })[0]; if(!cs||!cs.items) return false; if(d.op==='out') return !x; if(!x||(d.op!=='in'&&d.op!=='move')) return false; return x.area===d.area&&x.slot===d.slot&&(d.st==null||x.st===d.st); }
+function csDone(j){ var d=j.d, x=cs&&cs.items&&cs.items.filter(function(y){ return y.no===j.no; })[0]; if(!cs||!cs.items) return false; if(d.op==='out'||d.op==='del') return !x; if(!x||(d.op!=='in'&&d.op!=='move')) return false; return x.area===d.area&&x.slot===d.slot&&(d.st==null||x.st===d.st); }
 function csTell(){
   if(!csBad.length) return; if(!D){ csBad=[]; return; } if(csJ.length) return; if(document.querySelector('.modal')){ setTimeout(csTell,400); return; }
   var q=csBad.shift(), j=q[0], r=q[1]; if(csDone(j)){ csTell(); return; }
@@ -3240,12 +3243,12 @@ function csIn(area,slot,pre){
 }
 function csOpenItem(x){
   if(!x) return; x=csGet(x.id)||x; var row=function(k,v){ return v?'<div class="cs-r"><span>'+k+'</span><b>'+esc(v)+'</b></div>':''; };
-  var m=modal('<div class="cs-vh"><h2>'+esc(x.no)+'</h2>'+csChip(x.st)+'</div>'+csRqOf(x.no).map(csRqBox).join('')+row('위치',x.area+' '+x.slot)+row('메모',x.memo)+row('마지막 변경',x.at+' · '+x.who)+'<div class="cs-dz"><div class="h">'+(x.dock?'<span>마지막 '+csDk(x.dock.k)+'</span><small>'+esc(x.dock.loc+' · '+csWhen(x.dock.at)+' · '+x.dock.who)+'</small><button class="u" id="ciU">취소</button>':'<span>상·하역</span><small>표시한 적이 없습니다.</small>')+'</div><div class="cs-dk"><button data-dk="하역">하역</button><button data-dk="상역">상역</button></div><div class="err" id="hE" role="alert"></div></div><div class="cs-ac"><button class="btn" id="ciM">이동</button><button class="btn ghost" id="ciS">상태 변경</button><button class="btn ghost" id="ciO">반출</button></div><div id="ciL"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
+  var m=modal('<div class="cs-vh"><h2>'+esc(x.no)+'</h2>'+csChip(x.st)+'</div>'+csRqOf(x.no).map(csRqBox).join('')+row('위치',x.area+' '+x.slot)+row('메모',x.memo)+row('마지막 변경',x.at+' · '+x.who)+'<div class="cs-dz"><div class="h">'+(x.dock?'<span>마지막 '+csDk(x.dock.k)+'</span><small>'+esc(x.dock.loc+' · '+csWhen(x.dock.at)+' · '+x.dock.who)+'</small><button class="u" id="ciU">취소</button>':'<span>상·하역</span><small>표시한 적이 없습니다.</small>')+'</div><div class="cs-dk"><button data-dk="하역">하역</button><button data-dk="상역">상역</button></div><div class="err" id="hE" role="alert"></div></div><div class="cs-ac"><button class="btn" id="ciM">이동</button><button class="btn ghost" id="ciS">상태 변경</button><button class="btn ghost" id="ciO">반출</button></div><button class="cs-del" id="ciD">잘못 등록한 CSA 삭제</button><div id="ciL"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>');
   csRqBoxBind(m,x);
   $('ciM').onclick=function(){ m.close(); csTab='map'; csMv=x.id; csArea=null; csQ=''; csDraw(); window.scrollTo(0,0); };
   var dc=newCid(); m.el.querySelectorAll('[data-dk]').forEach(function(b){ b.onclick=function(){ csEnd($('hE'),{op:'dock',id:x.id,dock:b.dataset.dk,was:csWas(x),cid:dc+b.dataset.dk},m,x.no+' '+b.dataset.dk+'으로 표시했습니다.'); }; });
   if($('ciU')) $('ciU').onclick=function(){ csEnd($('hE'),{op:'undock',id:x.id,cid:dc+'u'},m,x.no+' '+x.dock.k+' 표시를 취소했습니다.'); };
-  $('ciS').onclick=function(){ m.close(); csEdit(x); }; $('ciO').onclick=function(){ m.close(); csOut(x); };
+  $('ciS').onclick=function(){ m.close(); csEdit(x); }; $('ciO').onclick=function(){ m.close(); csOut(x); }; $('ciD').onclick=function(){ m.close(); csDel(x); };
   if(!/^new_/.test(x.id)) call('getCsaLog',token,{id:x.id}).then(function(r){ var e=m.el.querySelector('#ciL'); if(e&&r.ok&&r.list.length) e.innerHTML='<label class="f">지난 기록</label><div class="cs-lg">'+r.list.slice(0,8).map(function(q){ return csLogRow(q,true); }).join('')+'</div>'; }).catch(function(){});
 }
 /* ---------- 작업 요청: 메일이나 카톡 글을 붙여 넣으면 CSA 번호와 할 일을 골라내어 CSA 현황 맨 위에 보임. 그 CSA에 하역·상역을 표시하면 자동으로 완료 ---------- */
@@ -3305,6 +3308,41 @@ function csEdit(x){
 function csOut(x){
   var cid=newCid(), m=modal('<h2>'+esc(x.no)+' 반출</h2><p class="kinfo">배치도에서 빠지고 기록은 남습니다.</p><label class="f" for="cfE">보내는 Site (선택)</label><input class="inp" id="cfE" list="cfSl" maxlength="40" autocomplete="off">'+csSites()+'<label class="f" for="cfM">메모 (선택)</label><input class="inp" id="cfM" maxlength="200" placeholder="폐기, 공정 투입 등">'+csDkPick()+'<div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG">반출</button></div>',{locked:true,nofocus:true});
   var dk=csDkBind(); $('hX').onclick=function(){ m.close(); }; $('hG').onclick=function(){ csEnd($('hE'),{op:'out',dock:dk(),id:x.id,site:$('cfE').value,memo:$('cfM').value,was:csWas(x),cid:cid},m,x.no+'을(를) 반출했습니다.'); };
+}
+/* 잘못 적은 것을 지움. 반출로 세지 않고, 누가 지웠는지는 변경 기록에 남음 */
+function csDel(x){
+  var cid=newCid(), m=modal('<h2>'+esc(x.no)+' 삭제</h2><p class="kinfo" style="font-size:16px;line-height:1.6">잘못 등록한 것을 지울 때만 사용합니다.<br>실제로 나간 CSA는 <b>반출</b>을 눌러 주십시오.</p><div class="cs-r"><span>위치</span><b>'+esc(x.area+' '+x.slot)+'</b></div><div class="cs-r"><span>상태</span><b>'+esc(x.st||'상태 없음')+'</b></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG" style="background:#C02A15">삭제</button></div>',{locked:true,nofocus:true});
+  $('hX').onclick=function(){ m.close(); }; $('hG').onclick=function(){ csEnd($('hE'),{op:'del',id:x.id,was:csWas(x),cid:cid},m,x.no+'을(를) 삭제했습니다.'); };
+}
+/* 끌어서 옮기기: 휴대폰은 꾹 누른 다음, 컴퓨터는 마우스로 바로. 놓으면 저장하고 잠깐 되돌리기를 보여 줌 */
+var csDg=null, csDgR=false;
+function csDragBind(M){
+  if(csMv) return; var p0=null, tm=0;
+  var cell=function(x,y){ var e=document.elementFromPoint(x,y); return e&&M.contains(e)?e.closest('button'):null; };
+  var start=function(b,x,y,touch){ var it=csGet(b.dataset.ci); if(!it) return; var r=b.getBoundingClientRect(), g=document.createElement('div'), s=Math.max(1,54/r.width); g.className='cs-gh'; g.innerHTML='<em></em><b>'+esc(it.no)+'</b>'; g.style.cssText=csSty(it.st); document.body.appendChild(g);
+    csDg={x:it,b:b,g:g,touch:touch,at:null,px:x,py:y,out:false}; b.classList.add('dg'); M.classList.add('dgo'); if(touch&&navigator.vibrate) try{ navigator.vibrate(30); }catch(e){} move(x,y); csDg.t=setInterval(edge,16); };
+  var move=function(x,y){ var d=csDg; d.px=x; d.py=y; d.g.style.left=x+'px'; d.g.style.top=(y-(d.touch?34:10))+'px'; var c=cell(x,y), k=c&&c.dataset.ce?c:null; if(c!==d.b) d.out=true; if(d.at!==k){ if(d.at) d.at.classList.remove('to'); if(k) k.classList.add('to'); d.at=k; } d.g.classList.toggle('no',!k&&c!==d.b); d.g.firstChild.textContent=k?k.dataset.ce:c===d.b?d.x.slot:'빈칸에 놓기'; };
+  var edge=function(){ var d=csDg; if(!d) return; var r=M.getBoundingClientRect(), t=Math.max(r.top,csFull?0:70), b=Math.min(r.bottom,window.innerHeight-(csFull?0:70)), v=function(p,a,z){ return p<a+34?-Math.min(11,(a+34-p)/3):p>z-34?Math.min(11,(p-z+34)/3):0; }, dx=v(d.px,r.left,r.right), dy=v(d.py,t,b), o=M.scrollTop, l=M.scrollLeft; if(!dx&&!dy) return; if(!d.out) return;
+    M.scrollLeft+=dx; M.scrollTop+=dy; if(dy&&M.scrollTop===o&&!csFull) window.scrollBy(0,dy); if(M.scrollLeft!==l||dy) move(d.px,d.py); };   // 가장자리로 가져가면 저절로 밀림
+  var end=function(ok){ var d=csDg; clearTimeout(tm); p0=null; if(!d) return; clearInterval(d.t); d.g.remove(); d.b.classList.remove('dg'); M.classList.remove('dgo'); if(d.at) d.at.classList.remove('to'); csDg=null;
+    var x=csGet(d.x.id), k=d.at&&d.at.dataset.ce; if(ok&&x&&k) csPutAt(x,x.area,k,true); else if(ok&&d.touch&&!d.out&&x) csOpenItem(x); else if(ok&&d.out&&cell(d.px,d.py)!==d.b) toast('빈칸에 놓아 주십시오.'); if(csDgR){ csDgR=false; if(route==='csa') csDraw(); } };
+  csDragEnd=end;
+  M.addEventListener('touchstart',function(e){ clearTimeout(tm); if(csDg){ end(false); return; } p0=null; var b=e.target.closest('[data-ci]'); if(e.touches.length!==1||!b||M.classList.contains('tiny')) return; var t=e.touches[0]; p0=[t.clientX,t.clientY]; tm=setTimeout(function(){ if(p0&&b.isConnected) start(b,p0[0],p0[1],true); },380); },{passive:true});
+  M.addEventListener('touchmove',function(e){ var t=e.touches[0]; if(csDg){ e.preventDefault(); move(t.clientX,t.clientY); return; } if(p0&&Math.hypot(t.clientX-p0[0],t.clientY-p0[1])>9){ clearTimeout(tm); p0=null; } },{passive:false});
+  M.addEventListener('touchend',function(e){ if(csDg&&e.cancelable) e.preventDefault(); end(true); },{passive:false});
+  M.addEventListener('touchcancel',function(){ end(false); });
+  M.addEventListener('contextmenu',function(e){ if(p0||csDg) e.preventDefault(); });
+  M.addEventListener('mousedown',function(e){ var b=e.target.closest('[data-ci]'); if(e.button||!b) return; var x0=e.clientX, y0=e.clientY;
+    var mv=function(q){ if(csDg) move(q.clientX,q.clientY); else if(Math.hypot(q.clientX-x0,q.clientY-y0)>6&&b.isConnected) start(b,q.clientX,q.clientY,false); }, off=function(){ window.removeEventListener('mousemove',mv); window.removeEventListener('mouseup',up); window.removeEventListener('keydown',esc_,true); }, up=function(){ off(); if(!csDg) return; var stop=function(q){ q.stopPropagation(); q.preventDefault(); }; window.addEventListener('click',stop,true); setTimeout(function(){ window.removeEventListener('click',stop,true); },0); end(true); }, esc_=function(q){ if(q.key==='Escape'&&csDg){ q.stopPropagation(); off(); end(false); } };
+    window.addEventListener('mousemove',mv); window.addEventListener('mouseup',up); window.addEventListener('keydown',esc_,true); });
+}
+var csDragEnd=function(){};
+window.addEventListener('blur',function(){ if(csDg) csDragEnd(false); });
+function csPutAt(x,area,slot,undo){
+  var o=[x.area,x.slot], d={op:'move',id:x.id,area:area,slot:slot,was:csWas(x)}; if(x.st) d.st=x.st;
+  csEnd({},d,{close:function(){}},undo?'':x.no+'을(를) '+area+' '+slot+'(으)로 되돌렸습니다.'); if(!undo) return;
+  var q=$('csUn'); if(q) q.remove(); q=document.createElement('div'); q.id='csUn'; q.setAttribute('role','status'); q.innerHTML='<span><b>'+esc(x.no)+'</b> '+esc(o[1]+' → '+slot)+'</span><button type="button">되돌리기</button>'; document.body.appendChild(q); var t=setTimeout(function(){ q.remove(); },7000);
+  q.lastChild.onclick=function(){ clearTimeout(t); q.remove(); var y=cs&&cs.items&&cs.items.filter(function(i){ return i.no===x.no; })[0]; if(!y||y.area!==area||y.slot!==slot) toast('그사이 자리가 바뀌어 되돌리지 못했습니다.'); else if(cs.items.some(function(i){ return i.area===o[0]&&i.slot===o[1]; })) toast('이전 자리에 다른 CSA가 있어 되돌리지 못했습니다.'); else csPutAt(y,o[0],o[1],false); };
 }
 /* 구역 추가·설정 (관리자) */
 function csAreaForm(a){
