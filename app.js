@@ -3275,8 +3275,11 @@ function csEnd(err,d,m,msg){
   var no=d.no!=null?csNoFix(d.no):null, x=d.id?csGet(d.id):null; if(d.id&&!x){ err.textContent='이미 반출되었거나 없는 CSA입니다.'; return; }
   if(no!=null&&!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no)){ err.textContent='CSA 번호는 영문, 숫자, - 로 입력해 주십시오.'; return; }
   var dup=no!=null&&cs.items.filter(function(y){ return y!==x&&y.no===no; })[0]; if(dup){ err.textContent=no+'은(는) '+dup.area+' '+dup.slot+'에 이미 있습니다.'; return; }
-  var j={cid:d.cid=d.cid||newCid(),d:d,no:no||x.no,user:D.user.name,t:Date.now(),mem:true}; csSeq++; csJ.push(j); csApply(d,x,no); csKeep(j); csMv=null; m.close(); if(msg) toast(msg); if(route==='csa') csDraw(); csRun();
+  var j={cid:d.cid=d.cid||newCid(),d:d,no:no||x.no,user:D.user.name,t:Date.now(),mem:true}; csSeq++; csJ.push(j); csApply(d,x,no); csKeep(j); csMv=null; csUd=d.op==='out'?csOutUndo(d,j.no):null; m.close(); if(msg) toast(msg); if(route==='csa') csDraw(); csRun();
 }
+/* 방금 한 반출·공정 불출 되돌리기. 아직 보내는 중이면 다 보낸 뒤에 */
+function csOutUndo(d,no){ return {t:no+(d.site?' → '+d.site:' 반출'),f:function(){ csUd=null; csDraw(); toast(no+' 되돌리는 중입니다.'); var go=function(){ if(!D) return; if(csJ.length||csBusy){ setTimeout(go,400); return; }
+  call('saveCsa',token,{op:'back',id:d.id}).then(function(r){ toast(r.ok?no+'을(를) '+r.loc+'(으)로 되돌렸습니다.':r.message); csOuts=null; csOt=0; csLoad(true); }).catch(function(){ toast('인터넷 연결을 확인한 뒤 반출 기록에서 되돌려 주십시오.'); }); }; go(); }}; }
 function csApply(d,x,no){
   var at=new Date(Date.now()+324e5).toISOString().slice(0,16).replace('T',' '), who=D.user.name;
   if(d.op==='in'){ x={id:d.id='new_'+d.cid,no:no,area:d.area,slot:d.slot,st:d.st,memo:(d.memo||'').trim(),dock:null}; cs.items.push(x); }
