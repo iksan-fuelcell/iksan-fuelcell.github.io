@@ -1910,13 +1910,37 @@ function saveCsa(token, d) { const u = hazardUser_(token); return u.bad || csaSa
 function saveCsaAll(token, list) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
   const ids = {}, no = {}, out = []; (Array.isArray(list) ? list : []).slice(0, 30).forEach(d => {
-    d = Object.assign({}, d); const k = String(d.id || ''); if (no[k]) { out.push({ ok: false, skip: true }); return; } if (d.op !== 'in' && ids[k]) d.id = ids[k];
+    d = Object.assign({}, d); const k = String(d.id || ''); if (no[k]) { out.push({ ok: false, skip: true }); return; } if (d.op !== 'in' && ids[k]) d.id = ids[k]; if (Array.isArray(d.moves)) d.moves = d.moves.map(m => Object.assign({}, m, { id: ids[String(m && m.id)] || (m && m.id) }));
     let r; try { r = csaSave_(u, d); } catch (e) { r = { ok: false, message: '서버 오류: ' + e.message }; }
     if (!r.ok) no[k] = true; else if (d.op === 'in') ids[k] = r.id; out.push(r);
   });
   return { ok: true, list: out };
 }
+/** 여러 대를 한 번에 옮김 (자리 바꾸기, 줄 당기기). d = {op:'multi', k, moves:[{id, area, slot, was}], cid}. 하나라도 안 되면 모두 그대로 둠 */
+function csaMulti_(u, d) {
+  const cache = CacheService.getScriptCache(), cid = 'cs_' + String(d.cid || '').slice(0, 40), M = (Array.isArray(d.moves) ? d.moves : []).slice(0, 99), k = ['자리 바꾸기', '줄 당기기', '되돌리기'].indexOf(d.k) < 0 ? '' : d.k;
+  if (!M.length || M.length !== (d.moves || []).length || new Set(M.map(m => String(m.id))).size !== M.length || new Set(M.map(m => m.area + '|' + m.slot)).size !== M.length) return { ok: false, message: '다시 시도해 주십시오.' };
+  const areas = memo_('csaAreas', csaAreas_), lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (d.cid && cache.get(cid)) return { ok: true, id: cache.get(cid) };
+    const sh = csaSheet_(), lg = csaLogSheet_(), L = csaLive_(csaBody_(sh, CSCOLS)), n = Math.max(1, lg.getLastRow()), P = [];
+    for (const m of M) {
+      const x = L.find(y => y.id === String(m.id)); if (!x) return { ok: false, stale: true, message: '이미 반출되었거나 없는 CSA가 있습니다.' };
+      const old = csaState_(x.r); if (String(m.was) !== [old.area, old.slot, old.st].join('|')) return { ok: false, stale: true, message: x.r[CS.WHO] + '님이 ' + old.no + ' 자리를 먼저 바꾸었습니다. 바뀐 내용을 확인해 주십시오.' };
+      const a = areas.find(y => y.n === String(m.area)), s = String(m.slot || '').match(/^([A-Z])([1-9]\d?)$/);
+      if (!a || !s || s[1].charCodeAt(0) - 65 >= a.cols || Number(s[2]) > a.rows || (csaDoor_(a.door) || {})[s[0]]) return { ok: false, message: '놓을 수 없는 자리가 있습니다.' };
+      P.push({ x: x, old: old, b: Object.assign({}, old, { area: a.n, slot: s[0] }) });
+    }
+    const on = L.find(y => !P.some(p => p.x === y) && P.some(p => p.b.area === y.r[CS.AREA] && p.b.slot === y.r[CS.SLOT])); if (on) return { ok: false, stale: true, message: on.r[CS.SLOT] + '에는 ' + on.r[CS.NO] + '이(가) 있습니다.' };
+    const at = stamp_();
+    P.forEach(p => sh.getRange(p.x.row, 1, 1, CSCOLS).setValues([[p.x.id, txt_(p.b.no), txt_(p.b.area), p.b.slot, txt_(p.b.st), txt_(p.b.memo), txt_(at), txt_(u.s.name), 'Y'].concat(csaTail_(p.x.r))]));
+    P.forEach((p, i) => lg.appendRow(csaLogRow_(n + i, at, '이동', p.old, p.b, '', k, u, p.x.id, '')));
+    if (d.cid) cache.put(cid, String(P[0].x.id), 21600);
+    return { ok: true, id: String(P[0].x.id) };
+  } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
+}
 function csaSave_(u, d) {
+  if (d && d.op === 'multi') return csaMulti_(u, d);
   d = d || {}; const op = String(d.op), cache = CacheService.getScriptCache(), cid = 'cs_' + String(d.cid || '').slice(0, 40); if (['in', 'move', 'edit', 'out', 'del', 'dock', 'undock'].indexOf(op) < 0) return { ok: false, message: '다시 시도해 주십시오.' };
   if (d.cid && cache.get(cid)) return { ok: true, id: cache.get(cid) };
   const site = String(d.site || '').trim().slice(0, 40), memo = String(d.memo || '').trim().slice(0, 200), areas = op === 'in' || op === 'move' ? memo_('csaAreas', csaAreas_) : [], sts = op === 'in' || op === 'move' || op === 'edit' ? memo_('csaSts', () => csaBody_(csaStSheet_(), 1).map(r => r[0])) : [];

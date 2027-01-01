@@ -3,7 +3,7 @@
    · 실제 시트, 로그인 정보, 휴대폰 저장 공간은 읽지도 쓰지도 않음. 새로고침하면 처음 상태로 돌아감
    · 이름·품번·수량은 모두 임의로 만든 것. 실제 자료를 넣지 말 것 (공개 저장소) */
 (function(){
-  var S=window.SAMPLE, KST=9*36e5;
+  var S=window.SAMPLE, KST=9*36e5, EZ=/[?&]csa=1/.test(location.search);
   /* 저장 공간: 메모리만 사용 */
   function box(){ var m={}; return {getItem:function(k){ return k in m?m[k]:null; },setItem:function(k,v){ m[k]=String(v); },removeItem:function(k){ delete m[k]; }}; }
   S.store=box(); S.sstore=box(); S.db='fuelcell_sample'; try{ indexedDB.deleteDatabase(S.db); }catch(e){}
@@ -76,8 +76,9 @@
     run('addForkCheck',T.other,{fork:'1',items:fi.map(function(t){ return [t,1]; }),photos:g('fork0'),sign:SG});
     run('addForkCheck',T.other,{fork:'3',items:fi.map(function(t,i){ return [t,i===13?0:1]; }),note:'(예시) 마스트 아래로 기름이 조금씩 샘',photos:g('leak0'),sign:SG});
     var cn=0, ca=[['A창고',6,'위A=출입문, 우3:우5=셔터문'],['B창고',4,'C4:D4=게시판'],['야외 보관',5]].map(function(a){ return {n:'(예시) '+a[0],rows:a[1],cols:6,door:a[2]||''}; }), cst=[['검사 대기','#7EC8E3'],['출하 대기','#F0A848'],['수리 필요','#E86A5C'],['보관 요청','#C9CDD6']].map(function(q){ return {n:q[0],c:q[1]}; }), ci=[];
-    ca.forEach(function(a,i){ for(var r=1;r<=a.rows;r++) for(var c=0;c<6;c++) if((r*7+c*5+i)%3&&!(i===1&&r===4&&(c===2||c===3))) ci.push({no:'EX'+(101+cn++),area:a.n,slot:'ABCDEF'[c]+r,st:cst[(r+i+(c>3?1:0))%4].n}); }); run('importCsa',T.admin,{areas:ca,st:cst,items:ci,stock:[['(예시) 보관함','','사용 중',12],['(예시) 보관함','','수리 필요',3],['(예시) 운반대','사용 중','대형',20],['(예시) 운반대','사용 중','소형',8],['(예시) 운반대','고장','대형',1],['(예시) 운반대','고장','소형',0]].map(function(q){ return {t:q[0],r:q[1],c:q[2],v:q[3],sum:'합계',own:q[0]==='(예시) 보관함'}; })});
-    var gc=run('getCsa',T.staff), q1=gc.items[3]; run('saveCsa',T.staff,{op:'edit',id:q1.id,st:'출하 대기',memo:''}); q1=gc.items[8]; run('saveCsa',T.other,{op:'out',id:q1.id,site:'(예시) 현장 1',memo:'',dock:'상차'}); run('saveCsa',T.staff,{op:'dock',id:gc.items[5].id,dock:'상차'}); run('saveCsa',T.staff,{op:'dock',id:gc.items[10].id,dock:'하차'}); q1=gc.items[14]; run('saveCsa',T.other,{op:'move',id:q1.id,area:gc.items[8].area,slot:gc.items[8].slot});
+    ca.forEach(function(a,i){ for(var r=1;r<=a.rows;r++) for(var c=0;c<6;c++) if((r*7+c*5+i)%3&&!(i===1&&r===4&&(c===2||c===3))) ci.push({no:'EX'+(101+cn++),area:a.n,slot:'ABCDEF'[c]+r,st:cst[(r+i+(c>3?1:0))%4].n}); }); if(EZ){ ci=[]; [[0,'A1 A2 A3 A4 B1 B2 B3 C1 C3 C4 C5 C6 D1 D2'],[1,'A1 A2 B1'],[2,'A1']].forEach(function(z){ z[1].split(' ').forEach(function(s,i){ ci.push({no:'EX'+(101+ci.length),area:ca[z[0]].n,slot:s,st:cst[s.charCodeAt(0)%4].n}); }); }); }
+    run('importCsa',T.admin,{areas:ca,st:cst,items:ci,stock:[['(예시) 보관함','','사용 중',12],['(예시) 보관함','','수리 필요',3],['(예시) 운반대','사용 중','대형',20],['(예시) 운반대','사용 중','소형',8],['(예시) 운반대','고장','대형',1],['(예시) 운반대','고장','소형',0]].map(function(q){ return {t:q[0],r:q[1],c:q[2],v:q[3],sum:'합계',own:q[0]==='(예시) 보관함'}; })});
+    if(!EZ){ var gc=run('getCsa',T.staff), q1=gc.items[3]; run('saveCsa',T.staff,{op:'edit',id:q1.id,st:'출하 대기',memo:''}); q1=gc.items[8]; run('saveCsa',T.other,{op:'out',id:q1.id,site:'(예시) 현장 1',memo:'',dock:'상차'}); run('saveCsa',T.staff,{op:'dock',id:gc.items[5].id,dock:'상차'}); run('saveCsa',T.staff,{op:'dock',id:gc.items[10].id,dock:'하차'}); q1=gc.items[14]; run('saveCsa',T.other,{op:'move',id:q1.id,area:gc.items[8].area,slot:gc.items[8].slot}); }
     var K=[['육각볼트 M8','bolt'],['평와셔 M8','washer'],['가스켓','gasket'],['호스 클램프','clamp'],['커넥터','conn'],['고정 브래킷','bracket'],['고무 호스','hose'],['필터','filter']];
     var rows=K.concat(K).map(function(k,i){ return ['EX-'+(1001+i),'(예시) '+k[0]+(i>7?' (B형)':''),'ABCD'[i>>2]+'-0'+(1+(i&3))+'-01',i<8?[120,500,36,64,45,18,22,30][i]:10]; }); rows.push(['EX-1001','(예시) 육각볼트 M8','D-05-02',10]);
     var cnt=function(id,i,v,who,memo){ run('saveStock',T[who],{id:id,p:rows[i][0],n:i+1,counts:[{n:i+1,qty:v}],memo:memo||''}); };
@@ -91,6 +92,23 @@
       run('addLibrary',T.admin,{category:x[0],title:x[1],body:x[2],files:x[3].map(function(n,i){ return {name:(x[3].length>1?i?'정리 후':'정리 전':'예시')+'.jpg',mime:'image/jpeg',data:P[n].data}; })}); });
   }
 
+  /* ---------- CSA 쉽게 옮기기 연습 (sample.html?csa=1): 누를 곳이 반짝이고, 하면 다음으로 넘어감 ---------- */
+  var Q=null, qi=0;
+  function ez(){
+    var b=document.createElement('div'); b.id='smBar'; b.className='q'; b.innerHTML='<b></b><p></p>'; document.body.insertBefore(b,document.body.firstChild); (function w(){ if(D&&route&&route!=='none'){ go('csa'); csArea='(예시) A창고'; if(cs) csDraw(); } else setTimeout(w,80); })();
+    var at=function(no){ var x=cs.items.filter(function(y){ return y.no===no; })[0]; return x?x.area.slice(5)+' '+x.slot:''; }, it=function(no){ var x=cs.items.filter(function(y){ return y.no===no; })[0]; return x&&'[data-ci="'+x.id+'"]'; }, sel=function(no){ var x=csMv&&csGet(csMv); return x&&x.no===no; }, un=0;
+    Q=[
+      {t:function(){ return sel('EX102')?'초록색 「여기」 중 아무 데나 누르십시오.':'EX102를 옮겨 보겠습니다. 반짝이는 EX102를 누르십시오.'; }, s:function(){ return sel('EX102')?'[data-ce="E3"]':it('EX102'); }, d:function(){ return at('EX102')&&at('EX102')!=='A창고 A2'; }},
+      {t:function(){ return csAsk&&csAsk.k==='swap'?'「자리 바꾸기」를 누르십시오.':sel('EX105')?'이번에는 EX113을 누르십시오.':'두 대의 자리를 바꿔 보겠습니다. EX105를 누르십시오.'; }, s:function(){ return csAsk&&csAsk.k==='swap'?'#ezY':sel('EX105')?it('EX113'):it('EX105'); }, d:function(){ return at('EX105')==='A창고 D1'&&at('EX113')==='A창고 B1'; }},
+      {t:function(){ return csAsk&&csAsk.slot==='C2'?'「아래 4대를 위로」를 누르십시오.':'줄 가운데가 비었습니다. 빈칸 C2를 누르십시오.'; }, s:function(){ return csAsk&&csAsk.slot==='C2'?'#ezU':'[data-ce="C2"]'; }, d:function(){ return at('EX109')==='A창고 C2'; }},
+      {t:function(){ return !sel('EX101')?'다른 창고로 보내 보겠습니다. EX101을 누르십시오.':csArea==='(예시) A창고'?'「다른 창고」를 누르십시오.':!csArea?'「B창고」를 누르십시오.':'초록색 「여기」 중 아무 데나 누르십시오.'; }, s:function(){ return !sel('EX101')?it('EX101'):csArea==='(예시) A창고'?'#ezA':!csArea?'[data-ca="(예시) B창고"]':'[data-ce="C2"]'; }, d:function(){ return /^B창고/.test(at('EX101')); }}];
+    setInterval(function(){
+      if(!window.cs&&typeof cs==='undefined'||!cs||!cs.items) return; while(Q[qi]&&Q[qi].d()){ qi++; }
+      var q=Q[qi], h=q?'연습 '+(qi+1)+' / '+Q.length:'연습 끝', t=q?q.t():'잘하셨습니다. 이제 마음대로 눌러 보십시오. 새로고침하면 처음부터 다시 합니다.', e=q&&document.querySelector('#main '+q.s()+', .cs-ez '+q.s());
+      if(b.firstChild.textContent!==h) b.firstChild.textContent=h; if(b.lastChild.textContent!==t) b.lastChild.textContent=t;
+      document.querySelectorAll('.eztip').forEach(function(x){ if(x!==e) x.classList.remove('eztip'); }); if(e) e.classList.add('eztip');
+    },200);
+  }
   /* ---------- 화면 위쪽 안내와 역할 바꾸기 ---------- */
   var role='staff';
   function bar(){ var b=document.createElement('div'); b.id='smBar'; b.innerHTML='<div><b>예시 화면</b><span>실제 앱에는 저장되지 않습니다.</span></div><div class="sm-r"><button type="button" data-as="staff">직원</button><button type="button" data-as="admin">관리자</button></div>'; document.body.insertBefore(b,document.body.firstChild);
@@ -108,7 +126,7 @@
     sheets['KPI']=mkSheet('KPI',[['분야','지표','단위','방향','월목표','평가 기준'],['안전(S)','잠재위험·아차사고 발굴','건','↑',3,''],['안전(S)','3정5S 활동','건','↑',3,''],['정확(Q)','오불출·납입이상','건','↓',2,'']]);
     server.setup(); Object.keys(ID).forEach(function(k){ var t=run('login',ID[k],'start').token; run('changePassword',t,'start','sample'); login(k); });
     seed(P); S.sstore.setItem('team_site_token',login(role));
-    var s=document.createElement('script'); s.src=S.app; s.onload=function(){ bar(); guide(); }; s.onerror=fail; document.body.appendChild(s);
+    var s=document.createElement('script'); s.src=S.app; s.onload=function(){ if(EZ) ez(); else { bar(); guide(); } }; s.onerror=fail; document.body.appendChild(s);
   }).catch(fail);
   function fail(e){ console.error(e); var l=document.getElementById('loading'); l.textContent='예시 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주십시오.'; l.classList.remove('hidden'); }
   document.getElementById('loginView').classList.add('hidden'); document.getElementById('loading').classList.remove('hidden');
