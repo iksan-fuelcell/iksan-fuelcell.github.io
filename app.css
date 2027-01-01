@@ -1323,3 +1323,4 @@ button.kit:hover{border-color:var(--main)}
 .cs-m.fd button:not(.hit){opacity:.2}.cs-m button.hit{outline:4px solid #D93A22;z-index:2;scroll-margin:300px 40px 100px}
 .cs-full #main .cs-ez{padding:8px 10px;margin-bottom:8px}.cs-full .cs-ez p{font-size:17px;margin-bottom:6px}.cs-full .cs-ez p b{font-size:19px}.cs-full .cs-ez:not(.on)>p{display:none}.cs-full .cs-ez .btn,.cs-full .cs-ez #csFq{min-height:42px;font-size:15px}.cs-full #main .cs-rl{display:none}
 .cs-full #main .page-h{padding:0;min-height:0}
+#rqA{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));margin:0 0 8px}

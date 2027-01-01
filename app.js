@@ -326,7 +326,7 @@ function go(r,back){
   if(r==='hazard'){ hzOpen=hzRe; hzRe=null; }
   csFull=fullRe; fullRe=false; document.body.classList.remove('cs-full');
   if(xRe){ xRe=false; setTimeout(openXPanel,0); }
-  if(r==='csa'&&!back){ csArea=csMv=csAsk=csUd=null; csTab='map'; csQ=csSt=csF=''; }
+  if(r==='csa'&&!back){ csArea=csMv=csAsk=csUd=csPre=null; csTab='map'; csQ=csSt=csF=''; }
   if(!back) bkPush(r);
   kuBar();
   route=r; if(r==='kpi'&&sub) kpiCat=sub;
@@ -362,7 +362,7 @@ function bkSteps(){
   if($('lv')) L.push({f:function(){ $('lvX').click(); }});
   if(!bkIn()) return L;
   if($('xPanel')&&xOpen) L.push({f:closeXPanel}); if(xc&&xc.open&&!CHATW&&(xc.mob||!xcPC())){ if(xc.tray) L.push({f:function(){ xcTray(false); }}); if(xc.mob&&!xc.ls) L.push({f:xcList}); L.push({f:xcClose}); }
-  if(route==='csa'&&csFull) L.push({f:function(){ csFull=false; csDraw(); }}); if(route==='csa'&&(csMv||csAsk)) L.push({f:function(){ csMv=null; csAsk=null; csDraw(); }}); if(route==='csa'&&csTab!=='map') L.push({f:function(){ csTab='map'; csDraw(); }}); if(route==='csa'&&csTab==='map'&&csArea) L.push({f:function(){ csArea=null; csSt=''; csDraw(); window.scrollTo(0,0); }});
+  if(route==='csa'&&csFull) L.push({f:function(){ csFull=false; csDraw(); }}); if(route==='csa'&&(csMv||csAsk||csPre)) L.push({f:function(){ csMv=null; csAsk=null; csPre=null; csDraw(); }}); if(route==='csa'&&csTab!=='map') L.push({f:function(){ csTab='map'; csDraw(); }}); if(route==='csa'&&csTab==='map'&&csArea) L.push({f:function(){ csArea=null; csSt=''; csDraw(); window.scrollTo(0,0); }});
   var b=route==='library'&&libOpen?$('lBack'):route==='hazard'&&hzOpen?$('hzBack'):route==='stock'&&stkPast?$('stkBack'):route==='stock'&&stkAdmin()&&stk&&stk.cur&&stkTab!=='board'?document.querySelector('[data-kt2=board]'):null;
   if(b) L.push({f:function(){ b.click(); }});
   bkNav.slice().reverse().forEach(function(){ L.push({f:bkPage}); });
@@ -3167,8 +3167,8 @@ function fkLines(s,n){ return String(s).split('\n').reduce(function(a,l){ var w=
    · 창고 이름과 CSA 번호, 기타 재고 표는 모두 시트에 있고 코드에는 넣지 않음 (공개 저장소)
    · 앱이 원본임. 관리자는 완성된 일일재고 엑셀을 내려받고, PC에서 고친 엑셀은 다시 올려 반영할 수 있음
    ===================================================================== */
-/* 쉽게 옮기기: CSA를 누르고 놓을 자리를 누르면 끝. csAsk: 되묻는 중, csUd: 되돌리기, csF: 창고 안 번호 검색 */
-var csAsk=null, csUd=null, csF='';
+/* 쉽게 옮기기: CSA를 누르고 놓을 자리를 누르면 끝. csAsk: 되묻는 중, csUd: 되돌리기, csF: 창고 안 번호 검색, csPre: 공정에서 회수해 와서 놓을 자리를 고르는 중인 요청 */
+var csPre=null, csAsk=null, csUd=null, csF='';
 var cs=null, csTab='map', csArea=null, csMv=null, csSt='', csQ='', csDay='', csLog=null, csSeq=0;
 ICON.csa='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.2"/><rect x="13" y="4" width="8" height="7" rx="1.2"/><rect x="3" y="13" width="8" height="7" rx="1.2"/><path d="M17 13v7M13.5 16.5h7" stroke-linecap="round"/></svg>';
 setInterval(function(){ if(D&&route==='csa'&&cs&&document.visibilityState==='visible'&&!document.querySelector('.modal')) csLoad(false); },30000);
@@ -3192,12 +3192,12 @@ function csWas(x){ return [x.area,x.slot,x.st].join('|'); }
 function csDraw(){
   if(csDg){ csDgR=true; return; }   // 끄는 중에는 다시 그리지 않음
   if(csMv&&!csGet(csMv)) csMv=null; if(csAsk&&(csTab!=='map'||csAsk.area!==csArea||(csAsk.k==='swap'?csMv!==csAsk.a||!csGet(csAsk.b):cs.items.some(function(x){ return x.area===csArea&&x.slot===csAsk.slot; })))) csAsk=null;
-  var adm=can('users'), M=$('main'), y=window.scrollY, h='<div class="page-h"><h1>'+(csTab==='map'&&csArea?'<button class="cs-bk" id="csB" aria-label="창고 목록">‹</button>'+esc(csArea):'CSA 현황')+'</h1>'+(csTab==='map'&&csArea&&adm&&!csMv?'<button class="btn sm ghost" id="csG">구역 설정</button>':'')+'</div>';
+  var adm=can('users'), M=$('main'), y=window.scrollY, h='<div class="page-h"><h1>'+(csTab==='map'&&csArea?'<button class="cs-bk" id="csB" aria-label="창고 목록">‹</button>'+esc(csArea):'CSA 현황')+'</h1>'+(csTab==='map'&&csArea&&adm&&!csMv&&!csPre?'<button class="btn sm ghost" id="csG">구역 설정</button>':'')+'</div>';
   if(!cs.ready){ M.innerHTML=h+'<div class="card empty">'+(adm?'지금 쓰시는 일일재고 엑셀을 한 번 올리면 창고 배치도가 만들어집니다.<br><button class="btn" id="csU" style="margin-top:14px">엑셀로 배치도 만들기</button>':'관리자가 배치도를 준비하고 있습니다.')+'</div>'; if($('csU')) $('csU').onclick=csUpload; return; }
-  if((!csArea&&!csMv)||csTab!=='map') h+='<div class="seg" style="margin-bottom:12px"><button data-ct="map" class="'+(csTab==='map'?'on':'')+'">창고</button><button data-ct="out" class="'+(csTab==='out'?'on':'')+'">반출 기록</button><button data-ct="log" class="'+(csTab==='log'?'on':'')+'">변경 기록</button></div>';
-  if(adm&&csTab==='map'&&!csArea&&!csMv) h+='<div class="cs-a cs-a3"><button class="btn" id="csX">엑셀 받기</button><button class="btn ghost" id="csU">엑셀 올리기</button><button class="btn ghost" id="csN">구역 추가</button></div>';
+  if((!csArea&&!csMv&&!csPre)||csTab!=='map') h+='<div class="seg" style="margin-bottom:12px"><button data-ct="map" class="'+(csTab==='map'?'on':'')+'">창고</button><button data-ct="out" class="'+(csTab==='out'?'on':'')+'">반출 기록</button><button data-ct="log" class="'+(csTab==='log'?'on':'')+'">변경 기록</button></div>';
+  if(adm&&csTab==='map'&&!csArea&&!csMv&&!csPre) h+='<div class="cs-a cs-a3"><button class="btn" id="csX">엑셀 받기</button><button class="btn ghost" id="csU">엑셀 올리기</button><button class="btn ghost" id="csN">구역 추가</button></div>';
   h+=csTab==='log'?csLogHtml():csTab==='out'?csOutHtml():csArea?csMapHtml():csHomeHtml();
-  if(csTab==='map'&&(csArea||csMv)){ var hi=h.indexOf('</div>',h.indexOf('</h1>'))+6; h=h.slice(0,hi)+csEzBar()+h.slice(hi); }
+  if(csTab==='map'&&(csArea||csMv||csPre)){ var hi=h.indexOf('</div>',h.indexOf('</h1>'))+6; h=h.slice(0,hi)+csEzBar()+h.slice(hi); }
   M.innerHTML=h; window.scrollTo(0,y); csZoomBind();
   M.querySelectorAll('[data-ct]').forEach(function(b){ b.onclick=function(){ csTab=b.dataset.ct; if(csTab==='log'){ csMv=null; csLog=null; csDay=cs.day; csLogLoad(); } if(csTab==='out'){ csMv=null; csOutLoad(); } csDraw(); }; });
   if($('csB')) $('csB').onclick=function(){ csArea=null; csF=''; csSt=''; csDraw(); window.scrollTo(0,0); };
@@ -3211,11 +3211,13 @@ function csDraw(){
   M.querySelectorAll('[data-sk]').forEach(function(b){ b.onclick=function(){ csStkForm(csStk(cs.stock)[+b.dataset.sk]); }; });
   csEzBind(M); csRqBind(); if(csTab==='log') csLogBind(); if(csTab==='out') csOutBind();
 }
+/* 창고의 빈자리 수 */
+function csFree(a){ var ds=csDoors(a), n=0, c, r; for(r=1;r<=a.rows;r++) for(c=0;c<a.cols;c++) if(!csDoorAt(ds,c,r)) n++; return Math.max(0,n-cs.items.filter(function(x){ return x.area===a.n; }).length); }
 function csHomeHtml(){
-  var tot={}, max=0; cs.items.forEach(function(x){ tot[x.st]=(tot[x.st]||0)+1; });
-  return (csMv?'':csRqHtml()+'<div class="org-tools"><input id="csQ" type="search" placeholder="CSA 번호 검색" autocomplete="off" autocapitalize="characters" value="'+esc(csQ)+'"></div><div id="csL">'+csListHtml()+'</div>')+
-    '<div class="cs-w">'+cs.areas.map(function(a){ var L=cs.items.filter(function(x){ return x.area===a.n; }); return '<button data-ca="'+esc(a.n)+'"'+(L.length?'':' class="z"')+'><span><b>'+esc(a.n)+'</b>'+(a.xl===false?'<small>엑셀에 안 넣음</small>':'')+'</span>'+(function(n){ return n?'<i class="cs-rn">요청 '+n+'</i>':''; })(L.filter(function(x){ return csRqOf(x.no).length; }).length)+'<em>'+L.length+'<small>대</small></em></button>'; }).join('')+'</div>'+
-    (csMv?'':'<div class="card"><h2>상태별 <span class="muted" style="font-size:15px;font-weight:600">전체 '+cs.items.length+'대</span></h2><div class="cs-sum">'+cs.st.filter(function(s){ return tot[s.n]; }).map(function(s){ return '<button data-cl="'+esc(s.n)+'"><i style="background:'+csCol(s.n)+'"></i><span>'+esc(s.n)+'</span><b>'+(tot[s.n]||0)+'</b></button>'; }).join('')+(tot['']?'<div><i></i><span>상태 없음</span><b>'+tot['']+'</b></div>':'')+'</div></div>'+(cs.stock&&cs.stock.length?'<h2 class="cs-sh">기타 재고</h2><div class="cs-sks">'+csStkHtml()+'</div>':''));
+  var tot={}, max=0, go=csMv||csPre; cs.items.forEach(function(x){ tot[x.st]=(tot[x.st]||0)+1; });
+  return (go?'':csRqHtml()+'<div class="org-tools"><input id="csQ" type="search" placeholder="CSA 번호 검색" autocomplete="off" autocapitalize="characters" value="'+esc(csQ)+'"></div><div id="csL">'+csListHtml()+'</div>')+
+    '<div class="cs-w">'+cs.areas.map(function(a){ var L=cs.items.filter(function(x){ return x.area===a.n; }); return '<button data-ca="'+esc(a.n)+'"'+(L.length?'':' class="z"')+'><span><b>'+esc(a.n)+'</b>'+(a.xl===false?'<small>엑셀에 안 넣음</small>':'')+'</span>'+(go?'<em>'+csFree(a)+'<small>칸 비었음</small></em>':(function(n){ return n?'<i class="cs-rn">요청 '+n+'</i>':''; })(L.filter(function(x){ return csRqOf(x.no).length; }).length)+'<em>'+L.length+'<small>대</small></em>')+'</button>'; }).join('')+'</div>'+
+    (go?'':'<div class="card"><h2>상태별 <span class="muted" style="font-size:15px;font-weight:600">전체 '+cs.items.length+'대</span></h2><div class="cs-sum">'+cs.st.filter(function(s){ return tot[s.n]; }).map(function(s){ return '<button data-cl="'+esc(s.n)+'"><i style="background:'+csCol(s.n)+'"></i><span>'+esc(s.n)+'</span><b>'+(tot[s.n]||0)+'</b></button>'; }).join('')+(tot['']?'<div><i></i><span>상태 없음</span><b>'+tot['']+'</b></div>':'')+'</div></div>'+(cs.stock&&cs.stock.length?'<h2 class="cs-sh">기타 재고</h2><div class="cs-sks">'+csStkHtml()+'</div>':''));
 }
 function csListHtml(){ var q=csNoFix(csQ); if(!q) return ''; var L=cs.items.filter(function(x){ return x.no.indexOf(q)>=0; });
   var O=(csOuts||[]).filter(function(x){ return x.no.indexOf(q)>=0&&!csGet(x.cid); });   // 이미 나간 것도 찾아 줌
@@ -3238,10 +3240,10 @@ function csMapHtml(){
   h+='<div class="cs-zr"><p><b>'+here+'대</b></p><div class="cs-z"><button id="czO" aria-label="축소">−</button><button id="czF">전체 보기</button><button id="czI" aria-label="확대">＋</button><button id="czX">'+(csFull?'닫기':'크게 보기')+'</button>'+'</div></div>';
   var ds=csDoors(a), has=function(f){ return ds.some(f)?1:0; }, lf=has(function(d){ return d.c1<0; }), rt=has(function(d){ return d.c1>=a.cols; }), up=has(function(d){ return d.r1<1; }), dn=has(function(d){ return d.r1>a.rows; }), at=function(c,r,c2,r2){ return 'grid-column:'+(c+2+lf)+(c2>c?'/'+(c2+3+lf):'')+';grid-row:'+(r+1+up)+(r2>r?'/'+(r2+2+up):''); }, W='var(--w,52px)', cl=[]; for(c=0;c<a.cols;c++) cl.push(c%5===4&&c<a.cols-1?'calc('+W+' + var(--k,7px))':W); if(lf) cl.unshift('calc('+W+' * .7)'); if(rt) cl.push('calc('+W+' * .7)');
   var g5=function(c,r){ return (c%5===4&&c>=0&&c<a.cols-1?' x5':'')+(r%5===0&&r>0&&r<a.rows?' y5':''); };
-  h+='<div class="card cs-m'+(csMv?' mv':'')+'" id="csM" data-n="'+(a.cols+(lf+rt)*.7)+'" data-r="'+(a.rows+up+dn)+'" style="--c:'+cl.join(' ')+'"><span class="k" style="grid-column:1;grid-row:1"></span>'; for(c=0;c<a.cols;c++) h+='<span class="t'+g5(c,0)+'" style="grid-column:'+(c+2+lf)+';grid-row:1">'+L(c)+'</span>';
+  h+='<div class="card cs-m'+(csMv||csPre?' mv':'')+'" id="csM" data-n="'+(a.cols+(lf+rt)*.7)+'" data-r="'+(a.rows+up+dn)+'" style="--c:'+cl.join(' ')+'"><span class="k" style="grid-column:1;grid-row:1"></span>'; for(c=0;c<a.cols;c++) h+='<span class="t'+g5(c,0)+'" style="grid-column:'+(c+2+lf)+';grid-row:1">'+L(c)+'</span>';
   ds.forEach(function(d){ h+='<div class="dr'+g5(d.c2,d.r2)+(d.r2-d.r1>d.c2-d.c1?' v':'')+(d.c1<0||d.c1>=a.cols?' sd':'')+'" style="'+at(d.c1,d.r1,d.c2,d.r2)+'">'+esc(d.t)+'</div>'; });
-  for(r=1;r<=a.rows;r++){ h+='<span class="l'+g5(-1,r)+'" style="grid-column:1;grid-row:'+(r+1+up)+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,r)) continue; var k=L(c)+r, x=by[k], z5=g5(c,r), ps=at(c,r); h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+(csRqOf(x.no).length?' rq':'')+z5+'" style="'+ps+';'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st+(x.dock?' '+x.dock.k:''))+'"><s>'+csNoSp(x.no)+(x.dock?'<q class="'+(x.dock.k==='하차'?'dn':'up')+'">'+x.dock.k+'</q>':'')+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" style="'+ps+'" aria-label="'+k+' 빈칸"><s>'+(csMv?'여기':'＋')+'</s></button>'; } }
-  return h+'</div>'+(csMv||!cs.items.some(function(x){ return x.area===a.n&&csRqOf(x.no).length; })?'':'<p class="cs-rl">빨간 테두리는 작업 요청이 있는 CSA입니다.</p>')+(csMv?'':csLastHtml(a.n))+st+'<p class="muted" style="margin-top:10px;line-height:1.6">'+(matchMedia('(pointer:coarse)').matches?'CSA를 꾹 눌러 끌어도':'CSA를 마우스로 끌어도')+' 옮겨집니다. 새 CSA는 빈칸을 눌러 등록합니다.</p>';
+  for(r=1;r<=a.rows;r++){ h+='<span class="l'+g5(-1,r)+'" style="grid-column:1;grid-row:'+(r+1+up)+'">'+r+'</span>'; for(c=0;c<a.cols;c++){ if(csDoorAt(ds,c,r)) continue; var k=L(c)+r, x=by[k], z5=g5(c,r), ps=at(c,r); h+=x?'<button data-ci="'+esc(x.id)+'" class="'+(csSt&&csSt!==x.st?'dim':'')+(csMv===x.id?' me':'')+(csRqOf(x.no).length?' rq':'')+z5+'" style="'+ps+';'+csSty(x.st)+'" aria-label="'+esc(k+' '+x.no+' '+x.st+(x.dock?' '+x.dock.k:''))+'"><s>'+csNoSp(x.no)+(x.dock?'<q class="'+(x.dock.k==='하차'?'dn':'up')+'">'+x.dock.k+'</q>':'')+'</s>'+(x.memo?'<u></u>':'')+'</button>':'<button data-ce="'+k+'" class="em'+z5+'" style="'+ps+'" aria-label="'+k+' 빈칸"><s>'+(csMv||csPre?'여기':'＋')+'</s></button>'; } }
+  return h+'</div>'+(csMv||csPre||!cs.items.some(function(x){ return x.area===a.n&&csRqOf(x.no).length; })?'':'<p class="cs-rl">빨간 테두리는 작업 요청이 있는 CSA입니다.</p>')+(csMv||csPre?'':csLastHtml(a.n))+st+'<p class="muted" style="margin-top:10px;line-height:1.6">'+(matchMedia('(pointer:coarse)').matches?'CSA를 꾹 눌러 끌어도':'CSA를 마우스로 끌어도')+' 옮겨집니다. 새 CSA는 빈칸을 눌러 등록합니다.</p>';
 }
 /* 배치도 확대·축소: 칸 너비(px)를 구역마다 기억. 버튼, 두 손가락, Ctrl+휠. 글자가 안 보일 만큼 작으면 누른 자리를 확대함 */
 var csZ={}, csPos={}, csFull=false;
@@ -3275,7 +3277,7 @@ function csEnd(err,d,m,msg){
   var no=d.no!=null?csNoFix(d.no):null, x=d.id?csGet(d.id):null; if(d.id&&!x){ err.textContent='이미 반출되었거나 없는 CSA입니다.'; return; }
   if(no!=null&&!/^[A-Z0-9][A-Z0-9-]{1,19}$/.test(no)){ err.textContent='CSA 번호는 영문, 숫자, - 로 입력해 주십시오.'; return; }
   var dup=no!=null&&cs.items.filter(function(y){ return y!==x&&y.no===no; })[0]; if(dup){ err.textContent=no+'은(는) '+dup.area+' '+dup.slot+'에 이미 있습니다.'; return; }
-  var j={cid:d.cid=d.cid||newCid(),d:d,no:no||x.no,user:D.user.name,t:Date.now(),mem:true}; csSeq++; csJ.push(j); csApply(d,x,no); csKeep(j); csMv=null; csUd=d.op==='out'?csOutUndo(d,j.no):null; m.close(); if(msg) toast(msg); if(route==='csa') csDraw(); csRun();
+  var j={cid:d.cid=d.cid||newCid(),d:d,no:no||x.no,user:D.user.name,t:Date.now(),mem:true}; csSeq++; csJ.push(j); csApply(d,x,no); csKeep(j); csMv=csPre=null; csUd=d.op==='out'?csOutUndo(d,j.no):null; m.close(); if(msg) toast(msg); if(route==='csa') csDraw(); csRun();
 }
 /* 방금 한 반출·공정 불출 되돌리기. 아직 보내는 중이면 다 보낸 뒤에 */
 function csOutUndo(d,no){ return {t:no+(d.site?' → '+d.site:' 반출'),f:function(){ csUd=null; csDraw(); toast(no+' 되돌리는 중입니다.'); var go=function(){ if(!D) return; if(csJ.length||csBusy){ setTimeout(go,400); return; }
@@ -3378,7 +3380,7 @@ function csIn(area,slot,pre){
   /* 이미 다른 칸에 있는 번호를 새로 적으면 그 CSA를 이 칸으로 옮김 (이전 칸은 비워짐) */
   var num=csNoBind('','',function(d){ if((d&&d.id)===(old&&old.id)&&(!d||csWas(d)===csWas(old))) return; old=d; $('hG').textContent=d?'이 자리로 옮기기':'저장'; $('cfH').style.display=d?'none':''; pick(own||(d?d.st:one));
     $('cfO').innerHTML=d?'<div class="cs-ow"><b>이미 등록된 CSA입니다</b><div class="cs-go"><span>'+esc(d.area)+'<b>'+d.slot+'</b></span><em>→</em><span>'+esc(area)+'<b>'+slot+'</b></span></div><p>이전 자리에서 빠지고 이 자리로 옮겨집니다.</p></div>':''; });
-  if(pre){ num.put(pre.no); own=pre.st; pick(pre.st); num.draw(); if(pre.dock) $('cfD').querySelector('[data-v="'+pre.dock+'"]').click(); $('cfE').value=pre.site||''; $('cfM').value=pre.memo||''; $('hE').textContent=pre.msg; } $('hX').onclick=function(){ m.close(); };
+  if(pre){ num.put(pre.no); own=pre.st; if(pre.st) pick(pre.st); num.draw(); if(pre.dock) $('cfD').querySelector('[data-v="'+pre.dock+'"]').click(); $('cfE').value=pre.site||''; $('cfM').value=pre.memo||''; $('hE').textContent=pre.msg; } $('hX').onclick=function(){ m.close(); };
   $('hG').onclick=function(){ var no=num(); if(!no||!st){ $('hE').textContent=no?'상태를 선택해 주십시오.':'CSA 번호를 입력해 주십시오.'; return; }
     if(old){ csEnd($('hE'),{op:'move',via:'in',id:old.id,area:area,slot:slot,st:st,dock:dk(),was:csWas(old),cid:cid+'m'},m,no+'을(를) '+old.area+' '+old.slot+'에서 '+area+' '+slot+'(으)로 옮겼습니다.'); return; }
     csEnd($('hE'),{op:'in',no:no,area:area,slot:slot,st:st,site:$('cfE').value,memo:$('cfM').value,dock:dk(),cid:cid},m,'저장했습니다.'); };
@@ -3399,22 +3401,25 @@ function csSame(a,b){ return a===b||(csCore(a)===csCore(b)&&(!/^[A-Z]/.test(a)||
 function csRq(){ return ((cs&&cs.req)||[]).filter(function(q){ return q.s==='대기'; }); }
 function csRqOf(no){ return csRq().filter(function(q){ return csSame(q.no,no); }); }
 function csRqItem(no){ return cs.items.filter(function(x){ return x.no===no; })[0]||cs.items.filter(function(x){ return csSame(x.no,no); })[0]; }
-function csRqWork(q){ return (q.k?csDk(q.k):'')+'<b>'+esc(q.w||q.k)+'</b>'+(q.to?'<span class="to">→ '+esc(q.to)+'</span>':q.k==='상차'?'<span class="to no">보낼 곳 미정</span>':''); }
+function csRqWork(q){ return (q.k?csDk(q.k):'')+'<b>'+esc(q.w||q.k)+'</b>'+(q.to?'<span class="to">'+(q.k==='하차'?esc(q.to)+'에서 회수':'→ '+esc(q.to))+'</span>':q.k==='상차'?'<span class="to no">보낼 곳 미정</span>':''); }
 function csRqHtml(){
   var L=csRq(), adm=can('users'), G=[], by={}, fin=(cs.req||[]).filter(function(q){ return q.s==='완료'; }); if(!L.length&&!adm&&!fin.length) return '';
   L.forEach(function(q){ var k=[q.k,q.w,q.from,q.at,q.to].join('|'); if(!by[k]) G.push(by[k]=[]); by[k].push(q); });
+  /* 같은 때 온 요청은 하차(회수) 먼저, 그 빈 Cart로 상차 */
+  var od=function(q){ return q.k==='하차'?0:q.k==='상차'?1:2; }; G=G.map(function(g,i){ return [g,i]; }).sort(function(a,b){ return a[0][0].at===b[0][0].at&&a[0][0].from===b[0][0].from?od(a[0][0])-od(b[0][0])||a[1]-b[1]:a[1]-b[1]; }).map(function(z){ return z[0]; });
   return '<div class="card cs-rq'+(L.length?' on':'')+'"><div class="h"><h2>작업 요청 '+(L.length?'<em>'+L.length+'건</em>':'<span>없음</span>')+'</h2>'+(adm?'<button class="btn sm ghost" id="rqN">요청 등록</button>':'')+'</div>'+
     G.map(function(g){ var q=g[0]; return '<div class="g"><p>'+csRqWork(q)+'</p><small>'+esc((q.from?q.from+' · ':'')+csWhen(q.at))+'</small><div>'+g.map(function(q){ var x=csRqItem(q.no); return '<button data-rq="'+esc(q.id)+'"><b>'+esc(x?x.no:q.no)+'</b><span>'+(x?esc(x.area+' '+x.slot):'<i>배치도에 없음</i>')+'</span></button>'; }).join('')+'</div></div>'; }).join('')+
-    (fin.length?'<details><summary>오늘 완료 '+fin.length+'건</summary>'+fin.map(function(q){ return '<button data-rf="'+esc(q.id)+'"><b>'+esc(q.no)+'</b><span>'+esc((q.k==='상차'?'공정 불출':q.k||q.w)+(q.to?' → '+q.to:''))+'</span><small>'+esc(q.done.slice(11)+' '+q.who)+'</small></button>'; }).join('')+'</details>':'')+'</div>';
+    (fin.length?'<details><summary>오늘 완료 '+fin.length+'건</summary>'+fin.map(function(q){ return '<button data-rf="'+esc(q.id)+'"><b>'+esc(q.no)+'</b><span>'+esc((q.k==='상차'?'공정 불출':q.k||q.w)+(q.to?(q.k==='하차'?' · '+q.to+'에서 회수':' → '+q.to):''))+'</span><small>'+esc(q.done.slice(11)+' '+q.who)+'</small></button>'; }).join('')+'</details>':'')+'</div>';
 }
-function csRqBox(q,x){ return '<div class="cs-rb"><div><p>'+csRqWork(q)+'</p><small>'+esc('작업 요청 · '+(q.from?q.from+' · ':'')+csWhen(q.at))+'</small></div><button class="btn sm" data-rd="'+esc(q.id)+'">'+esc(q.k==='상차'&&x?'공정 불출':q.k?q.k+' 완료':'완료')+'</button>'+(can('users')?'<button class="u" data-rx="'+esc(q.id)+'">요청 삭제</button>':'')+'</div>'; }
+function csRqBox(q,x){ return '<div class="cs-rb"><div><p>'+csRqWork(q)+'</p><small>'+esc('작업 요청 · '+(q.from?q.from+' · ':'')+csWhen(q.at))+'</small></div>'+(q.k==='하차'?'<button class="btn sm" data-rp="'+esc(q.id)+'">하차할 자리 고르기</button><button class="u" data-rd="'+esc(q.id)+'">'+(x?'지금 자리에 하차 완료':'자리 없이 완료')+'</button>':'<button class="btn sm" data-rd="'+esc(q.id)+'">'+esc(q.k==='상차'&&x?'공정 불출':q.k?q.k+' 완료':'완료')+'</button>')+(can('users')?'<button class="u" data-rx="'+esc(q.id)+'">요청 삭제</button>':'')+'</div>'; }
 function csRqBoxBind(m,x){ var one=function(b,k){ return cs.req.filter(function(q){ return q.id===b.dataset[k]; })[0]; };
+  m.el.querySelectorAll('[data-rp]').forEach(function(b){ b.onclick=function(){ var q=one(b,'rp'); m.close(); csTab='map'; csMv=csAsk=null; csArea=null; csQ=csF=''; csPre={no:x?x.no:q.no,to:q.to}; csDraw(); window.scrollTo(0,0); }; });
   m.el.querySelectorAll('[data-rd]').forEach(function(b){ b.onclick=function(){ var q=one(b,'rd'); if(q.k==='상차'&&x){ m.close(); csFeed(x,q); } else if(q.k&&x) csEnd($('hE'),{op:'dock',id:x.id,dock:q.k,was:csWas(x)},m,x.no+' '+q.k+'으로 표시했습니다.'); else { m.close(); csRqSet(q,'done','완료했습니다.'); } }; });
   m.el.querySelectorAll('[data-rx]').forEach(function(b){ b.onclick=function(){ if(b.dataset.y){ m.close(); csRqSet(one(b,'rx'),'del','요청을 삭제했습니다.'); } else { b.dataset.y=1; b.textContent='한 번 더 누르면 삭제'; } }; }); }
 function csRqSet(q,op,msg){ var o=[q.s,q.done,q.who]; csSeq++; csRqB++; q.s={done:'완료',open:'대기',del:'삭제'}[op]; q.done=op==='done'?nowAt():''; q.who=D.user.name; if(D) D.csaReq=csRq().length; toast(msg); if(route==='csa') csDraw();
   var bad=function(t){ csRqB--; q.s=o[0]; q.done=o[1]; q.who=o[2]; toast(t); if(route==='csa') csDraw(); }; call('doneCsaReq',token,{id:q.id,op:op}).then(function(r){ if(!r.ok) return bad(r.message); csRqB--; csLoad(false); }).catch(function(){ bad('인터넷 연결을 확인한 뒤 다시 눌러 주십시오.'); }); }
 function csRqBind(){ if($('rqN')) $('rqN').onclick=csRqForm; var get=function(id){ return cs.req.filter(function(q){ return q.id===id; })[0]; };
-  document.querySelectorAll('#main [data-rq]').forEach(function(b){ b.onclick=function(){ var q=get(b.dataset.rq), x=csRqItem(q.no); if(x) return csOpenItem(x); var m=modal('<h2>'+esc(q.no)+'</h2>'+csRqBox(q)+'<p class="kinfo">배치도에 없는 번호입니다. 창고에 들어와 있으면 그 창고의 빈칸을 눌러 등록해 주십시오.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>'); csRqBoxBind(m,null); }; });
+  document.querySelectorAll('#main [data-rq]').forEach(function(b){ b.onclick=function(){ var q=get(b.dataset.rq), x=csRqItem(q.no); if(x) return csOpenItem(x); var m=modal('<h2>'+esc(q.no)+'</h2>'+csRqBox(q)+'<p class="kinfo">'+(q.k==='하차'?'회수해 온 CSA를 내려놓은 자리를 골라 주십시오.':'배치도에 없는 번호입니다. 창고에 들어와 있으면 그 창고의 빈칸을 눌러 등록해 주십시오.')+'</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" data-close>닫기</button></div>'); csRqBoxBind(m,null); }; });
   document.querySelectorAll('#main [data-rf]').forEach(function(b){ b.onclick=function(){ var q=get(b.dataset.rf), m=modal('<h2>'+esc(q.no)+' 완료</h2><p class="kinfo">'+esc((q.w||q.k)+' · '+q.done.slice(11)+' '+q.who)+'</p>'+(q.k==='상차'&&!csRqItem(q.no)?'<p class="kinfo">완료를 취소하면 CSA도 있던 자리로 돌아옵니다.</p>':'')+'<div class="acts"><button class="btn ghost" id="rfO">완료 취소</button><button class="btn" data-close>닫기</button></div>'); $('rfO').onclick=function(){ m.close(); csRqSet(q,'open','다시 요청에 넣었습니다.'); }; }; }); }
 /* 붙여 넣은 글에서 CSA 번호와 할 일 찾기. 번호만 있는 줄은 바로 앞이나 뒤의 글을 할 일로 봄 */
 function csRqParse(t){
@@ -3428,17 +3433,20 @@ function csRqParse(t){
     if(wait){ nos.forEach(function(n){ if(wait.nos.indexOf(n)<0) wait.nos.push(n); }); return; } wait={nos:nos,w:kind(prev)?prev:'',k:kind(prev),to:head}; R.push(wait); });
   /* 같은 CSA를 다른 줄에서 '어디로 인계'라고 적었으면 그곳을 보낼 곳으로 */
   R.forEach(function(p){ if(p.k==='상차'&&!p.to) R.forEach(function(o){ if(!p.to&&o.to&&p.nos.every(function(n){ return o.nos.indexOf(n)>=0; })) p.to=o.to; }); });
-  return {from:from,list:R};
+  /* 적혀 있지 않으면 메일을 보낸 공정이 상차는 보낼 곳, 하차는 회수할 곳 */
+  var pl=csToFind(from,true)||csToFind(t,true); R.forEach(function(p){ if(!p.to&&p.k) p.to=pl; });
+  return {from:from,to:pl,list:R};
 }
 function csRqForm(){
-  var cid=newCid(), P=[], m=modal('<h2>작업 요청 등록</h2><label class="f" for="rqT">메일이나 카톡 내용 붙여 넣기</label><textarea class="inp" id="rqT" rows="6" maxlength="5000" placeholder="K1234, K5678 상차 부탁드립니다."></textarea><div id="rqP"></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG" disabled>등록</button></div>',{locked:true});
+  var cid=newCid(), P=[], pl='', m=modal('<h2>작업 요청 등록</h2><label class="f" for="rqT">메일이나 카톡 내용 붙여 넣기</label><textarea class="inp" id="rqT" rows="6" maxlength="5000" placeholder="K1234, K5678 상차 부탁드립니다."></textarea><div id="rqP"></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG" disabled>등록</button></div>',{locked:true});
   var cnt=function(){ var n=P.reduce(function(s,p){ return s+(p.on?p.nos.length:0); },0); $('hG').disabled=!n; $('hG').textContent=n?n+'대 등록':'등록'; };
   $('hX').onclick=function(){ m.close(); };
-  $('rqT').oninput=function(){ var r=csRqParse(this.value); P=r.list; var any=P.some(function(p){ return p.k; }); P.forEach(function(p){ p.on=!any||!!p.k; }); $('hE').textContent=this.value.trim()&&!P.length?'CSA 번호를 찾지 못했습니다.':'';
-    $('rqP').innerHTML=P.length?P.map(function(p,i){ return '<div class="rq-f'+(p.on?'':' off')+'"><label class="c"><input type="checkbox" data-o="'+i+'"'+(p.on?' checked':'')+'><b>'+esc(p.nos.join(', '))+'</b></label><small>'+esc(p.nos.map(function(n){ var x=csRqItem(n); return x?n+' '+x.area+' '+x.slot:n+' 배치도에 없음'; }).join(' / '))+'</small><div class="cs-dk">'+[['상차','상차'],['하차','하차'],['','그 밖의 일']].map(function(k){ return '<button type="button" data-k="'+i+'" data-v="'+k[0]+'" class="'+(k[0]===p.k?'on':'')+'" aria-pressed="'+(k[0]===p.k)+'">'+k[1]+'</button>'; }).join('')+'</div><input class="inp" data-w="'+i+'" maxlength="120" aria-label="할 일" placeholder="할 일" value="'+esc(p.w)+'"><label class="f" for="rqL'+i+'">보낼 곳</label>'+(cs.to&&cs.to.length?csToBtn(csToNames(),p.to,' data-t="'+i+'"'):'')+'<input class="inp" id="rqL'+i+'" data-l="'+i+'" list="cfSl" maxlength="40" autocomplete="off" placeholder="메일에 없으면 비워 두십시오" value="'+esc(p.to||'')+'"></div>'; }).join('')+csSites()+'<label class="f" for="rqF">요청한 곳 (선택)</label><input class="inp" id="rqF" maxlength="40" value="'+esc(r.from)+'">':''; cnt();
+  $('rqT').oninput=function(){ var r=csRqParse(this.value); P=r.list; pl=r.to; var any=P.some(function(p){ return p.k; }); P.forEach(function(p){ p.on=!any||!!p.k; }); $('hE').textContent=this.value.trim()&&!P.length?'CSA 번호를 찾지 못했습니다.':'';
+    $('rqP').innerHTML=P.length?(cs.to&&cs.to.length?'<label class="f">요청한 공정</label>'+csToBtn(csToNames(),pl,' id="rqA"'):'')+P.map(function(p,i){ return '<div class="rq-f'+(p.on?'':' off')+'"><label class="c"><input type="checkbox" data-o="'+i+'"'+(p.on?' checked':'')+'><b>'+esc(p.nos.join(', '))+'</b></label><small>'+esc(p.nos.map(function(n){ var x=csRqItem(n); return x?n+' '+x.area+' '+x.slot:n+' 배치도에 없음'; }).join(' / '))+'</small><div class="cs-dk">'+[['상차','상차'],['하차','하차'],['','그 밖의 일']].map(function(k){ return '<button type="button" data-k="'+i+'" data-v="'+k[0]+'" class="'+(k[0]===p.k?'on':'')+'" aria-pressed="'+(k[0]===p.k)+'">'+k[1]+'</button>'; }).join('')+'</div><input class="inp" data-w="'+i+'" maxlength="120" aria-label="할 일" placeholder="할 일" value="'+esc(p.w)+'"><label class="f" for="rqL'+i+'">'+(p.k==='하차'?'회수할 곳':'보낼 곳')+'</label><input class="inp" id="rqL'+i+'" data-l="'+i+'" list="cfSl" maxlength="40" autocomplete="off" placeholder="공정" value="'+esc(p.to||'')+'"></div>'; }).join('')+csSites()+'<label class="f" for="rqF">요청한 사람 (선택)</label><input class="inp" id="rqF" maxlength="40" value="'+esc(r.from)+'">':''; cnt();
     m.el.querySelectorAll('[data-o]').forEach(function(b){ b.onchange=function(){ P[+b.dataset.o].on=b.checked; b.closest('.rq-f').classList.toggle('off',!b.checked); cnt(); }; });
-    m.el.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ P[+b.dataset.k].k=b.dataset.v; b.parentNode.querySelectorAll('button').forEach(function(q){ q.classList.toggle('on',q===b); q.setAttribute('aria-pressed',q===b); }); }; });
-    m.el.querySelectorAll('[data-w]').forEach(function(b){ b.oninput=function(){ P[+b.dataset.w].w=b.value; }; }); m.el.querySelectorAll('[data-l]').forEach(function(b){ var T=m.el.querySelectorAll('[data-t="'+b.dataset.l+'"] button'), set=function(v){ P[+b.dataset.l].to=v; T.forEach(function(q){ q.classList.toggle('on',q.dataset.v===v.trim()); q.setAttribute('aria-pressed',q.dataset.v===v.trim()); }); }; b.oninput=function(){ set(b.value); }; T.forEach(function(q){ q.onclick=function(){ b.value=b.value===q.dataset.v?'':q.dataset.v; set(b.value); }; }); }); };
+    m.el.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ P[+b.dataset.k].k=b.dataset.v; m.el.querySelector('[for=rqL'+b.dataset.k+']').textContent=b.dataset.v==='하차'?'회수할 곳':'보낼 곳'; b.parentNode.querySelectorAll('button').forEach(function(q){ q.classList.toggle('on',q===b); q.setAttribute('aria-pressed',q===b); }); }; });
+    m.el.querySelectorAll('[data-w]').forEach(function(b){ b.oninput=function(){ P[+b.dataset.w].w=b.value; }; }); m.el.querySelectorAll('[data-l]').forEach(function(b){ b.oninput=function(){ P[+b.dataset.l].to=b.value.trim(); }; });
+    m.el.querySelectorAll('#rqA button').forEach(function(b){ b.onclick=function(){ var o=pl; pl=pl===b.dataset.v?'':b.dataset.v; m.el.querySelectorAll('#rqA button').forEach(function(q){ q.classList.toggle('on',q.dataset.v===pl); q.setAttribute('aria-pressed',q.dataset.v===pl); }); P.forEach(function(p,i){ if(p.k&&(!p.to||p.to===o)){ p.to=pl; $('rqL'+i).value=pl; } }); }; }); };
   $('hG').onclick=function(){ var L=[]; P.forEach(function(p){ if(p.on) p.nos.forEach(function(n){ L.push({no:n,k:p.k,w:p.w,to:p.to||''}); }); }); hzSend(this,$('hE'),'addCsaReq',{list:L,from:($('rqF')||{}).value||'',cid:cid},function(r){ m.close(); toast(r.n+'대를 요청에 올렸습니다.'); csLoad(true); }); };
 }
 /* ---------- 쉽게 옮기기 ---------- */
@@ -3448,12 +3456,13 @@ function csEzBar(){
   var x=csMv&&csGet(csMv), k=csAsk, B=function(id,t,c){ return '<button class="btn'+(c||'')+'" id="'+id+'">'+t+'</button>'; }, t, b;
   if(k&&k.k==='swap'){ t='<b>'+esc(csGet(k.a).no)+'</b> ↔ <b>'+esc(csGet(k.b).no)+'</b> 바꿀까요?'; b=B('ezN','아니요',' ghost')+B('ezY','자리 바꾸기'); }
   else if(k&&k.k==='gap'){ var u=csPull(k.slot,1), d=csPull(k.slot,-1); t='<b>'+k.slot+'</b> 빈칸입니다'; b=B('ezW','새 CSA 등록')+(u.length?B('ezU','아래 '+u.length+'대를 위로',' ghost'):'')+(d.length?B('ezD','위 '+d.length+'대를 아래로',' ghost'):'')+B('ezN','취소',' ghost'); }
+  else if(csPre){ t='<b>'+esc(csPre.no)+'</b> '+(csArea?'어디에 하차하셨습니까?':'어느 창고에 하차하셨습니까?'); b=(csArea?B('ezA','다른 창고',' ghost'):'')+B('ezN','취소',' ghost'); }
   else if(x){ t='<b>'+esc(x.no)+'</b> '+(csArea?'어디에 놓으셨습니까?':'어느 창고에 놓으셨습니까?'); b=(csArea?B('ezC','상차 (공정 불출)',csFeedRq(x)?'':' ghost')+B('ezA','다른 창고',' ghost')+B('ezO','하차·상태·기타',' ghost'):'')+B('ezN','취소',' ghost'); }
   else { t='옮길 CSA를 누르십시오'; b='<input id="csFq" class="inp" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="번호 찾기" aria-label="CSA 번호 찾기" value="'+esc(csF)+'">'+(csUd?B('ezB','<small>'+esc(csUd.t)+'</small>되돌리기',' ghost u'):''); }
-  return '<div class="cs-ez'+(x||k?' on':'')+'"><p>'+t+'</p><div>'+b+'</div>'+(x||k?'':'<div id="csFr" aria-live="polite"></div>')+'</div>';
+  return '<div class="cs-ez'+(x||k||csPre?' on':'')+'"><p>'+t+'</p><div>'+b+'</div>'+(x||k||csPre?'':'<div id="csFr" aria-live="polite"></div>')+'</div>';
 }
 function csEzBind(M){
-  var on=function(i,f){ if($(i)) $(i).onclick=f; }, no=function(){ csAsk=null; csMv=null; csDraw(); };
+  var on=function(i,f){ if($(i)) $(i).onclick=f; }, no=function(){ csAsk=null; csMv=null; csPre=null; csDraw(); };
   on('ezN',no); on('ezB',function(){ if(csUd) csUd.f(); }); on('ezA',function(){ csArea=null; csDraw(); window.scrollTo(0,0); }); on('ezC',function(){ var x=csGet(csMv); csMv=null; csDraw(); csFeed(x); });
   if($('csFq')){ $('csFq').oninput=function(){ csF=this.value; csFind(true); }; $('csFq').onkeydown=function(e){ if(e.key!=='Enter') return; var r=csFind(), x=r.here.length===1?r.here[0]:!r.here.length&&r.off.length===1?r.off[0]:null; if(!x) return; if(r.here.length){ csMv=x.id; csF=''; } else csArea=x.area; csDraw(); }; csFind(); }
   on('ezO',function(){ var x=csGet(csMv); csMv=null; csDraw(); csOpenItem(x); });
@@ -3461,6 +3470,7 @@ function csEzBind(M){
   var pull=function(dir){ var L=csPull(csAsk.slot,dir); csMulti(L.map(function(q){ return {x:q.x,area:csArea,slot:q.slot}; }),'줄 당기기',L.length+'대 당김'); };
   on('ezU',function(){ pull(1); }); on('ezD',function(){ pull(-1); }); on('ezW',function(){ var s=csAsk.slot; no(); csIn(csArea,s); });
   if(csTab!=='map'||!csArea) return;
+  if(csPre){ M.querySelectorAll('[data-ci]').forEach(function(b){ b.onclick=function(){ toast('빈칸을 눌러 주십시오.'); }; }); M.querySelectorAll('[data-ce]').forEach(function(b){ b.onclick=function(){ csIn(csArea,b.dataset.ce,{no:csPre.no,st:'',dock:'하차',site:csPre.to||'',msg:''}); }; }); return; }
   M.querySelectorAll('[data-ci]').forEach(function(b){ var id=b.dataset.ci; if(csAsk&&(csAsk.a===id||csAsk.b===id)) b.classList.add('ez'); b.onclick=function(){ csF=''; if(csAsk){ csAsk=null; csMv=null; } if(!csMv) csMv=id; else if(csMv===id) csMv=null; else csAsk={k:'swap',area:csArea,a:csMv,b:id}; csDraw(); }; });
   M.querySelectorAll('[data-ce]').forEach(function(b){ var s=b.dataset.ce; if(csAsk&&csAsk.slot===s) b.classList.add('ez'); b.onclick=function(){
     if(csAsk){ csAsk=null; csMv=null; } var x=csMv&&csGet(csMv);
@@ -3489,9 +3499,9 @@ function csEdit(x){
   $('hG').onclick=function(){ var no=num(), d={op:'edit',id:x.id,st:st,memo:$('cfM').value,was:csWas(x),cid:cid}; if(!no){ $('hE').textContent='CSA 번호를 입력해 주십시오.'; return; } if(no!==x.no) d.no=no; csEnd($('hE'),d,m,'저장했습니다.'); };
 }
 /* 글에서 정해 둔 보낼 곳 찾기. 여러 곳이면 마지막. '해체 후 OO으로'처럼 거쳐 가는 곳과 'OO에서'는 뺌 */
-function csToFind(w){
+function csToFind(w,any){
   var at=-1, r=''; (cs.to||[]).forEach(function(p){ [p.n].concat(p.a||[]).forEach(function(v){ v=v.replace(/\s+/g,''); if(!v) return;
-    var x=new RegExp('(^|[^A-Za-z0-9])('+v.split('').map(function(c){ return c.replace(/[^A-Za-z0-9가-힣]/,'\\$&'); }).join('\\s*')+')(?![A-Za-z0-9])(?!\\s*(?:작업|공정)?\\s*(?:후|에서))','gi'), m; while((m=x.exec(w))){ if(m.index>at){ at=m.index; r=p.n; } } }); }); return r;
+    var x=new RegExp('(^|[^A-Za-z0-9])('+v.split('').map(function(c){ return c.replace(/[^A-Za-z0-9가-힣]/,'\\$&'); }).join('\\s*')+')(?![A-Za-z0-9])(?!\\s*(?:작업|공정)?\\s*(?:후'+(any?'':'|에서')+'))','gi'), m; while((m=x.exec(w))){ if(m.index>at){ at=m.index; r=p.n; } } }); }); return r;
 }
 function csToBtn(L,v,at){ return '<div class="cs-tp"'+(at||'')+'>'+L.map(function(n){ return '<button type="button" data-v="'+esc(n)+'" class="'+(n===v?'on':'')+'" aria-pressed="'+(n===v)+'">'+esc(n)+'</button>'; }).join('')+'</div>'; }
 function csToNames(){ return (cs.to||[]).map(function(p){ return p.n; }); }
@@ -3516,7 +3526,7 @@ function csDel(x){
 /* 끌어서 옮기기: 휴대폰은 꾹 누른 다음, 컴퓨터는 마우스로 바로. 놓으면 저장하고 잠깐 되돌리기를 보여 줌 */
 var csDg=null, csDgR=false;
 function csDragBind(M){
-  if(csMv) return; var p0=null, tm=0;
+  if(csMv||csPre) return; var p0=null, tm=0;
   var cell=function(x,y){ var e=document.elementFromPoint(x,y); return e&&M.contains(e)?e.closest('button'):null; };
   var start=function(b,x,y,touch){ var it=csGet(b.dataset.ci); if(!it) return; var r=b.getBoundingClientRect(), g=document.createElement('div'), s=Math.max(1,54/r.width); g.className='cs-gh'; g.innerHTML='<em></em><b>'+esc(it.no)+'</b>'; g.style.cssText=csSty(it.st); document.body.appendChild(g);
     csDg={x:it,b:b,g:g,touch:touch,at:null,px:x,py:y,out:false}; b.classList.add('dg'); M.classList.add('dgo'); if(touch&&navigator.vibrate) try{ navigator.vibrate(30); }catch(e){} move(x,y); csDg.t=setInterval(edge,16); };
