@@ -1314,3 +1314,7 @@ button.kit:hover{border-color:var(--main)}
 .cs-m button.ez{opacity:1;outline:4px solid #D93A22;z-index:2}.cs-m.mv .em s{display:inline;font-size:clamp(10px,var(--f,12px),16px);font-weight:700}.cs-m.mv.tiny .em s{display:none}.cs-m.mv button.me,.cs-m.mv button.ez{opacity:1}.cs-ez .u{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.25;color:#C02A15}.cs-ez .u small{font-size:13px;font-weight:600;color:var(--ink-3)}
 .eztip{animation:eztip 1s infinite alternate;z-index:3!important;opacity:1!important}@keyframes eztip{from{box-shadow:0 0 0 2px #D93A22}to{box-shadow:0 0 0 7px #D93A22}}@media(prefers-reduced-motion:reduce){.eztip{animation:none;box-shadow:0 0 0 5px #D93A22!important}}
 #smBar.q{display:block;padding-top:14px;padding-bottom:16px}.cs-w .eztip{background:#FDECE9;box-shadow:inset 0 0 0 4px #D93A22!important;animation:none}#smBar.q b{font-size:14px;opacity:.9}#smBar.q p{margin:2px 0 0;font-size:20px;font-weight:700;line-height:1.4}
+.cs-rq .to,.cs-rb .to{font-weight:700;color:#C02A15}.cs-rq .to.no,.cs-rb .to.no{font-weight:600;color:var(--ink-3)}
+.cs-tp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}.cs-tp button{min-height:50px;padding:6px 10px;border:1px solid #C9CDD6;border-radius:12px;background:#fff;font-size:17px;font-weight:600}.cs-tp button.on{background:#1B1F28;border-color:#1B1F28;color:#fff}
+.rq-f.off label.f{display:none}
+.modal h2+.cs-go.fd{margin:16px 0 0;clear:both}
