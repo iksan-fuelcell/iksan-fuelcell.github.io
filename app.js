@@ -466,7 +466,7 @@ function renderFieldHome(){
     b(can('library'),'library','library','자료실','표준작업서 · 교육자료');
   $('main').innerHTML='<div class="wh"><div><h1>'+esc(D.user.name)+'님</h1><p>'+new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+'</p></div><a class="btn ghost wt" href="index.html">'+ICON.home+'퓨얼셀팀</a></div>'+
     (D.failed?'<div class="card empty" style="margin-bottom:12px">인터넷 연결을 확인하고 앱을 다시 열어 주십시오.</div>':'')+
-    (tiles?'<div class="wt2">'+tiles+'</div>':'<div class="card empty">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>');
+    (tiles?'<div class="wt2">'+tiles+'</div>'+(window.SAMPLE?'':'<a class="wl" href="sample.html?learn=1"><b>사용법 연습</b><span>반짝이는 곳을 따라 눌러 보며 배웁니다</span><i>›</i></a>'):'<div class="card empty">이용 가능한 메뉴가 없습니다. 관리자에게 문의해 주십시오.</div>');
   xUpdateBadge(); fkBadge();
 }
 /* 달성/개선 필요/미달 비율 막대 + 개수 */
@@ -3438,7 +3438,7 @@ function csRqParse(t){
   return {from:from,to:pl,list:R};
 }
 function csRqForm(){
-  var cid=newCid(), P=[], pl='', m=modal('<h2>작업 요청 등록</h2><label class="f" for="rqT">메일이나 카톡 내용 붙여 넣기</label><textarea class="inp" id="rqT" rows="6" maxlength="5000" placeholder="K1234, K5678 상차 부탁드립니다."></textarea><div id="rqP"></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG" disabled>등록</button></div>',{locked:true});
+  var cid=newCid(), P=[], pl='', m=modal('<h2>작업 요청 등록</h2><label class="f" for="rqT">메일이나 카톡 내용 붙여 넣기</label><textarea class="inp" id="rqT" rows="6" maxlength="5000" placeholder="메일 내용을 그대로 붙여 넣으십시오."></textarea><div id="rqP"></div><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">취소</button><button class="btn" id="hG" disabled>등록</button></div>',{locked:true});
   var cnt=function(){ var n=P.reduce(function(s,p){ return s+(p.on?p.nos.length:0); },0); $('hG').disabled=!n; $('hG').textContent=n?n+'대 등록':'등록'; };
   $('hX').onclick=function(){ m.close(); };
   $('rqT').oninput=function(){ var r=csRqParse(this.value); P=r.list; pl=r.to; var any=P.some(function(p){ return p.k; }); P.forEach(function(p){ p.on=!any||!!p.k; }); $('hE').textContent=this.value.trim()&&!P.length?'CSA 번호를 찾지 못했습니다.':'';
