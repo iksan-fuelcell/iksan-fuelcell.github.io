@@ -1318,3 +1318,8 @@ button.kit:hover{border-color:var(--main)}
 .cs-tp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}.cs-tp button{min-height:50px;padding:6px 10px;border:1px solid #C9CDD6;border-radius:12px;background:#fff;font-size:17px;font-weight:600}.cs-tp button.on{background:#1B1F28;border-color:#1B1F28;color:#fff}
 .rq-f.off label.f,.rq-f.off .cs-tp{display:none}.rq-f .cs-tp{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));margin:0 0 8px}.rq-f .cs-tp button{min-height:44px;font-size:15px}
 .modal h2+.cs-go.fd{margin:16px 0 0;clear:both}
+.cs-ez #csFq{flex:1 1 150px;min-width:0;min-height:50px;margin:0;font-size:18px}.cs-ez .u.btn{flex:0 1 auto}
+.cs-ez>#csFr{display:block}.cs-ez #csFr p{margin:10px 0 0;font-size:17px;font-weight:600}.cs-ez #csFr p b{font-size:19px}.cs-ez #csFr button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;margin-top:8px;padding:6px 14px;border:1px solid #C9CDD6;border-radius:12px;background:#fff;text-align:left;font-size:16px;color:var(--ink)}.cs-ez #csFr button b{font-size:18px}.cs-ez #csFr button span{flex:1}.cs-ez #csFr em{font-style:normal;font-weight:700;color:#C02A15}
+.cs-m.fd button:not(.hit){opacity:.2}.cs-m button.hit{outline:4px solid #D93A22;z-index:2;scroll-margin:300px 40px 100px}
+.cs-full #main .cs-ez{padding:8px 10px;margin-bottom:8px}.cs-full .cs-ez p{font-size:17px;margin-bottom:6px}.cs-full .cs-ez p b{font-size:19px}.cs-full .cs-ez:not(.on)>p{display:none}.cs-full .cs-ez .btn,.cs-full .cs-ez #csFq{min-height:42px;font-size:15px}.cs-full #main .cs-rl{display:none}
+.cs-full #main .page-h{padding:0;min-height:0}
