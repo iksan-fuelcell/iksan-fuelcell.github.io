@@ -1895,19 +1895,23 @@ function getCsa(token) {
 }
 function csaOuts_(L) { const n = {}, o = []; for (let i = L.length - 1; i >= 0; i--) { const r = L[i], k = r[CL.CID]; if (r[CL.KIND] === CSBACK) n[k] = (n[k] || 0) + 1; else if (r[CL.KIND] === '반출' && n[k]) n[k]--; else o.push(r); } return o; }   // 취소한 반출을 뺀 기록. 최근 것부터
 /** d = {day} 하루 기록, 또는 {id} CSA 한 대의 최근 기록, 또는 {out: true} 나간 것 전체 (반출, 그리고 올린 엑셀에서 빠진 것). 최근 500대 */
-/** 신규 CSA: 앱에 처음 등록된 번호만. 전에 있었거나 나갔다 돌아온 번호, 잘못 등록해 지운 것은 뺌. 최근 것부터 */
+/** 신규 CSA: 앱에 처음 등록된 번호만, 최근 것부터. 전에 있었거나 나갔다 돌아온 번호, 등록할 때 온 곳을 적은 것(앱을 쓰기 전에 나갔던 CSA), 잘못 등록해 지운 것은 뺌 */
 function csaFresh_(L) {
-  const seen = {}, last = {}, gone = {}, born = {}, R = [];
-  csaOuts_(L).forEach(r => { const k = r[CL.CID]; if (k && !last[k]) last[k] = r; }); L.forEach(r => { if (r[CL.KIND] === CSDEL) gone[r[CL.CID]] = 1; });
-  L.forEach(r => {
-    const n = r[CL.NO], k = csaCore_(n), had = (seen[k] || []).some(v => csaSame_(v, n)); if (!had && r[CL.KIND] === '입고') { R.push(r); born[r[CL.CID]] = 1; }
-    if (!(born[r[CL.CID]] && gone[r[CL.CID]])) { const q = seen[k] = seen[k] || []; if (q.indexOf(n) < 0) q.push(n); }
+  const T = csaOuts_(L).reverse(), seen = {}, last = {}, gone = {}, born = {}, N = [];
+  T.forEach(r => { const c = r[CL.CID]; if (c) last[c] = r; if (r[CL.KIND] === CSDEL) gone[c] = 1; });
+  T.forEach(r => {
+    const no = r[CL.NO], c = r[CL.CID], k = csaCore_(no), q = seen[k] = seen[k] || [], had = q.some(v => csaSame_(v, no));
+    if (!had && r[CL.KIND] === '입고') { born[c] = 1; if (!r[CL.SITE]) N.push(r); }
+    if (!had && !(born[c] && gone[c])) q.push(no);
   });
-  return R.filter(r => !gone[r[CL.CID]]).reverse().slice(0, 1000).map(r => { const z = last[r[CL.CID]] || r, out = z[CL.KIND] === '반출' || (z[CL.KIND] === '엑셀' && !z[CL.TO]); return { id: r[CL.CID], no: z[CL.NO], at: r[CL.AT], from: r[CL.TO], st: r[CL.ST1], who: r[CL.WHO], now: out ? '' : z[CL.TO], out: out ? z[CL.SITE] || '보낸 곳 적지 않음' : '', oat: out ? z[CL.AT] : '' }; });
+  return { ok: true, list: N.filter(r => !gone[r[CL.CID]]).reverse().slice(0, 1000).map(r => {
+    const z = last[r[CL.CID]] || r, out = z[CL.KIND] === '반출' || (z[CL.KIND] === '엑셀' && !z[CL.TO]);
+    return { id: r[CL.CID], no: z[CL.NO], at: r[CL.AT], st: r[CL.ST1], who: r[CL.WHO], now: out ? '' : z[CL.TO], out: out ? z[CL.SITE] || '보낸 곳 적지 않음' : '', oat: out ? z[CL.AT] : '' };
+  }) };
 }
 function getCsaLog(token, d) {
   const u = hazardUser_(token); if (u.bad) return u.bad;
-  d = d || {}; if (d.fresh) return u.s.perms.users ? { ok: true, list: csaFresh_(csaLog_(0)) } : { ok: false, message: '관리자만 이용할 수 있습니다.' };
+  d = d || {}; if (d.fresh) return u.s.perms.users ? csaFresh_(csaLog_(0)) : { ok: false, message: '관리자만 이용할 수 있습니다.' };
   const L = csaLog_(0).reverse();
   if (d.out) return { ok: true, list: csaOuts_(L.slice().reverse()).filter(r => r[CL.KIND] === '반출' || (r[CL.KIND] === '엑셀' && r[CL.CID] && r[CL.FROM] && !r[CL.TO])).slice(0, 500).map(r => Object.assign(csaLogOut_(r), { cid: r[CL.CID] })) };
   return { ok: true, list: (d.id ? L.filter(r => r[CL.CID] === String(d.id)).slice(0, 20) : L.filter(r => r[CL.AT].slice(0, 10) === String(d.day))).map(csaLogOut_) };
