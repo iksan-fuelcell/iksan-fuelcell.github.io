@@ -1309,3 +1309,4 @@ button.kit:hover{border-color:var(--main)}
 .fk-i .dr{white-space:normal}.fk-i .dr b{display:inline;font-size:15px;font-weight:700;color:var(--ink)}
 .fk-i .dr b,.fk-i .dr i{white-space:nowrap;font-style:normal}
 .bk-c{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:16px}.bk-c b{font-size:16px;margin-right:10px}.bk-c span{font-size:14px;color:var(--ink-2)}.bk-c small{display:block;font-size:13px;color:var(--ink-3);margin-top:4px}.bk-c.bad span{color:#C02A15;font-weight:700}.bk-b{display:flex;gap:8px}
+.fk-m1{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:#FBE6E2;color:#B3261E;font-weight:700}

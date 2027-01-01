@@ -3038,13 +3038,13 @@ function sgImg(s){
 function fkForm(f){
   var d=fkDraft[f.id]; if(!d||d.day!==fk.day) d=fkDraft[f.id]={day:fk.day,v:{},note:'',sign:'',pics:[],cid:newCid()};
   var sub=[f.memo,f.no,f.drv?'담당 '+f.drv:''].filter(Boolean).join(' · '), m=modal('<h2>'+esc(fkT(f))+' 점검</h2>'+(sub?'<p class="muted" style="margin-top:2px">'+esc(sub)+'</p>':'')+'<button type="button" class="fk-all" id="fkAll"></button><div class="fk-q">'+fk.items.map(function(t,i){ var p=t.split(' ('); return '<div class="fk-r" data-i="'+i+'"><span><b>'+(i+1)+'. '+esc(p[0])+'</b>'+(p[1]?'<small>'+esc(p[1].replace(/\)$/,''))+'</small>':'')+'</span><button type="button" data-v="1">정상</button><button type="button" data-v="0">이상</button></div>'; }).join('')+'</div>'+
-    '<div id="fkN"><label class="f" for="fkT">이상 내용</label><textarea class="inp" id="fkT" maxlength="500" placeholder="예: 후진 경보음이 울리지 않음">'+esc(d.note)+'</textarea></div><label class="f" id="fkPl"></label><div id="hP"></div><label class="f">점검자 서명</label><div id="fkSg"></div>'+
+    '<div id="fkN"><label class="f" for="fkT">이상 내용</label><textarea class="inp" id="fkT" maxlength="500" placeholder="예: 후진 경보음이 울리지 않음">'+esc(d.note)+'</textarea></div><label class="f" id="fkPl"></label><div id="hP"></div><label class="f">점검자 서명 (필수)</label><div id="fkSg"></div>'+
     '<p class="kinfo">점검자 '+esc(D.user.name)+' · 날짜와 시각은 자동으로 기록됩니다.</p><div class="err" id="hE" role="alert"></div><div class="acts"><button class="btn ghost" id="hX">닫기</button><button class="btn" id="hG">점검 등록</button></div><button class="fk-off" id="fkO">오늘 사용 안 함</button>',{locked:true,nofocus:true});
   var pk=hzPicker($('hP'),d.pics,(hz&&hz.maxPics)||4), bad=function(){ return fk.items.some(function(t,i){ return d.v[i]===0; }); };
-  var draw=function(){ m.el.querySelectorAll('.fk-r').forEach(function(r){ var v=d.v[r.dataset.i]; r.classList.toggle('no',v===0); r.querySelectorAll('button').forEach(function(b){ var on=v===+b.dataset.v; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }); $('fkAll').textContent=bad()?'나머지 모두 정상':'전체 이상 없음'; $('fkAll').classList.toggle('on',fk.items.every(function(t,i){ return d.v[i]!=null; })); $('fkN').classList.toggle('hidden',!bad()); $('fkPl').textContent=bad()?'이상 부위 사진':'사진 (선택)'; };
+  var draw=function(){ m.el.querySelectorAll('.fk-r').forEach(function(r){ var v=d.v[r.dataset.i]; r.classList.toggle('no',v===0); r.querySelectorAll('button').forEach(function(b){ var on=v===+b.dataset.v; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }); $('fkAll').textContent=bad()?'나머지 모두 정상':'전체 이상 없음'; $('fkAll').classList.toggle('on',fk.items.every(function(t,i){ return d.v[i]!=null; })); $('fkN').classList.toggle('hidden',!bad()); $('fkPl').textContent=bad()?'이상 부위 사진 (필수)':'지게차 사진 (필수)'; };
   m.el.querySelectorAll('.fk-r button').forEach(function(b){ b.onclick=function(){ d.v[b.parentNode.dataset.i]=+b.dataset.v; draw(); }; }); draw();
   /* 이상으로 고른 항목은 그대로 두고 나머지를 정상으로 채운 뒤, 다음에 할 곳으로 내려감 */
-  $('fkAll').onclick=function(){ fk.items.forEach(function(t,i){ if(d.v[i]!==0) d.v[i]=1; }); draw(); $('hE').textContent=''; $(bad()?'fkN':'fkSg').scrollIntoView({block:'center',behavior:'smooth'}); };
+  $('fkAll').onclick=function(){ fk.items.forEach(function(t,i){ if(d.v[i]!==0) d.v[i]=1; }); draw(); $('hE').textContent=''; $(bad()?'fkN':d.pics.length?'fkSg':'fkPl').scrollIntoView({block:'center',behavior:'smooth'}); };
   sgPad($('fkSg'),d,function(){ $('hE').textContent=''; }); $('fkT').oninput=function(){ d.note=this.value; }; $('hX').onclick=m.close;
   var send=function(o,res,msg){
     var at=nowAt(); delete fkDraft[f.id]; m.close(); toast(msg);
@@ -3052,10 +3052,11 @@ function fkForm(f){
   };
   $('hG').onclick=function(){
     var miss=-1; fk.items.forEach(function(t,i){ if(miss<0&&d.v[i]==null) miss=i; });
-    var e=miss>=0?(miss+1)+'번 항목을 선택해 주십시오.':pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':bad()&&!d.note.trim()?'이상 내용을 입력해 주십시오.':bad()&&!d.pics.length?'이상 부위 사진을 올려 주십시오.':!sgOk(d.sign)?'점검자 서명을 해 주십시오.':'';
-    if(e){ $('hE').textContent=e; if(miss>=0) m.el.querySelector('.fk-r[data-i="'+miss+'"]').scrollIntoView({block:'center',behavior:'smooth'}); return; }
+    var e=miss>=0?(miss+1)+'번 항목을 선택해 주십시오.':pk.busy()?'사진을 준비하고 있습니다. 잠시 후 다시 눌러 주십시오.':bad()&&!d.note.trim()?'이상 내용을 입력해 주십시오.':!d.pics.length?(bad()?'이상 부위 사진을 올려 주십시오.':'지게차 사진을 1장 이상 올려 주십시오.'):!sgOk(d.sign)?'점검자 서명을 해 주십시오.':'';
+    if(e){ $('hE').textContent=e; var at=miss>=0?m.el.querySelector('.fk-r[data-i="'+miss+'"]'):bad()&&!d.note.trim()?$('fkN'):!d.pics.length?$('fkPl'):$('fkSg'); m.el.querySelectorAll('.fk-m1').forEach(function(x){ x.remove(); }); if(miss<0&&!pk.busy()) at.insertAdjacentHTML('beforebegin','<p class="fk-m1">'+esc(e)+'</p>'); at.scrollIntoView({block:'center',behavior:'smooth'}); return; }
     send({items:fk.items.map(function(t,i){ return [t,d.v[i]]; }),note:bad()?d.note:'',photos:d.pics,sign:d.sign,cid:d.cid},bad()?'이상':'정상',bad()?'이상을 등록했습니다. 관리자 확인과 수리가 끝날 때까지 사용하지 마십시오.':'점검을 등록했습니다.');
   };
+  m.el.addEventListener('pointerdown',function(e){ if(e.target.id!=='hG') m.el.querySelectorAll('.fk-m1').forEach(function(x){ x.style.visibility='hidden'; }); });
   $('fkO').onclick=function(){ if(confirm(f.name+'을(를) 오늘 사용하지 않는 것으로 기록하시겠습니까?')) send({off:true,cid:d.cid+'o'},'미사용','오늘 사용 안 함으로 기록했습니다.'); };
 }
 function fkView(x){

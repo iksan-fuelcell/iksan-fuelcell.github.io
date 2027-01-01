@@ -1680,7 +1680,7 @@ function addForkCheck(token, d) {
   const bad = it.filter(x => !x[1]).map(x => x[0]), note = d.off ? '' : String(d.note || '').trim().slice(0, 500), pics = d.off || !Array.isArray(d.photos) ? [] : d.photos;
   const sign = d.off ? '' : String(d.sign || ''); if (!d.off && !/^[\d, ;]{15,6000}$/.test(sign)) return { ok: false, message: '서명해 주십시오. 서명 칸이 없으면 앱을 완전히 닫았다 다시 열어 주십시오.' };
   if (bad.length && !note) return { ok: false, message: '이상 내용을 입력해 주십시오.' };
-  if (bad.length && !pics.length) return { ok: false, message: '이상 부위 사진을 올려 주십시오.' };
+  if (!d.off && !pics.length) return { ok: false, message: bad.length ? '이상 부위 사진을 올려 주십시오.' : '지게차 사진을 1장 이상 올려 주십시오.' };
   const at = lateAt_(d.ago), day = at.slice(0, 10), today = day === stamp_().slice(0, 10), same = () => forkRows_().find(x => x.r[FK.DAY] === day && x.r[FK.FID] === f.id);
   const no = x => x && (d.off || x.r[FK.RES] !== '미사용') ? x.r[FK.WHO] + '님이 ' + (today ? '오늘' : Number(day.slice(5, 7)) + '월 ' + Number(day.slice(8)) + '일에') + ' 이미 등록했습니다.' : '';
   const e = no(same()); if (e) return { ok: false, dup: true, message: e };
