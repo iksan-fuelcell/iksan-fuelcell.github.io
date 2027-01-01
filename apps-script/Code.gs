@@ -1836,6 +1836,8 @@ function saveCsaStock(token, d) {
 /* ---------- 작업 요청: 메일이나 카톡으로 받은 상·하차 요청. 한 줄에 CSA 한 대. 작업자가 그 CSA에 하차·상차를 표시하면 자동으로 완료됨 ---------- */
 const CRHEAD = ['번호', '등록 시각', '등록한 사람', '구분', 'CSA No', '할 일', '요청한 곳', '처리', '처리 시각', '처리한 사람', '보낼 곳'];
 function csaReqSheet_() { return ensureSheet_('CSA요청', CRHEAD); }
+/** 보낼 곳 목록: 'CSA보낼곳' 탭에 [이름, 메일에 쓰는 다른 말(쉼표로 구분)]. 시트에서 고치면 앱 버튼도 바뀜 */
+function csaTos_() { const sh = ss_().getSheetByName('CSA보낼곳'); return sh ? csaBody_(sh, 2).filter(r => r[0]).slice(0, 20).map(r => ({ n: r[0].slice(0, 40), a: r[1].split(',').map(v => v.trim()).filter(Boolean) })) : []; }
 function csaReqs_() {
   const sh = ss_().getSheetByName('CSA요청'), n = sh ? sh.getLastRow() - 1 : 0; if (n < 1) return [];
   const k = Math.min(n, 300), top = 2 + n - k; return sh.getRange(top, 1, k, CRHEAD.length).getDisplayValues().map((r, i) => ({ row: top + i, id: r[0], at: r[1], by: r[2], k: csaWord_(r[3]), no: r[4], w: r[5], from: r[6], s: r[7], done: r[8], who: r[9], to: r[10] })).filter(r => r.id);
@@ -1887,7 +1889,7 @@ function getCsa(token) {
   /* 창고마다 마지막 하차와 마지막 상차 (반출된 CSA도 포함). 최근 기록에 없으면 지금 있는 CSA의 표시에서 찾음 */
   const rows = csaRows_(), last = {}, put = q => { const a = areas.find(y => String(q.loc).indexOf(y.n + ' ') === 0); if (!a) return; const o = last[a.n] = last[a.n] || {}; if (!o[q.k] || o[q.k].at < q.at) o[q.k] = q; };
   csaDocks_(log).reverse().forEach(r => put(csaDockOut_(r))); rows.forEach(x => { if (x.r[CS.DK]) put({ id: x.id, k: x.r[CS.DK], no: x.r[CS.NO], loc: x.r[CS.DK + 1], at: x.r[CS.DK + 2], who: x.r[CS.DK + 3] }); });
-  return { ok: true, ready: true, day: day, last: last, areas: areas, st: csaBody_(csaStSheet_(), 4).filter(r => r[0]).map(r => ({ n: r[0], c: r[1], note: r[2], grp: r[3] })), sites: sites, stock: csaStock_(), req: csaReqs_().filter(r => r.s === '대기' || (r.s === '완료' && r.done.slice(0, 10) === day)),
+  return { ok: true, ready: true, day: day, last: last, areas: areas, st: csaBody_(csaStSheet_(), 4).filter(r => r[0]).map(r => ({ n: r[0], c: r[1], note: r[2], grp: r[3] })), sites: sites, to: csaTos_(), stock: csaStock_(), req: csaReqs_().filter(r => r.s === '대기' || (r.s === '완료' && r.done.slice(0, 10) === day)),
     items: rows.map(x => ({ id: x.id, no: x.r[CS.NO], area: x.r[CS.AREA], slot: x.r[CS.SLOT], st: x.r[CS.ST], memo: x.r[CS.MEMO], at: x.r[CS.AT], who: x.r[CS.WHO], dock: x.r[CS.DK] ? { k: x.r[CS.DK], loc: x.r[CS.DK + 1], at: x.r[CS.DK + 2], who: x.r[CS.DK + 3] } : null })),
     today: log.filter(r => r[CL.AT].slice(0, 10) === day && r[CL.KIND] !== '엑셀').length };
 }
