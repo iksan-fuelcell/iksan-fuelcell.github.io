@@ -1,12 +1,24 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>직원용 앱 예시 화면</title></head>
-<body style="font-family:sans-serif;padding:24px">예시 화면을 불러오는 중…
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>사용법 연습</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4F5F7;color:#1B1F28;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}#sg{width:100%;max-width:400px;box-sizing:border-box;padding:24px;text-align:center;font-size:17px;line-height:1.6}#sg h1{font-size:23px;margin:0 0 8px}#sg p{margin:0 0 22px;color:#4A5160}#sg a{display:block;padding:16px;border-radius:12px;background:#1B1F28;color:#fff;font-weight:700;font-size:18px;text-decoration:none}</style></head>
+<body><div id="sg" role="status">연습 화면을 여는 중…</div>
+<script src="config.js"></script>
 <script>
-/* 직원용 앱(work.html)을 그대로 쓰되, 서버 주소(config.js) 대신 가짜 자료(sample.js)를 연결함. 실제 시트에는 연결되지 않음 */
-fetch('work.html').then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(t){
-  var app=(t.match(/<script src="(app\.js[^"]*)"><\/script>/)||[])[1], v=(app||'').split('?')[1]||'';
-  var h=t.replace(/<script src="config\.js"><\/script>/,'<script>var SAMPLE={app:"'+app+'"};<\/script><script src="sample.js?'+v+'"><\/script>').replace(/<script src="app\.js[^"]*"><\/script>/,'').replace(/<link rel="manifest"[^>]*>/,'');
-  if(!app||h.indexOf('config.js')>=0) throw 0;
-  document.open(); document.write(h); document.close();
-}).catch(function(){ document.body.textContent='예시 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주십시오.'; });
+/* 로그인한 직원만 열림: 저장된 로그인을 서버에 확인한 뒤에만 화면을 띄움 (손님·로그인 안 한 사람·기간이 지난 로그인은 안내만 나옴)
+   화면은 직원용 앱(work.html)을 그대로 쓰되, 서버 주소(config.js) 대신 지어낸 자료(sample.js)를 연결함. 실제 시트에는 저장하지 않음 */
+(function(){
+  var K='team_site_token', t=null, url=(window.APP_CONFIG||{}).API_URL, B=document.getElementById('sg');
+  try{ t=localStorage.getItem(K)||sessionStorage.getItem(K); }catch(e){}
+  var no=function(){ B.innerHTML='<h1>로그인이 필요합니다</h1><p>직원만 볼 수 있는 연습 화면입니다.<br>로그인한 뒤 홈 맨 아래에서<br><b>사용법 연습</b>을 눌러 주십시오.</p><a href="work.html">로그인하러 가기</a>'; };
+  if(!t||t==='guest'||!url){ no(); return; }
+  var me=fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'getSiteData',args:[t,'field']})}).then(function(r){ return r.json(); }).then(function(r){ return !!(r&&r.ok&&r.user&&!r.user.guest); });
+  var pg=fetch('work.html').then(function(r){ if(!r.ok) throw 0; return r.text(); });
+  Promise.all([me,pg]).then(function(x){
+    if(!x[0]){ no(); return; }
+    var w=x[1], app=(w.match(/<script src="(app\.js[^"]*)"><\/script>/)||[])[1], v=(app||'').split('?')[1]||'';
+    var h=w.replace(/<script src="config\.js"><\/script>/,'<script>var SAMPLE={app:"'+app+'"};<\/script><script src="sample.js?'+v+'"><\/script>').replace(/<script src="app\.js[^"]*"><\/script>/,'').replace(/<link rel="manifest"[^>]*>/,'');
+    if(!app||h.indexOf('config.js')>=0) throw 0;
+    delete window.APP_CONFIG; document.open(); document.write(h); document.close();
+  }).catch(function(){ B.innerHTML='<h1>연습 화면을 열지 못했습니다</h1><p>인터넷 연결을 확인하고 다시 눌러 주십시오.</p><a href="">다시 열기</a>'; B.querySelector('a').onclick=function(e){ e.preventDefault(); location.reload(); }; });
+})();
 </script></body></html>
